@@ -81,4 +81,28 @@ describe('RBAC matrix', () => {
     expect(hasFullAccountAccess(ROLES.EDITOR)).toBe(false);
     expect(hasFullAccountAccess(ROLES.VIEWER)).toBe(false);
   });
+
+  it('lets editors use AI but not manage providers or read usage', () => {
+    expect(PERMISSIONS.AI_USE).toBe('ai:use');
+    expect(PERMISSIONS.AI_PROVIDERS_MANAGE).toBe('ai_providers:manage');
+    expect(PERMISSIONS.AI_USAGE_READ).toBe('ai_usage:read');
+
+    expect(hasPermission(ROLES.EDITOR, PERMISSIONS.AI_USE)).toBe(true);
+    expect(hasPermission(ROLES.EDITOR, PERMISSIONS.AI_PROVIDERS_MANAGE)).toBe(false);
+    expect(hasPermission(ROLES.EDITOR, PERMISSIONS.AI_USAGE_READ)).toBe(false);
+
+    // Keys and cost are for owners and admins, who hold all three.
+    for (const role of [ROLES.OWNER, ROLES.ADMIN]) {
+      expect(hasPermission(role, PERMISSIONS.AI_USE)).toBe(true);
+      expect(hasPermission(role, PERMISSIONS.AI_PROVIDERS_MANAGE)).toBe(true);
+      expect(hasPermission(role, PERMISSIONS.AI_USAGE_READ)).toBe(true);
+    }
+  });
+
+  it('gives viewers no AI permission', () => {
+    expect(permissionsForRole(ROLES.VIEWER).filter((p) => p.startsWith('ai'))).toEqual([]);
+    expect(hasPermission(ROLES.VIEWER, PERMISSIONS.AI_USE)).toBe(false);
+    expect(hasPermission(ROLES.VIEWER, PERMISSIONS.AI_PROVIDERS_MANAGE)).toBe(false);
+    expect(hasPermission(ROLES.VIEWER, PERMISSIONS.AI_USAGE_READ)).toBe(false);
+  });
 });

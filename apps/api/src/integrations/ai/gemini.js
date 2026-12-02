@@ -1,0 +1,310 @@
+/**
+ * Google Gemini, through `generateContent`.
+ *
+ * Every fact in this table was read in Google's own API reference and guides on 2026-11-30
+ * (aistudio.google.com: api-reference/generate-content, api-reference/models/list-models,
+ * docs/api-errors, docs/structured-output, docs/troubleshooting). docs/AI_PROVIDERS.md says
+ * what has been checked against the real API.
+ *
+ * | Item               | Google Gemini                                                          |
+ * |--------------------|------------------------------------------------------------------------|
+ * | Generate           | POST /v1beta/models/{model}:generateContent                            |
+ * | List models        | GET /v1beta/models?pageSize=1000; next page: pageToken = nextPageToken |
+ * | Auth header        | x-goog-api-key (never the ?key= form: a URL ends up in logs)           |
+ * | Fixed headers      | none                                                                   |
+ * | System / prompt    | systemInstruction.parts[0].text;                                       |
+ * |                    | contents[0] = { role: 'user', parts: [{ text }] }                      |
+ * | Output cap         | generationConfig.maxOutputTokens (thoughts are spent from it too)      |
+ * | Extra fixed fields | none                                                                   |
+ * | JSON schema        | generationConfig.responseFormat.text =                                 |
+ * |                    |   { mimeType: 'APPLICATION_JSON', schema }                             |
+ * | Text               | candidates[0].content.parts[] with a string text and no thought: true, |
+ * |                    | joined; candidates, content and parts can each be missing              |
+ * | Finish             | STOP → STOP; MAX_TOKENS, CONTINUATION → LENGTH; SAFETY,                |
+ * |                    | PROHIBITED_CONTENT, BLOCKLIST, SPII, RECITATION, LANGUAGE, ESCALATION, |
+ * |                    | or promptFeedback.blockReason → CONTENT_BLOCKED error;                 |
+ * |                    | PUP_LIMITED_DISABLED → PERMISSION error; anything else → OTHER         |
+ * | Usage in           | usageMetadata.promptTokenCount (cached content is already inside)      |
+ * | Usage cached       | usageMetadata.cachedContentTokenCount                                  |
+ * | Usage out          | candidatesTokenCount + thoughtsTokenCount (thoughts are not inside)    |
+ * | Reasoning          | usageMetadata.thoughtsTokenCount                                       |
+ * | Request id         | body field responseId (no request-id header is documented)             |
+ * | Model → AiModel    | name without "models/", displayName, inputTokenLimit,                  |
+ * |                    | outputTokenLimit; only entries whose supportedGenerationMethods has    |
+ * |                    | generateContent; the list does not state structured output             |
+ * | Error body         | { error: { code, message, status, details: [{ reason }] } }            |
+ * | Retry hints        | none documented                                                        |
+ *
+ * Errors are told apart by a reason in error.details first, then error.status and the HTTP
+ * status (first match wins):
+ *
+ * | Kind            | Signal                                                                  |
+ * |-----------------|-------------------------------------------------------------------------|
+ * | AUTH            | reason API_KEY_INVALID (it arrives as a 400, not a 401); 401;           |
+ * |                 | UNAUTHENTICATED                                                         |
+ * | QUOTA_EXHAUSTED | 402 (prepaid credit used up); FAILED_PRECONDITION (billing has to be    |
+ * |                 | enabled)                                                                |
+ * | PERMISSION      | 403; PERMISSION_DENIED (also a key reported as leaked, or a project     |
+ * |                 | that is not verified)                                                   |
+ * | MODEL_NOT_FOUND | 404 or NOT_FOUND, on a generation                                       |
+ * | RATE_LIMITED    | 429; RESOURCE_EXHAUSTED (a daily quota looks the same)                  |
+ * | OVERLOADED      | 503; UNAVAILABLE                                                        |
+ * | TIMEOUT         | 504; 408; DEADLINE_EXCEEDED                                             |
+ * | INVALID_REQUEST | 400; 413; INVALID_ARGUMENT                                              |
+ * | TRANSIENT       | 500; INTERNAL; any other 5xx                                            |
+ * | UNKNOWN         | everything else                                                         |
+ *
+ * Not sent, because some model rejects or ignores each of them: temperature, topP, topK,
+ * candidateCount, thinkingConfig, safetySettings, cachedContent.
+ */
+import { AI_ERROR_KINDS, AI_FINISH_REASONS, AI_LIMITS, AI_PROVIDERS } from '@socialhub/shared';
+import { AiProviderError } from './aiError.js';
+import {
+  aiAuthHeader,
+  aiHttp,
+  aiModel,
+  aiOutputCap,
+  aiResult,
+  aiUsage,
+  providerToken,
+  retryAfterMs,
+  tokenCount,
+} from './http.js';
+
+const PROVIDER = AI_PROVIDERS.GEMINI;
+const K = AI_ERROR_KINDS;
+const F = AI_FINISH_REASONS;
+
+/** The version segment and the method name: the two parts of the URL most likely to change. */
+const MODELS_PATH = '/v1beta/models';
+const GENERATE_METHOD = 'generateContent';
+const MODELS_PAGE_SIZE = 1000;
+/** A guard against a list that never ends; one page holds every model there is today. */
+const MAX_MODEL_PAGES = 10;
+/** The list names a model `models/{id}`; requests and stored ids use the bare id. */
+const NAME_PREFIX = 'models/';
+/**
+ * What a model id may consist of once it is one segment of a URL path. Stricter than the
+ * shared rule on purpose: no colon, because the method name follows one.
+ */
+const PATH_SAFE_MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+const bareId = (name) =>
+  typeof name === 'string' && name.startsWith(NAME_PREFIX) ? name.slice(NAME_PREFIX.length) : name;
+
+const FINISH = Object.freeze({ STOP: F.STOP, MAX_TOKENS: F.LENGTH, CONTINUATION: F.LENGTH });
+const BLOCKING_FINISH = Object.freeze([
+  'SAFETY',
+  'PROHIBITED_CONTENT',
+  'BLOCKLIST',
+  'SPII',
+  'RECITATION',
+  'LANGUAGE',
+  'ESCALATION',
+]);
+/** The account, not the content, is limited or disabled for breaking Google's use policy. */
+const ACCOUNT_DISABLED_FINISH = 'PUP_LIMITED_DISABLED';
+
+function kindOf({ status, rpcStatus, reasons, generating }) {
+  if (reasons.includes('API_KEY_INVALID')) return K.AUTH;
+  if (status === 401 || rpcStatus === 'UNAUTHENTICATED') return K.AUTH;
+  if (status === 402 || rpcStatus === 'FAILED_PRECONDITION') return K.QUOTA_EXHAUSTED;
+  if (status === 403 || rpcStatus === 'PERMISSION_DENIED') return K.PERMISSION;
+  // On the model list a 404 cannot be about a model: it is an answer nobody expects.
+  if (status === 404 || rpcStatus === 'NOT_FOUND')
+    return generating ? K.MODEL_NOT_FOUND : K.UNKNOWN;
+  if (status === 429 || rpcStatus === 'RESOURCE_EXHAUSTED') return K.RATE_LIMITED;
+  if (status === 503 || rpcStatus === 'UNAVAILABLE') return K.OVERLOADED;
+  if (status === 504 || status === 408 || rpcStatus === 'DEADLINE_EXCEEDED') return K.TIMEOUT;
+  if (status === 400 || status === 413 || rpcStatus === 'INVALID_ARGUMENT') {
+    return K.INVALID_REQUEST;
+  }
+  return status >= 500 || rpcStatus === 'INTERNAL' ? K.TRANSIENT : K.UNKNOWN;
+}
+
+/** The error for an answer that is not a success. `body` is null when it was not JSON. */
+function failure({ status, headers, body }, { apiKey, model, generating }) {
+  const error = body?.error !== null && typeof body?.error === 'object' ? body.error : {};
+  const reasons = (Array.isArray(error.details) ? error.details : [])
+    .map((detail) => detail?.reason)
+    .filter((reason) => typeof reason === 'string');
+  const rpcStatus = typeof error.status === 'string' ? error.status : undefined;
+  return new AiProviderError({
+    kind: kindOf({ status, rpcStatus, reasons, generating }),
+    provider: PROVIDER,
+    model,
+    detail: typeof error.message === 'string' ? error.message : `HTTP ${status}`,
+    httpStatus: status,
+    providerCode: reasons[0],
+    providerType: rpcStatus,
+    retryAfterMs: retryAfterMs(headers),
+    secrets: [apiKey],
+  });
+}
+
+function usageFrom(usageMetadata) {
+  // Only a missing usageMetadata means "not reported": inside it, Google leaves out a counter
+  // that is zero, so an absent count must not turn a total into null.
+  if (usageMetadata === null || typeof usageMetadata !== 'object') return aiUsage();
+  const thoughts = tokenCount(usageMetadata.thoughtsTokenCount);
+  return aiUsage({
+    inputTokens: tokenCount(usageMetadata.promptTokenCount) ?? 0,
+    outputTokens: (tokenCount(usageMetadata.candidatesTokenCount) ?? 0) + (thoughts ?? 0),
+    cachedInputTokens: usageMetadata.cachedContentTokenCount,
+    reasoningTokens: thoughts,
+  });
+}
+
+function resultFrom(res, { apiKey, model, jsonSchema }) {
+  const { body } = res;
+  if (body.error !== null && typeof body.error === 'object') {
+    throw failure(res, { apiKey, model, generating: true });
+  }
+  const usage = usageFrom(body.usageMetadata);
+  const requestId = providerToken(body.responseId, [apiKey]);
+  const refused = (kind, providerCode, withUsage) =>
+    new AiProviderError({
+      kind,
+      provider: PROVIDER,
+      httpStatus: res.status,
+      providerType: 'blocked',
+      providerCode,
+      requestId,
+      usage: withUsage ? usage : undefined,
+      secrets: [apiKey],
+    });
+
+  // A blocked prompt comes back as an HTTP 200 without any candidate.
+  const blockReason = body.promptFeedback?.blockReason;
+  if (typeof blockReason === 'string' && blockReason) {
+    throw refused(K.CONTENT_BLOCKED, blockReason, true);
+  }
+  const candidate = Array.isArray(body.candidates) ? body.candidates[0] : undefined;
+  if (candidate === null || typeof candidate !== 'object') {
+    throw new AiProviderError({
+      kind: K.UNKNOWN,
+      provider: PROVIDER,
+      httpStatus: res.status,
+      detail: 'the answer had no candidates',
+      requestId,
+      secrets: [apiKey],
+    });
+  }
+  const finish = candidate.finishReason;
+  if (BLOCKING_FINISH.includes(finish)) throw refused(K.CONTENT_BLOCKED, finish, true);
+  if (finish === ACCOUNT_DISABLED_FINISH) throw refused(K.PERMISSION, finish, false);
+
+  // A blocked candidate has no content, and a cap spent on thinking leaves an empty text.
+  const parts = Array.isArray(candidate.content?.parts) ? candidate.content.parts : [];
+  return aiResult({
+    text: parts
+      .filter((part) => typeof part?.text === 'string' && part.thought !== true)
+      .map((part) => part.text)
+      .join(''),
+    usage,
+    finishReason: Object.hasOwn(FINISH, finish ?? '') ? FINISH[finish] : F.OTHER,
+    // Google can route an id to a newer model; `modelVersion` names the one that answered.
+    model: providerToken(bareId(body.modelVersion), [apiKey]) ?? model,
+    requestId,
+    jsonSchema,
+  });
+}
+
+/** The one place that says how a JSON schema is asked for (Google documents two forms). */
+const structuredOutput = (schema) => ({ text: { mimeType: 'APPLICATION_JSON', schema } });
+
+export const geminiAdapter = Object.freeze({
+  provider: PROVIDER,
+  name: 'gemini',
+  simulated: false,
+  capabilities: Object.freeze({
+    systemPrompt: true,
+    structuredOutput: true,
+    modelMetadata: 'PARTIAL',
+  }),
+
+  async generate({ apiKey, model, system, prompt, maxOutputTokens, jsonSchema, signal }) {
+    const headers = aiAuthHeader(PROVIDER, apiKey);
+    const id = bareId(model);
+    // The id becomes part of the URL, so it is checked here whatever the caller checked. A
+    // key pasted where the model belongs must not get there either.
+    const usable =
+      typeof id === 'string' &&
+      id.length <= AI_LIMITS.MODEL_ID_MAX &&
+      PATH_SAFE_MODEL.test(id) &&
+      !id.includes(apiKey);
+    if (!usable) {
+      throw new AiProviderError({
+        kind: K.MODEL_NOT_FOUND,
+        provider: PROVIDER,
+        model,
+        preflight: true,
+        secrets: [apiKey],
+      });
+    }
+    const json = {
+      ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        maxOutputTokens: aiOutputCap(PROVIDER, maxOutputTokens),
+        ...(jsonSchema ? { responseFormat: structuredOutput(jsonSchema) } : {}),
+      },
+    };
+    const res = await aiHttp({
+      provider: PROVIDER,
+      method: 'POST',
+      path: `${MODELS_PATH}/${id}:${GENERATE_METHOD}`,
+      headers,
+      json,
+      signal,
+    });
+    if (!res.ok) throw failure(res, { apiKey, model, generating: true });
+    return resultFrom(res, { apiKey, model, jsonSchema });
+  },
+
+  /**
+   * The models the key can see that can generate content. Embedding models are left out;
+   * image and speech models can still be in the list, which has nothing to tell them by.
+   */
+  async listModels({ apiKey, signal }) {
+    const headers = aiAuthHeader(PROVIDER, apiKey);
+    const models = [];
+    let pageToken;
+    for (let page = 0; page < MAX_MODEL_PAGES; page += 1) {
+      const res = await aiHttp({
+        provider: PROVIDER,
+        path: MODELS_PATH,
+        query: { pageSize: MODELS_PAGE_SIZE, pageToken },
+        headers,
+        signal,
+      });
+      if (!res.ok) throw failure(res, { apiKey, generating: false });
+      // A page without models (the last one, or an empty project) has no `models` field.
+      const entries = res.body.models ?? [];
+      if (!Array.isArray(entries)) {
+        throw new AiProviderError({
+          kind: K.UNKNOWN,
+          provider: PROVIDER,
+          httpStatus: res.status,
+          detail: 'the model list could not be read',
+          secrets: [apiKey],
+        });
+      }
+      for (const entry of entries) {
+        const methods = entry?.supportedGenerationMethods;
+        if (!Array.isArray(methods) || !methods.includes(GENERATE_METHOD)) continue;
+        const model = aiModel({
+          id: bareId(entry.name),
+          displayName: entry.displayName,
+          inputTokenLimit: entry.inputTokenLimit,
+          outputTokenLimit: entry.outputTokenLimit,
+        });
+        if (model) models.push(model);
+      }
+      const next = res.body.nextPageToken;
+      if (typeof next !== 'string' || !next || next === pageToken) break;
+      pageToken = next;
+    }
+    return models;
+  },
+});

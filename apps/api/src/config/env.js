@@ -181,6 +181,24 @@ const envSchema = z.object({
    */
   ANALYTICS_AUTO_SYNC_HOURS: z.coerce.number().min(0).max(168).default(6),
 
+  /**
+   * AI providers (docs/AI_PROVIDERS.md). API keys are saved per workspace in the app and
+   * encrypted with a key derived from TOKEN_ENCRYPTION_KEY; no provider key is ever set here.
+   * disabled   AI routes answer 503 AI_DISABLED and no AI provider is contacted (default)
+   * simulated  development only: a built-in fake provider answers and every result is
+   *            labelled simulated; no AI provider is contacted
+   * live       owners and admins can save their workspace's own Anthropic, OpenAI or Google
+   *            Gemini key, and that provider bills the owner of the key
+   */
+  AI_MODE: z.enum(['disabled', 'simulated', 'live']).default('disabled'),
+  /** Longest one AI call may take, retries included. */
+  AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(5000).max(120_000).default(60_000),
+  /**
+   * Server-wide cap on the output tokens of one AI call. Never below 256, so the connection
+   * test is not clamped below its own cap.
+   */
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).max(32_000).default(2048),
+
   META_OAUTH_STATE_TTL_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
   META_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
 });
@@ -271,6 +289,12 @@ export function loadConfig(source = process.env) {
   if (isProduction && env.PUBLISHING_MODE === 'simulated') {
     throw new Error(
       'Invalid environment configuration: PUBLISHING_MODE=simulated is for development only and cannot be used in production',
+    );
+  }
+
+  if (isProduction && env.AI_MODE === 'simulated') {
+    throw new Error(
+      'Invalid environment configuration: AI_MODE=simulated is for development only and cannot be used in production',
     );
   }
 
@@ -398,6 +422,13 @@ export function loadConfig(source = process.env) {
       recoveryIntervalMs: env.PUBLISHING_RECOVERY_INTERVAL_SECONDS * 1000,
       autoSyncMs: Math.round(env.ANALYTICS_AUTO_SYNC_HOURS * 60 * 60 * 1000),
     },
+    // The server's switch and limits only. Provider keys belong to workspaces and are stored
+    // encrypted in the database (integrations/ai/settings.js reads this block).
+    ai: Object.freeze({
+      mode: { simulated: 'SIMULATED', live: 'LIVE' }[env.AI_MODE] ?? 'DISABLED',
+      requestTimeoutMs: env.AI_REQUEST_TIMEOUT_MS,
+      maxOutputTokens: env.AI_MAX_OUTPUT_TOKENS,
+    }),
     meta: {
       graphVersion: env.META_GRAPH_API_VERSION,
       stateTtlMinutes: env.META_OAUTH_STATE_TTL_MINUTES,

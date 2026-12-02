@@ -1,5 +1,7 @@
 import {
   ACTIVITY_ACTIONS,
+  AI_ACTIVITY_ACTIONS,
+  AI_PROVIDER_LABELS,
   ANALYTICS_ACTIVITY_ACTIONS,
   PUBLISH_ACTIVITY_ACTIONS,
   PUBLISH_BLOCK_REASONS,
@@ -35,6 +37,9 @@ const provider = (p) =>
 
 const quoted = (name) => `“${name ?? ''}”`;
 const accounts = (n) => (n === 1 ? '1 account' : `${n ?? 'some'} accounts`);
+/** The AI provider an entry is about: by its own name, else as the entry was labelled. */
+const aiProvider = (entry, m) =>
+  AI_PROVIDER_LABELS[m.provider] ?? entry.target?.label ?? 'an AI provider';
 
 const BLOCK_REASONS = {
   [PUBLISH_BLOCK_REASONS.NOT_A_MEMBER]: 'the person who scheduled it left the workspace',
@@ -388,6 +393,44 @@ export function describeActivity(entry) {
         text: m.cleared
           ? `cleared the team notes on ${target}`
           : `updated the team notes on ${target}`,
+      };
+    // AI providers. An entry names the provider and never holds anything of its key.
+    case AI_ACTIVITY_ACTIONS.PROVIDER_KEY_SAVED:
+      return {
+        icon: KeyRound,
+        tone: 'brand',
+        actor,
+        text: `saved an API key for ${aiProvider(entry, m)}`,
+      };
+    case AI_ACTIVITY_ACTIONS.PROVIDER_KEY_REPLACED:
+      return {
+        icon: KeyRound,
+        tone: 'neutral',
+        actor,
+        text: `replaced the API key for ${aiProvider(entry, m)}`,
+      };
+    case AI_ACTIVITY_ACTIONS.PROVIDER_KEY_REMOVED:
+      return {
+        icon: Trash2,
+        tone: 'danger',
+        actor,
+        text: `removed the API key for ${aiProvider(entry, m)}`,
+      };
+    case AI_ACTIVITY_ACTIONS.PROVIDER_DEFAULT_MODEL_CHANGED:
+      return {
+        icon: Settings,
+        tone: 'neutral',
+        actor,
+        text: m.to
+          ? `set the default ${aiProvider(entry, m)} model to ${m.to}`
+          : `cleared the default ${aiProvider(entry, m)} model`,
+      };
+    case AI_ACTIVITY_ACTIONS.PROVIDER_ENABLED_CHANGED:
+      return {
+        icon: Settings,
+        tone: 'neutral',
+        actor,
+        text: `switched ${aiProvider(entry, m)} ${m.enabled ? 'on' : 'off'} for AI features`,
       };
     default:
       return { icon: Settings, tone: 'neutral', actor, text: entry.action };

@@ -26,3 +26,6 @@ export { PostInsight } from './PostInsight.js';
 export { PostInsightDay } from './PostInsightDay.js';
 export { AnalyticsSyncRun } from './AnalyticsSyncRun.js';
 export { PlatformAuditLog } from './PlatformAuditLog.js';
+export { AIProviderConfig } from './AIProviderConfig.js';
+export { AIExecution } from './AIExecution.js';
+export { AutomationUsage } from './AutomationUsage.js';

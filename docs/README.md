@@ -28,6 +28,7 @@ Start with the [project README](../README.md) for setup, scripts and the project
 | -------------------------------------------------- | --------------------------------------------------------- |
 | [ACCOUNT_ORGANIZATION.md](ACCOUNT_ORGANIZATION.md) | Labels, stars, notes, All accounts tab, CSV export        |
 | [ANALYTICS.md](ANALYTICS.md)                       | Analytics and insights sync (modes, queue, Meta insights) |
+| [AI_PROVIDERS.md](AI_PROVIDERS.md)                 | AI provider keys, connection test, usage (`AI_MODE`)      |
 | [GROUP_SHARING.md](GROUP_SHARING.md)               | Facebook Group directory and manual sharing tasks         |
 
 ## Meta (Facebook and Instagram)

@@ -1,4 +1,5 @@
-// Re-encrypts every stored Meta access token with a new TOKEN_ENCRYPTION_KEY.
+// Re-encrypts every stored Meta access token and AI provider key with a new
+// TOKEN_ENCRYPTION_KEY.
 //
 // 1. npm run secrets                       copy the printed TOKEN_ENCRYPTION_KEY value
 // 2. In apps/api/.env add NEW_TOKEN_ENCRYPTION_KEY=<that value> (keep TOKEN_ENCRYPTION_KEY).
@@ -8,8 +9,13 @@
 // 6. In .env set TOKEN_ENCRYPTION_KEY to the new value and delete NEW_TOKEN_ENCRYPTION_KEY.
 // 7. Start the API again and run npm run meta:verify -w @socialhub/api -- --live.
 //
-// Nothing is written unless every token can be read; no key or token is printed. Take a
-// backup first (npm run db:backup) and keep the old key until the API works with the new one.
+// Nothing is written unless every Meta access token and AI provider key can be read; no key
+// or token is printed. Take a backup first (npm run db:backup) and keep the old key until the
+// API works with the new one.
+//
+// The output counts every stored secret as a "token": the AIProviderConfig line is the AI
+// provider keys that workspaces saved. An unreadable one is fixed by saving that key again in
+// the workspace (Settings > AI providers) or by removing it there.
 import { config } from '../src/config/env.js';
 import { connectDatabase, disconnectDatabase } from '../src/db/mongoose.js';
 import { parseEncryptionKey, rotateTokenKey } from '../src/maintenance/tokenKeyRotation.js';

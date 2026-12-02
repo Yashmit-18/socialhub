@@ -644,6 +644,12 @@ are never mixed. Details, formulas and the API: [docs/ANALYTICS.md](docs/ANALYTI
 | Meta insights adapter                                                                   | Tests against a **fake** Meta transport. Against real Meta (2026-11-30, read-only, nothing stored): Page followers and the views, likes and comments of 16 video posts on 4 Pages. Feed-post likes and comments, reach, Page insights and Instagram: **never run against Meta** |
 | Post insights (daily readings, change, totals per day, history, automatic sync)         | API tests with a fake Meta transport and a test-only queue (2026-11-30). One real sync against Meta was run on a throwaway in-memory copy of a real workspace (4 Pages, 23 posts read). On a running server it has **not** run: `ANALYTICS_MODE` is `disabled` everywhere       |
 
+## AI providers
+
+**Settings › AI providers** lets owners and admins save the workspace's own Anthropic, OpenAI or
+Google Gemini key, test it and see the month's usage. Off by default (`AI_MODE=disabled`); never
+run against a real provider yet. Details: [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md).
+
 ## Backups, key rotation and production safety
 
 **Backups.** `npm run db:backup -w @socialhub/api` writes every MongoDB collection to a new
@@ -1166,6 +1172,9 @@ Non-members get `404` (not `403`) for workspace routes, so workspace IDs cannot 
 | Manage the group directory and group shares _(Phase 6)_ |   ✓   |         ✓         |        |        |
 | View analytics _(Phase 7)_                              |   ✓   |         ✓         |   ✓    |   ✓    |
 | Start an insights sync _(Phase 7)_                      |   ✓   |         ✓         |   ✓    |        |
+| Use AI with the workspace's keys, list models           |   ✓   |         ✓         |   ✓    |        |
+| Save, test and remove AI provider keys                  |   ✓   |         ✓         |        |        |
+| Read AI usage and estimated cost                        |   ✓   |         ✓         |        |        |
 | Invite members                                          |   ✓   | ✓ (editor/viewer) |        |        |
 | Change roles, remove members, set account access        |   ✓   | ✓ (editor/viewer) |        |        |
 | Connect, sync, reconnect, disconnect Meta logins        |   ✓   |         ✓         |        |        |

@@ -23,7 +23,10 @@ import {
   AccountLabel,
   AccountPreset,
   AccountStar,
+  AIExecution,
+  AIProviderConfig,
   AnalyticsSyncRun,
+  AutomationUsage,
   FacebookGroup,
   ComposerDefaults,
   PostInsight,
@@ -266,6 +269,11 @@ const WORKSPACE_SCOPED_MODELS = [
   PostInsight,
   PostInsightDay,
   AnalyticsSyncRun,
+  // AI provider keys, the record of AI calls and the monthly usage (docs/AI_PROVIDERS.md). The
+  // saved keys are deleted with the workspace; they stay valid at the provider until revoked there.
+  AIProviderConfig,
+  AIExecution,
+  AutomationUsage,
 ];
 
 export async function deleteWorkspace(workspace, actor, { confirmation, password }) {

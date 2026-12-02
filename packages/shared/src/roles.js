@@ -69,6 +69,16 @@ export const PERMISSIONS = Object.freeze({
   /** Analytics & Publishing Intelligence: read the dashboards; ask for an insights sync. */
   ANALYTICS_READ: 'analytics:read',
   ANALYTICS_SYNC: 'analytics:sync',
+
+  /**
+   * AI providers (docs/AI_PROVIDERS.md). Use: run AI features with the workspace's saved keys
+   * and list a provider's models. Manage: save, replace, test, switch off and remove the keys.
+   * Usage: read what was called and its estimated cost. Keys and cost stay with owners and
+   * admins; editors only use what was set up for them.
+   */
+  AI_USE: 'ai:use',
+  AI_PROVIDERS_MANAGE: 'ai_providers:manage',
+  AI_USAGE_READ: 'ai_usage:read',
 });
 
 const ALL_PERMISSIONS = Object.freeze(Object.values(PERMISSIONS));
@@ -87,6 +97,7 @@ const EDITOR_PERMISSIONS = [
   PERMISSIONS.CONTENT_PUBLISH,
   PERMISSIONS.SHARING_TASKS_COMPLETE,
   PERMISSIONS.ANALYTICS_SYNC,
+  PERMISSIONS.AI_USE,
 ];
 
 const ADMIN_PERMISSIONS = ALL_PERMISSIONS.filter(

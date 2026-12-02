@@ -1,0 +1,117 @@
+import {
+  PERMISSIONS,
+  aiExecutionQuerySchema,
+  aiProviderFromSlug,
+  aiProviderParamsSchema,
+  aiUsageQuerySchema,
+  removeAiProviderKeySchema,
+  saveAiProviderKeySchema,
+  testAiProviderSchema,
+  updateAiProviderSchema,
+} from '@socialhub/shared';
+import { clientContext } from '../../middleware/requestContext.js';
+import { validate } from '../../middleware/validate.js';
+import { requirePermission } from '../../middleware/workspaceAccess.js';
+import * as ai from './ai.service.js';
+
+const passThrough = (_req, _res, next) => next();
+
+/**
+ * AI providers (docs/AI_PROVIDERS.md), mounted on the workspace router (membership is already
+ * enforced). Every member may read the status; owners and admins manage the keys and read the
+ * usage; members who may use AI list a provider's models. Saving and removing a key need the
+ * person's password, so they share the limiter for failed password-confirmed actions.
+ */
+export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
+  const manage = requirePermission(PERMISSIONS.AI_PROVIDERS_MANAGE);
+  const use = requirePermission(PERMISSIONS.AI_USE);
+  const usage = requirePermission(PERMISSIONS.AI_USAGE_READ);
+  const params = validate({ params: aiProviderParamsSchema });
+  const provider = (req) => aiProviderFromSlug(req.valid.params.provider);
+
+  scoped.get('/ai/status', async (req, res) => {
+    res.json(await ai.getStatus(req.workspace, req.membership));
+  });
+
+  scoped.get('/ai/providers', manage, async (req, res) => {
+    res.json(await ai.listProviders(req.workspace));
+  });
+
+  scoped.put(
+    '/ai/providers/:provider',
+    manage,
+    sensitiveLimiter,
+    validate({ params: aiProviderParamsSchema, body: saveAiProviderKeySchema }),
+    async (req, res) => {
+      res.json(
+        await ai.saveKey(
+          req.workspace,
+          req.user,
+          provider(req),
+          req.valid.body,
+          clientContext(req),
+        ),
+      );
+    },
+  );
+
+  scoped.patch(
+    '/ai/providers/:provider',
+    manage,
+    validate({ params: aiProviderParamsSchema, body: updateAiProviderSchema }),
+    async (req, res) => {
+      res.json(
+        await ai.updateProvider(
+          req.workspace,
+          req.user,
+          provider(req),
+          req.valid.body,
+          clientContext(req),
+        ),
+      );
+    },
+  );
+
+  scoped.delete(
+    '/ai/providers/:provider',
+    manage,
+    sensitiveLimiter,
+    validate({ params: aiProviderParamsSchema, body: removeAiProviderKeySchema }),
+    async (req, res) => {
+      await ai.removeKey(
+        req.workspace,
+        req.user,
+        provider(req),
+        req.valid.body,
+        clientContext(req),
+      );
+      res.status(204).end();
+    },
+  );
+
+  scoped.post(
+    '/ai/providers/:provider/test',
+    manage,
+    validate({ params: aiProviderParamsSchema, body: testAiProviderSchema.optional() }),
+    async (req, res) => {
+      res.json(await ai.testProvider(req.workspace, req.user, provider(req), req.valid.body ?? {}));
+    },
+  );
+
+  scoped.get('/ai/providers/:provider/models', use, params, async (req, res) => {
+    res.json(await ai.listModels(req.workspace, req.membership, provider(req)));
+  });
+
+  scoped.get('/ai/usage', usage, validate({ query: aiUsageQuerySchema }), async (req, res) => {
+    res.json(await ai.getUsage(req.workspace, req.valid.query));
+  });
+
+  scoped.get(
+    '/ai/executions',
+    usage,
+    validate({ query: aiExecutionQuerySchema }),
+    async (req, res) => {
+      res.json(await ai.listExecutions(req.workspace, req.valid.query));
+    },
+  );
+}

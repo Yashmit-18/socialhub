@@ -18,6 +18,7 @@ import { clientContext } from '../../middleware/requestContext.js';
 import { validate } from '../../middleware/validate.js';
 import { loadWorkspace, requirePermission } from '../../middleware/workspaceAccess.js';
 import { mountAccountPresetRoutes } from '../accountPresets/accountPreset.routes.js';
+import { mountAiRoutes } from '../ai/ai.routes.js';
 import { mountComposerDefaultsRoutes } from '../composerDefaults/composerDefaults.routes.js';
 import { mountAnalyticsRoutes } from '../analytics/analytics.routes.js';
 import { mountGroupRoutes } from '../groups/groups.routes.js';
@@ -284,6 +285,7 @@ export function workspacesRouter({ sensitiveLimiter = passThrough } = {}) {
   mountPublishingRoutes(scoped, { sensitiveLimiter });
   // Analytics & Publishing Intelligence (docs/ANALYTICS.md).
   mountAnalyticsRoutes(scoped);
+  mountAiRoutes(scoped, { sensitiveLimiter });
 
   return router;
 }
