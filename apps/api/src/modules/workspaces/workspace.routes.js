@@ -19,6 +19,7 @@ import { validate } from '../../middleware/validate.js';
 import { loadWorkspace, requirePermission } from '../../middleware/workspaceAccess.js';
 import { mountAccountPresetRoutes } from '../accountPresets/accountPreset.routes.js';
 import { mountAiRoutes } from '../ai/ai.routes.js';
+import { mountCaptionTemplateRoutes } from '../captionTemplates/captionTemplate.routes.js';
 import { mountComposerDefaultsRoutes } from '../composerDefaults/composerDefaults.routes.js';
 import { mountAnalyticsRoutes } from '../analytics/analytics.routes.js';
 import { mountGroupRoutes } from '../groups/groups.routes.js';
@@ -280,6 +281,7 @@ export function workspacesRouter({ sensitiveLimiter = passThrough } = {}) {
   mountMediaRoutes(scoped);
   mountAccountPresetRoutes(scoped);
   mountComposerDefaultsRoutes(scoped);
+  mountCaptionTemplateRoutes(scoped);
   // Facebook Group distribution (Phase 6): directory, shares and manual sharing tasks.
   mountGroupRoutes(scoped);
   mountPublishingRoutes(scoped, { sensitiveLimiter });

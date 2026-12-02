@@ -333,3 +333,31 @@ export const syncStatus = (analytics = status()) => ({
     active: false,
   })),
 });
+
+/** GET /analytics/best-times. Default: not enough posts yet. */
+export const bestTimes = (overrides = {}) => {
+  const weekdays = Array.from({ length: 7 }, (_, weekday) => ({
+    weekday,
+    posts: 0,
+    average: null,
+  }));
+  const slots = Array.from({ length: 8 }, (_, slot) => ({
+    slot,
+    startHour: slot * 3,
+    posts: 0,
+    average: null,
+  }));
+  return {
+    range: { startDate: '2026-11-03', endDate: '2026-12-02', timeZone: 'UTC' },
+    source: 'META',
+    simulated: false,
+    metric: 'engagement',
+    posts: { published: 3, withData: 2 },
+    minPosts: 6,
+    enough: false,
+    weekdays,
+    slots,
+    best: null,
+    ...overrides,
+  };
+};

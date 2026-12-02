@@ -300,6 +300,27 @@ export function describeActivity(entry) {
         actor,
         text: `deleted the account preset ${entry.target?.label ?? ''}`.trim(),
       };
+    case ACTIVITY_ACTIONS.CAPTION_TEMPLATE_CREATED:
+      return {
+        icon: StickyNote,
+        tone: 'brand',
+        actor,
+        text: `saved the caption ${quoted(target)}`,
+      };
+    case ACTIVITY_ACTIONS.CAPTION_TEMPLATE_UPDATED:
+      return {
+        icon: StickyNote,
+        tone: 'neutral',
+        actor,
+        text: `changed the saved caption ${quoted(target)}`,
+      };
+    case ACTIVITY_ACTIONS.CAPTION_TEMPLATE_DELETED:
+      return {
+        icon: Trash2,
+        tone: 'danger',
+        actor,
+        text: `deleted the saved caption ${quoted(target)}`,
+      };
     case ACTIVITY_ACTIONS.ACCOUNT_LABEL_CREATED:
       return { icon: Tag, tone: 'brand', actor, text: `created the label ${quoted(target)}` };
     case ACTIVITY_ACTIONS.ACCOUNT_LABEL_UPDATED:

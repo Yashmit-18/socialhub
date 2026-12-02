@@ -329,6 +329,26 @@ They are put into a post only while it is new and untouched (also after Discard)
 an opened team draft. A post that holds nothing but the defaults counts as empty: it is not
 autosaved and leaving the page does not warn (`appliedDefaults` in the composer state).
 
+### 6.2 Saved captions (workspace-shared, added 2026-12-02)
+
+Reusable caption text with hashtags (`CaptionTemplate`, unique name per workspace regardless of
+case, at most 200 per workspace, deleted with the workspace). Every call needs
+`content:create`. Anyone who composes can save one and use any of them; only its author or a
+member with `members:manage` can change or delete it (`canEdit`). Creating, changing and
+deleting are in the activity log.
+
+| Method | Path                                                | Body / answer                                                   |
+| ------ | --------------------------------------------------- | --------------------------------------------------------------- |
+| GET    | `/workspaces/:id/caption-templates`                 | `{ items }`, most used first                                    |
+| POST   | `/workspaces/:id/caption-templates`                 | `{ name ≤ 60, caption ≤ 5,000, hashtags }` → `201 { template }` |
+| PATCH  | `/workspaces/:id/caption-templates/:templateId`     | any of those fields → `{ template }`                            |
+| POST   | `/workspaces/:id/caption-templates/:templateId/use` | counts a use → `{ useCount, lastUsedAt }`                       |
+| DELETE | `/workspaces/:id/caption-templates/:templateId`     | `204`                                                           |
+
+The composer offers them under the caption (**Saved captions**, **Save caption**) only when
+`VITE_COMPOSER_SERVER_DRAFTS` is on. Using one puts its text into the caption (after a blank
+line when there is text already) and adds its hashtags.
+
 ## 7. Publishing (future; not built)
 
 The composer only documents the shape here. The engine design is in `docs/ARCHITECTURE.md`

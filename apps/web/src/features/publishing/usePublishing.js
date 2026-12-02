@@ -32,6 +32,7 @@ export const publishingKeys = {
   ],
   job: (id, jobId) => ['workspace', id, 'publishing', 'job', jobId],
   drafts: (id) => ['workspace', id, 'publishing', 'drafts'],
+  calendar: (id, from, to) => ['workspace', id, 'publishing', 'calendar', from, to],
 };
 
 const base = (workspaceId) => `/workspaces/${workspaceId}`;
@@ -144,6 +145,32 @@ export function usePublishJob(workspaceId, jobId, { initial } = {}) {
     refetchInterval: (query) => refreshIntervalFor(query.state.data),
     staleTime: 0,
     enabled: Boolean(jobId),
+  });
+}
+
+/**
+ * The posts calendar between two instants: `{ entries, truncated }`. Refreshes like a list
+ * while something in it is about to go out or being sent.
+ */
+export function usePublishCalendar(workspaceId, { from, to, enabled = true }) {
+  const fromIso = from?.toISOString();
+  const toIso = to?.toISOString();
+  return useQuery({
+    queryKey: publishingKeys.calendar(workspaceId, fromIso, toIso),
+    queryFn: () =>
+      api.get(`${base(workspaceId)}/publish-jobs/calendar`, {
+        query: { from: fromIso, to: toIso },
+      }),
+    refetchInterval: (query) => {
+      const entries = query.state.data?.entries ?? [];
+      const busy = entries.some((e) =>
+        ['QUEUED', 'PROCESSING', 'RETRY_SCHEDULED'].includes(e.state),
+      );
+      if (busy) return LIVE_INTERVAL_MS;
+      return entries.some((e) => e.state === 'SCHEDULED') ? SCHEDULED_INTERVAL_MS : false;
+    },
+    placeholderData: (previous) => previous,
+    enabled: enabled && Boolean(fromIso && toIso),
   });
 }
 

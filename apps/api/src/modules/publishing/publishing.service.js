@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import {
+  CALENDAR_MAX_ENTRIES,
   CANCELLABLE_DESTINATION_STATES,
   CONNECTION_STATUS,
   CONTENT_PACKAGE_STATUS,
@@ -81,6 +82,7 @@ import {
 
 const D = DESTINATION_STATES;
 const CAPTION_PREVIEW = 280;
+const CALENDAR_CAPTION_PREVIEW = 120;
 
 const disabledError = () =>
   new AppError(
@@ -756,6 +758,71 @@ export async function getSummary(
   const counts = Object.fromEntries(Object.values(PUBLISH_JOB_STATUS).map((s) => [s, 0]));
   for (const row of rows) counts[row._id] = row.n;
   return { counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
+}
+
+/**
+ * The calendar: one entry per post to one account, placed at the time that matters for it
+ * (published/failed/cancelled → when that happened; scheduled → when it will go out; otherwise
+ * when it was sent). Hidden jobs are left out entirely, as everywhere else.
+ */
+export async function getCalendar(workspace, membership, { from, to }) {
+  const hidden = await hiddenJobIds(workspace, membership);
+  const range = { $gte: from, $lt: to };
+  const rows = await PublishDestination.find({
+    workspace: workspace._id,
+    ...(hidden.length ? { job: { $nin: hidden } } : {}),
+    $or: [
+      { completedAt: range },
+      { completedAt: null, scheduledAt: range },
+      { completedAt: null, scheduledAt: null, createdAt: range },
+    ],
+  })
+    .select(
+      'job socialAccount platform accountName state simulated scheduledAt completedAt createdAt externalUrl postDeletedAt',
+    )
+    .sort({ _id: 1 })
+    .limit(CALENDAR_MAX_ENTRIES + 1)
+    .lean();
+  const destinations = rows.slice(0, CALENDAR_MAX_ENTRIES);
+  const jobs = await PublishJob.find({
+    workspace: workspace._id,
+    _id: { $in: [...new Set(destinations.map((d) => String(d.job)))] },
+  })
+    .select('mode content.caption content.platformCaptions content.media.kind')
+    .lean();
+  const jobById = new Map(jobs.map((job) => [String(job._id), job]));
+
+  const entries = [];
+  for (const d of destinations) {
+    const job = jobById.get(String(d.job));
+    if (!job) continue;
+    const simulated = job.mode === PUBLISHING_MODES.SIMULATED;
+    const content = job.content ?? {};
+    const caption =
+      [content.caption, ...Object.values(content.platformCaptions ?? {})].find(
+        (value) => typeof value === 'string' && value.trim(),
+      ) ?? '';
+    const media = content.media ?? [];
+    const at = d.completedAt ?? d.scheduledAt ?? d.createdAt;
+    entries.push({
+      id: String(d._id),
+      jobId: String(d.job),
+      socialAccountId: String(d.socialAccount),
+      platform: d.platform,
+      accountName: d.accountName,
+      state: d.state,
+      simulated,
+      at,
+      timeKind: d.completedAt ? 'done' : d.scheduledAt ? 'scheduled' : 'sent',
+      captionPreview: [...caption.trim()].slice(0, CALENDAR_CAPTION_PREVIEW).join(''),
+      mediaCount: media.length,
+      hasVideo: media.some((m) => m.kind === 'VIDEO'),
+      externalUrl: simulated || d.postDeletedAt ? null : (d.externalUrl ?? null),
+      postDeleted: !simulated && Boolean(d.postDeletedAt),
+    });
+  }
+  entries.sort((a, b) => new Date(a.at) - new Date(b.at) || a.id.localeCompare(b.id));
+  return { from, to, entries, truncated: rows.length > CALENDAR_MAX_ENTRIES };
 }
 
 /* ------------------------------------------------------------------ cancel / retry */

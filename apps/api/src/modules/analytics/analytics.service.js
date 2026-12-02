@@ -6,6 +6,7 @@ import {
   ANALYTICS_SOURCES,
   ANALYTICS_SYNC_STATUS,
   ANALYTICS_SYNC_TRIGGERS,
+  BEST_TIMES,
   DESTINATION_STATES,
   METRIC_KEYS,
   POST_INSIGHT_METRICS,
@@ -875,5 +876,115 @@ export async function getSyncStatus(workspace, membership, query) {
       connectionStatus: account.connectionStatus,
       ...(runs.get(String(account._id)) ?? { last: null, lastSuccess: null, active: false }),
     })),
+  };
+}
+
+/* ------------------------------------------------------------------ best time to post */
+
+const weekdayHour = (timeZone) =>
+  new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    weekday: 'short',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  });
+const WEEKDAY_INDEX = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+
+function bucketStats(buckets, key) {
+  return buckets.map((list, index) => ({
+    [key]: index,
+    posts: list.length,
+    average: list.length ? list.reduce((a, b) => a + b, 0) / list.length : null,
+  }));
+}
+
+/** The slot with the highest average among those with enough posts, or null. */
+function bestOf(stats, key) {
+  const eligible = stats.filter((s) => s.posts >= BEST_TIMES.MIN_POSTS_PER_SLOT);
+  if (eligible.length < 2) return null;
+  const top = eligible.reduce((best, s) => (s.average > best.average ? s : best));
+  const overall =
+    eligible.reduce((sum, s) => sum + s.average * s.posts, 0) /
+    eligible.reduce((sum, s) => sum + s.posts, 0);
+  return {
+    [key]: top[key],
+    average: top.average,
+    // How much better than the average of the other posts, in percent (null when 0).
+    liftPercent: overall > 0 ? Math.round(((top.average - overall) / overall) * 100) : null,
+  };
+}
+
+/**
+ * Best time to post (GET /analytics/best-times): the published posts in the range, grouped by
+ * weekday and by 3-hour slot in the workspace time zone, with the average of ONE metric (the
+ * first of BEST_TIMES.METRICS that enough posts report). Nothing is suggested until
+ * BEST_TIMES.MIN_POSTS posts have numbers, and a slot needs BEST_TIMES.MIN_POSTS_PER_SLOT.
+ * These are the workspace's own results, not a general rule.
+ */
+export async function getBestTimes(workspace, membership, query, { now = new Date() } = {}) {
+  const ctx = await context(workspace, membership, query, now);
+  const posts = await PublishDestination.find(
+    destinationMatch(workspace, ctx, {
+      state: D.PUBLISHED,
+      completedAt: { $gte: ctx.range.from, $lt: ctx.range.to },
+      // Real insights only exist for real posts; demo insights only for simulated ones.
+      simulated: ctx.source === ANALYTICS_SOURCES.SIMULATED ? true : { $ne: true },
+    }),
+  )
+    .select('_id completedAt')
+    .sort({ completedAt: -1 })
+    .limit(ANALYTICS_LIMITS.POST_INSIGHTS_MAX_POSTS)
+    .lean();
+  const insights = posts.length
+    ? await PostInsight.find({
+        publishDestination: { $in: posts.map((p) => p._id) },
+        source: ctx.source,
+      })
+        .select('publishDestination metrics')
+        .lean()
+    : [];
+  const metricsOf = new Map(insights.map((row) => [String(row.publishDestination), row.metrics]));
+
+  const reporting = (metric) =>
+    posts.filter((p) => typeof metricsOf.get(String(p._id))?.[metric] === 'number');
+  const metric =
+    BEST_TIMES.METRICS.find((m) => reporting(m).length >= BEST_TIMES.MIN_POSTS) ??
+    BEST_TIMES.METRICS.reduce((a, b) => (reporting(b).length > reporting(a).length ? b : a));
+  const used = reporting(metric);
+
+  const format = weekdayHour(ctx.range.timeZone);
+  const byWeekday = Array.from({ length: 7 }, () => []);
+  const bySlot = Array.from({ length: 24 / BEST_TIMES.SLOT_HOURS }, () => []);
+  for (const post of used) {
+    const parts = Object.fromEntries(
+      format.formatToParts(post.completedAt).map((part) => [part.type, part.value]),
+    );
+    const value = metricsOf.get(String(post._id))[metric];
+    byWeekday[WEEKDAY_INDEX[parts.weekday]].push(value);
+    bySlot[Math.floor(Number(parts.hour) / BEST_TIMES.SLOT_HOURS)].push(value);
+  }
+  const weekdays = bucketStats(byWeekday, 'weekday');
+  const slots = bucketStats(bySlot, 'slot').map((s) => ({
+    ...s,
+    startHour: s.slot * BEST_TIMES.SLOT_HOURS,
+  }));
+  const enough = used.length >= BEST_TIMES.MIN_POSTS;
+  const bestSlot = enough ? bestOf(slots, 'slot') : null;
+  return {
+    range: rangeOut(ctx),
+    source: ctx.source,
+    simulated: ctx.source === ANALYTICS_SOURCES.SIMULATED,
+    metric,
+    posts: { published: posts.length, withData: used.length },
+    minPosts: BEST_TIMES.MIN_POSTS,
+    enough,
+    weekdays,
+    slots,
+    best: enough
+      ? {
+          weekday: bestOf(weekdays, 'weekday'),
+          slot: bestSlot ? { ...bestSlot, startHour: bestSlot.slot * BEST_TIMES.SLOT_HOURS } : null,
+        }
+      : null,
   };
 }

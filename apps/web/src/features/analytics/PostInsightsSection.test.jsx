@@ -16,6 +16,7 @@ import {
   overview,
   post,
   postHistory,
+  bestTimes,
   postInsights,
   postMetrics,
   postsPage,
@@ -56,6 +57,7 @@ function setup({ path = '/w/acme/analytics', routes = {}, analytics = status() }
     [`GET ${BASE}/sync-status`]: () => jsonResponse(200, syncStatus(analytics)),
     [SUMMARY]: () => jsonResponse(200, postInsights()),
     [POSTS]: () => jsonResponse(200, postsPage()),
+    [`GET ${BASE}/best-times`]: () => jsonResponse(200, bestTimes()),
     ...routes,
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -100,7 +102,8 @@ describe('totals', () => {
     await section();
     const names = screen.getAllByRole('region').map((el) => el.getAttribute('aria-label'));
     expect(names.indexOf('Post insights')).toBe(names.indexOf('Audience and engagement') + 1);
-    expect(names.indexOf('Accounts')).toBe(names.indexOf('Post insights') + 1);
+    expect(names.indexOf('Best time to post')).toBe(names.indexOf('Post insights') + 1);
+    expect(names.indexOf('Accounts')).toBe(names.indexOf('Best time to post') + 1);
   });
 
   it('shows the totals with how many posts reported each one', async () => {

@@ -118,6 +118,10 @@ export const ACTIVITY_ACTIONS = Object.freeze({
   MEDIA_DELETED: 'media.deleted',
   ACCOUNT_PRESET_CREATED: 'account_preset.created',
   ACCOUNT_PRESET_DELETED: 'account_preset.deleted',
+  /** Saved captions: reusable caption text shared by the workspace's composers. */
+  CAPTION_TEMPLATE_CREATED: 'caption_template.created',
+  CAPTION_TEMPLATE_UPDATED: 'caption_template.updated',
+  CAPTION_TEMPLATE_DELETED: 'caption_template.deleted',
   /** Account organisation: workspace labels, labels on destinations and team notes. */
   ACCOUNT_LABEL_CREATED: 'account_label.created',
   ACCOUNT_LABEL_UPDATED: 'account_label.updated',

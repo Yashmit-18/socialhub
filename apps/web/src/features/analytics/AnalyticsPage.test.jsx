@@ -17,6 +17,7 @@ import {
   insightsMetrics,
   overview,
   post,
+  bestTimes,
   postInsights,
   postsPage,
   publishingMode,
@@ -51,6 +52,7 @@ function setup({
     [`GET ${BASE}/post-insights`]: () => jsonResponse(200, postInsights()),
     [`GET ${BASE}/posts`]: () => jsonResponse(200, postsPage()),
     [`GET ${BASE}/sync-status`]: () => jsonResponse(200, syncStatus(analytics)),
+    [`GET ${BASE}/best-times`]: () => jsonResponse(200, bestTimes()),
     ...routes,
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -21,6 +21,7 @@ import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { download } from '../../lib/api.js';
 import { saveBlob } from '../../lib/accountOrganization.js';
 import { AccountsSection } from './AccountsSection.jsx';
+import { BestTimesSection } from './BestTimesSection.jsx';
 import { AnalyticsFilters } from './AnalyticsFilters.jsx';
 import { apiParams, readFilters } from './filters.js';
 import { InsightsSection } from './InsightsSection.jsx';
@@ -264,6 +265,7 @@ export default function AnalyticsPage() {
           serverSource={status?.source ?? null}
           timeZone={workspace.timezone ?? 'UTC'}
         />
+        <BestTimesSection workspaceId={workspace.id} params={params} />
         <AccountsSection
           data={accounts.data}
           loading={accounts.isPending}

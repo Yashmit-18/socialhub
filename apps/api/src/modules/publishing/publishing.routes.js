@@ -10,6 +10,7 @@ import {
   retryDestinationSchema,
   updatePublishingModeSchema,
   publishJobSummaryQuerySchema,
+  publishCalendarQuerySchema,
 } from '@socialhub/shared';
 import { clientContext } from '../../middleware/requestContext.js';
 import { validate } from '../../middleware/validate.js';
@@ -59,6 +60,15 @@ export function mountPublishingRoutes(scoped, { sensitiveLimiter = passThrough }
     validate({ query: publishJobSummaryQuerySchema }),
     async (req, res) => {
       res.json(await publishing.getSummary(req.workspace, req.membership, req.valid.query));
+    },
+  );
+
+  scoped.get(
+    '/publish-jobs/calendar',
+    read,
+    validate({ query: publishCalendarQuerySchema }),
+    async (req, res) => {
+      res.json(await publishing.getCalendar(req.workspace, req.membership, req.valid.query));
     },
   );
 

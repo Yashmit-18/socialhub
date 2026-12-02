@@ -260,3 +260,18 @@ export const ANALYTICS_API_ERRORS = Object.freeze({
 export const ANALYTICS_ACTIVITY_ACTIONS = Object.freeze({
   SYNC_REQUESTED: 'analytics.sync_requested',
 });
+
+/**
+ * "Best time to post" (GET /analytics/best-times): how the posts published in the range did,
+ * grouped by weekday and by time of day in the workspace time zone.
+ */
+export const BEST_TIMES = Object.freeze({
+  /** Posts with a reported number needed before any time is suggested. */
+  MIN_POSTS: 6,
+  /** Posts a weekday or time slot needs before it can be suggested. */
+  MIN_POSTS_PER_SLOT: 2,
+  /** Hours per time-of-day slot (8 slots a day). */
+  SLOT_HOURS: 3,
+  /** Metrics tried in this order: the first one enough posts report is used. */
+  METRICS: Object.freeze(['engagement', 'views', 'reach']),
+});

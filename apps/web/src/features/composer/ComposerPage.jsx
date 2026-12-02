@@ -44,11 +44,13 @@ import { MediaPreviewDialog } from './components/media/MediaPreviewDialog.jsx';
 import { PublishingPreview } from './components/preview/PublishingPreview.jsx';
 import { ReadinessPanel } from './components/preview/ReadinessPanel.jsx';
 import { CaptionEditor } from './components/text/CaptionEditor.jsx';
+import { SavedCaptions } from './components/text/SavedCaptions.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
 import { HashtagEditor } from './components/text/HashtagEditor.jsx';
 import { KeywordEditor } from './components/text/KeywordEditor.jsx';
 import { useAccountPresets } from './hooks/useAccountPresets.js';
+import { useCaptionTemplates } from './hooks/useCaptionTemplates.js';
 import { useComposerDefaults } from './hooks/useComposerDefaults.js';
 import { useLocalAutosave } from './hooks/useLocalAutosave.js';
 import { useMediaManager } from './hooks/useMediaManager.js';
@@ -297,6 +299,7 @@ function Composer() {
   // Several videos for a Facebook Page: one post per video (publishing/videoPosts.js).
   const videoPosts = useVideoPosts({ workspaceId: workspace.id, state, availableAccountIds });
   const presets = useAccountPresets({ workspaceId: workspace.id, userId: user.id });
+  const captions = useCaptionTemplates(workspace.id);
   const myDefaults = useComposerDefaults({ workspaceId: workspace.id, userId: user.id });
   // A new, untouched post starts with the person's saved defaults (also after Discard). The
   // reducer ignores this for a post that has anything in it or was edited, and a team draft
@@ -616,6 +619,12 @@ function Composer() {
           >
             <SubSection id="composer-caption">
               <CaptionEditor state={state} dispatch={dispatch} platforms={validation.platforms} />
+              <SavedCaptions
+                state={state}
+                dispatch={dispatch}
+                captions={captions}
+                className="mt-3"
+              />
             </SubSection>
             <SubSection
               id="composer-media"

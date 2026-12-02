@@ -29,6 +29,7 @@ import {
   useRequestSync,
   useSyncStatus,
 } from '../analytics/useAnalytics.js';
+import { BestTimesSection } from '../analytics/BestTimesSection.jsx';
 import { GlanceSection } from './GlanceSection.jsx';
 import { GrowthSection } from './GrowthSection.jsx';
 import { PageGroupsSection } from './PageGroupsSection.jsx';
@@ -194,6 +195,7 @@ function Dashboard({ account }) {
               timeZone={timeZone}
               composeHref={composeHref}
             />
+            <BestTimesSection workspaceId={workspace.id} params={params} />
           </>
         ) : (
           <RestrictedState

@@ -1,5 +1,5 @@
 import { PERMISSIONS, PUBLISHING_MODES } from '@socialhub/shared';
-import { Send } from 'lucide-react';
+import { CalendarDays, List, Send } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PageHeader } from '../../components/layout/AppShell.jsx';
@@ -12,9 +12,12 @@ import {
   Skeleton,
 } from '../../components/ui/Feedback.jsx';
 import { PostsArt } from '../../components/ui/illustrations.jsx';
+import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx';
 import { TabButtons } from '../../components/ui/Tabs.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { cn } from '../../lib/utils.js';
+import { isMonth } from './calendar.js';
+import { CalendarView } from './CalendarView.jsx';
 import { JobDetailsModal } from './JobDetailsModal.jsx';
 import { JobList } from './JobList.jsx';
 import { PublishDraftDialog } from './PublishDraftDialog.jsx';
@@ -23,6 +26,7 @@ import { Notice, StatusBanner } from './StatusBanner.jsx';
 import { DEFAULT_TAB, EMPTY_TEXT, TABS, statusNotices, tabCount, tabFromParam } from './labels.js';
 import {
   refreshIntervalForJobs,
+  usePublishJob,
   usePublishJobSummary,
   usePublishJobs,
   usePublishingStatus,
@@ -76,6 +80,18 @@ function JobsSkeleton() {
   );
 }
 
+/** A post picked on the calendar: its details open once they have loaded. */
+function CalendarJobModal({ workspaceId, jobId, ...props }) {
+  const job = usePublishJob(workspaceId, jobId);
+  if (!job.data) return null;
+  return <JobDetailsModal workspaceId={workspaceId} job={job.data} {...props} />;
+}
+
+const VIEWS = [
+  { value: 'list', label: 'List', icon: List },
+  { value: 'calendar', label: 'Calendar', icon: CalendarDays },
+];
+
 export default function PublishingPage() {
   const { workspace, can } = useWorkspace();
   const allowed = can(PERMISSIONS.CONTENT_READ);
@@ -83,12 +99,19 @@ export default function PublishingPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = tabFromParam(searchParams.get('tab'));
+  const view = searchParams.get('view') === 'calendar' ? 'calendar' : 'list';
+  const monthParam = searchParams.get('month');
+  const month = isMonth(monthParam) ? monthParam : null;
+  const [calendarJobId, setCalendarJobId] = useState(null);
   const [openJob, setOpenJob] = useState(null);
   const [rescheduling, setRescheduling] = useState(null);
   const [draftDialogOpen, setDraftDialogOpen] = useState(false);
 
   const status = usePublishingStatus(workspace.id, { enabled: allowed });
-  const jobs = usePublishJobs(workspace.id, tab.statuses, { enabled: allowed, order: tab.order });
+  const jobs = usePublishJobs(workspace.id, tab.statuses, {
+    enabled: allowed && view === 'list',
+    order: tab.order,
+  });
   const summary = usePublishJobSummary(workspace.id, {
     enabled: allowed,
     interval: refreshIntervalForJobs(jobs.items),
@@ -102,6 +125,14 @@ export default function PublishingPage() {
       />
     );
   }
+
+  const setParam = (name, value) =>
+    setSearchParams((params) => {
+      const updated = new URLSearchParams(params);
+      if (value) updated.set(name, value);
+      else updated.delete(name);
+      return updated;
+    });
 
   const selectTab = (next) =>
     setSearchParams((params) => {
@@ -149,38 +180,73 @@ export default function PublishingPage() {
         )}
       </div>
 
-      <Tabs active={tab} summary={summary.data} onSelect={selectTab} />
+      <SegmentedControl
+        label="How to show posts"
+        options={VIEWS}
+        value={view}
+        onChange={(next) => setParam('view', next === 'calendar' ? 'calendar' : null)}
+        size="sm"
+        className="mb-4"
+      />
 
-      <Card>
-        {jobs.isPending ? (
-          <JobsSkeleton />
-        ) : jobs.error ? (
-          <ErrorState error={jobs.error} onRetry={jobs.refetch} />
-        ) : jobs.items.length === 0 ? (
-          <EmptyState art={PostsArt} title={empty.title} description={empty.description} />
-        ) : (
-          <>
-            <JobList
-              jobs={jobs.items}
-              onOpen={setOpenJob}
-              onReschedule={canAct ? setRescheduling : undefined}
-              timeZone={workspace.timezone}
-            />
-            {jobs.hasNextPage && (
-              <div className="flex justify-center border-t border-slate-100 px-5 py-4 dark:border-white/5">
-                <Button
-                  variant="secondary"
-                  loading={jobs.isFetchingNextPage}
-                  onClick={() => jobs.fetchNextPage()}
-                >
-                  Load more
-                </Button>
-              </div>
+      {view === 'calendar' ? (
+        <CalendarView
+          workspaceId={workspace.id}
+          workspaceTimeZone={workspace.timezone}
+          month={month}
+          onMonthChange={(next) => setParam('month', next)}
+          onOpen={(entry) => setCalendarJobId(entry.jobId)}
+        />
+      ) : (
+        <>
+          <Tabs active={tab} summary={summary.data} onSelect={selectTab} />
+
+          <Card>
+            {jobs.isPending ? (
+              <JobsSkeleton />
+            ) : jobs.error ? (
+              <ErrorState error={jobs.error} onRetry={jobs.refetch} />
+            ) : jobs.items.length === 0 ? (
+              <EmptyState art={PostsArt} title={empty.title} description={empty.description} />
+            ) : (
+              <>
+                <JobList
+                  jobs={jobs.items}
+                  onOpen={setOpenJob}
+                  onReschedule={canAct ? setRescheduling : undefined}
+                  timeZone={workspace.timezone}
+                />
+                {jobs.hasNextPage && (
+                  <div className="flex justify-center border-t border-slate-100 px-5 py-4 dark:border-white/5">
+                    <Button
+                      variant="secondary"
+                      loading={jobs.isFetchingNextPage}
+                      onClick={() => jobs.fetchNextPage()}
+                    >
+                      Load more
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
-          </>
-        )}
-      </Card>
+          </Card>
+        </>
+      )}
 
+      {calendarJobId && (
+        <CalendarJobModal
+          key={calendarJobId}
+          workspaceId={workspace.id}
+          jobId={calendarJobId}
+          canAct={canAct}
+          timeZone={workspace.timezone}
+          onReschedule={(job) => {
+            setCalendarJobId(null);
+            setRescheduling(job);
+          }}
+          onClose={() => setCalendarJobId(null)}
+        />
+      )}
       {openJob && (
         <JobDetailsModal
           key={openJob.id}

@@ -81,6 +81,7 @@ All under `/api/v1/workspaces/:workspaceId/analytics`, standard error shape.
 | GET    | `/top-posts`              | `analytics:read` | best posts by `metric` (only posts that have it); `limit` ≤ 20                                                                |
 | GET    | `/publishing-performance` | `analytics:read` | publishing per mode plus per-day results                                                                                      |
 | GET    | `/sync-status`            | `analytics:read` | per account: last run, last successful run, whether one is active                                                             |
+| GET    | `/best-times`             | `analytics:read` | the range's published posts by weekday and 3-hour slot (workspace time zone): average of one metric, the best slot (below)    |
 | GET    | `/export?type=`           | `analytics:read` | CSV: `accounts`, `posts` or `publishing` (≤ 5,000 rows)                                                                       |
 | POST   | `/sync`                   | `analytics:sync` | body `{ accountIds? }`; `202` when something was queued, else `200`; `{ source, simulated, queued, alreadyRunning, skipped }` |
 
@@ -88,6 +89,13 @@ Common query: `startDate` and `endDate` (calendar days in the workspace time zon
 neither; default last 30 days; at most 366 days; ending no later than tomorrow, a day of leeway
 for clocks and time zones), `platform`, `accountId`, `source` (`META` default, or
 `SIMULATED`). Every value is validated (`422`). CSV files start with a UTF-8 byte order mark.
+
+**Best time to post** (`/best-times`, added 2026-12-02): only posts of the asked source (real
+posts for `META`, simulated ones for `SIMULATED`) with a reported number count. The metric is
+the first of engagement, views, reach that at least 6 posts report. Nothing is suggested below 6
+posts; a weekday or slot needs 2 posts to be suggested, and at least two such slots must exist.
+`liftPercent` compares the best slot with the average of all eligible posts. It describes the
+workspace's own past posts, and the screen says it is not a guarantee.
 
 Permissions: every role has `analytics:read`; editors and above have `analytics:sync`. Every
 query is limited to the accounts the member may use (`accessibleAccountFilter`). A job that

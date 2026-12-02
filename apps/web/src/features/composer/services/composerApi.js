@@ -247,6 +247,35 @@ export async function clearComposerDefaults(workspaceId, options) {
   return api.delete(`${ws(workspaceId)}/composer-defaults`, undefined, options);
 }
 
+/* ----------------------------------------------------------- saved captions */
+
+// Reusable captions shared by the workspace (/caption-templates). Stored with team drafts, so
+// they use the same flag; without team drafts the composer does not offer them.
+
+/** GET /workspaces/:id/caption-templates → { items: CaptionTemplate[] } (most used first) */
+export async function listCaptionTemplates(workspaceId, options) {
+  requireCapability('serverDrafts');
+  return api.get(`${ws(workspaceId)}/caption-templates`, options);
+}
+
+/** POST /workspaces/:id/caption-templates { name, caption, hashtags } → 201 { template } */
+export async function createCaptionTemplate(workspaceId, { name, caption, hashtags }, options) {
+  requireCapability('serverDrafts');
+  return api.post(`${ws(workspaceId)}/caption-templates`, { name, caption, hashtags }, options);
+}
+
+/** POST /workspaces/:id/caption-templates/:templateId/use → { useCount, lastUsedAt } */
+export async function markCaptionTemplateUsed(workspaceId, templateId, options) {
+  requireCapability('serverDrafts');
+  return api.post(`${ws(workspaceId)}/caption-templates/${id(templateId)}/use`, {}, options);
+}
+
+/** DELETE /workspaces/:id/caption-templates/:templateId → 204 */
+export async function deleteCaptionTemplate(workspaceId, templateId, options) {
+  requireCapability('serverDrafts');
+  return api.delete(`${ws(workspaceId)}/caption-templates/${id(templateId)}`, undefined, options);
+}
+
 /* ------------------------------------------------------------ §7 publishing */
 
 // Publishing does not go through this module. The proposed `POST /posts` (contract §7) was

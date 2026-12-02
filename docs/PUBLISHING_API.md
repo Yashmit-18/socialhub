@@ -136,6 +136,7 @@ All under `/api/v1/workspaces/:workspaceId`, with the usual error shape
 | ------ | --------------------------------------------------------- | ----------------- | ------------------------------------------------ |
 | GET    | `/publishing/status`                                      | `content:read`    | Mode, queue and worker health                    |
 | GET    | `/publish-jobs/summary`                                   | `content:read`    | Job counts per status                            |
+| GET    | `/publish-jobs/calendar?from=&to=`                        | `content:read`    | Month view: one entry per post and account       |
 | GET    | `/publish-jobs?status=&order=&cursor=&limit=`             | `content:read`    | Newest first, or `order=scheduled`; `limit` ≤ 50 |
 | GET    | `/publish-jobs/:jobId`                                    | `content:read`    | One job with its destinations                    |
 | POST   | `/publish-jobs`                                           | `content:publish` | Create a job                                     |
@@ -145,6 +146,13 @@ All under `/api/v1/workspaces/:workspaceId`, with the usual error shape
 | POST   | `/publish-jobs/:jobId/destinations/:destinationId/retry`  | `content:publish` | Retries one failed destination                   |
 | PATCH  | `/publish-jobs/:jobId/destinations/:destinationId/post`   | `content:publish` | Changes the text of a real Facebook post         |
 | DELETE | `/publish-jobs/:jobId/destinations/:destinationId/post`   | `content:publish` | Deletes a real Facebook post from Facebook       |
+
+**Calendar** (added 2026-12-02): `from` and `to` are instants (at most 45 days apart). Each
+entry is one destination placed at `completedAt` (published, failed or cancelled), else its
+`scheduledAt`, else when it was sent (`timeKind`: `done`, `scheduled`, `sent`), with the
+account name, state, a 120-character caption preview, media count and, for real posts, the
+link. Hidden jobs are left out exactly as in the list; at most 500 entries (`truncated`). The
+Posts screen shows it under **Calendar**, in the workspace time zone.
 
 The public `GET /api/v1/health` only says whether the API and its database are up.
 Server-wide queue counts and worker numbers are on `GET /api/v1/health/details`, which answers

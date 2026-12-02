@@ -11,6 +11,7 @@ import { setAccessToken } from '../../lib/api.js';
 import { apiError, jsonResponse, mockFetch } from '../../test/fetchMock.js';
 import {
   BASE,
+  bestTimes,
   insightsMetrics,
   overview,
   postInsights,
@@ -100,6 +101,7 @@ function setup({ role = 'OWNER', routes = {}, analytics = status(), pageGroups, 
     [`GET ${BASE}/post-insights`]: () => jsonResponse(200, postInsights()),
     [`GET ${BASE}/posts`]: () => jsonResponse(200, postsPage()),
     [`GET ${BASE}/sync-status`]: () => jsonResponse(200, syncStatus(analytics)),
+    [`GET ${BASE}/best-times`]: () => jsonResponse(200, bestTimes()),
     [`GET ${GROUPS}`]: ({ url }) =>
       jsonResponse(200, groupList(url.searchParams.get('pageId') ? inPage : all)),
     [`PATCH ${GROUPS}/${G2}`]: () => jsonResponse(200, group({ id: G2 })),

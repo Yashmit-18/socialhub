@@ -55,6 +55,7 @@ export function mountAnalyticsRoutes(scoped) {
     analytics.getPublishingPerformance,
   );
   get('/analytics/sync-status', analyticsQuerySchema, analytics.getSyncStatus);
+  get('/analytics/best-times', analyticsQuerySchema, analytics.getBestTimes);
 
   scoped.get(
     '/analytics/export',

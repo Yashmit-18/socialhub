@@ -191,3 +191,9 @@ export function summarize(text, max = 60) {
   if (countChars(line) <= max) return line;
   return `${[...line].slice(0, max - 1).join('')}…`;
 }
+
+/** The caption with a saved one put in: on its own when empty, else after a blank line. */
+export function captionWithTemplate(current, template) {
+  const before = (current ?? '').trimEnd();
+  return before ? `${before}\n\n${template.caption}` : template.caption;
+}

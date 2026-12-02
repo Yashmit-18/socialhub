@@ -43,6 +43,9 @@ export const usePostsPage = (id, params, opts) => useAnalyticsView(id, 'posts', 
 export const usePostInsights = (id, params, opts) =>
   useAnalyticsView(id, 'post-insights', params, opts);
 
+/** When the posts in the range did best, by weekday and time of day. */
+export const useBestTimes = (id, params, opts) => useAnalyticsView(id, 'best-times', params, opts);
+
 /** Every saved reading of one post, oldest first. `params` is `{ source }`. */
 export function usePostHistory(workspaceId, postId, params, { enabled = true } = {}) {
   const query = cleanParams(params);

@@ -546,3 +546,31 @@ export function mediaIssues(media, platform) {
 export const publishJobSummaryQuerySchema = z.strictObject({
   recentDays: z.coerce.number().int().min(1).max(90).optional(),
 });
+
+/** Longest span one calendar request may cover: a month view with its leading/trailing days. */
+export const CALENDAR_MAX_DAYS = 45;
+/** Most entries one calendar request returns (a busy month of several Pages fits easily). */
+export const CALENDAR_MAX_ENTRIES = 500;
+
+/**
+ * GET /publish-jobs/calendar (query string): every post to every account the member may see
+ * whose time falls in [from, to). The time of an entry is when it was published (or failed or
+ * was cancelled), else when it is scheduled for, else when it was sent.
+ */
+export const publishCalendarQuerySchema = z
+  .strictObject({
+    from: z.coerce.date({ error: 'Choose a start date' }),
+    to: z.coerce.date({ error: 'Choose an end date' }),
+  })
+  .superRefine((value, ctx) => {
+    const span = value.to.getTime() - value.from.getTime();
+    if (!(span > 0)) {
+      ctx.addIssue({ code: 'custom', path: ['to'], message: 'The end must be after the start' });
+    } else if (span > CALENDAR_MAX_DAYS * 86_400_000) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['to'],
+        message: `Choose at most ${CALENDAR_MAX_DAYS} days`,
+      });
+    }
+  });

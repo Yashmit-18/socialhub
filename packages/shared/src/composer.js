@@ -218,3 +218,43 @@ export const accountPresetSchema = z.strictObject({
     error: 'Select at least one account',
   }),
 });
+
+/** Saved captions (GET/POST /caption-templates, PATCH/DELETE /caption-templates/:id). */
+export const CAPTION_TEMPLATE_LIMITS = Object.freeze({
+  NAME_MAX: 60,
+  /** Long enough for any real caption; a saved caption is reused, not a whole article. */
+  TEXT_MAX: 5000,
+  /** Per workspace. */
+  MAX: 200,
+});
+
+const T = CAPTION_TEMPLATE_LIMITS;
+
+const captionTemplateFields = {
+  name: z
+    .string({ error: 'Give the caption a name' })
+    .trim()
+    .min(1, { error: 'Give the caption a name' })
+    .refine((v) => codePoints(v) <= T.NAME_MAX, {
+      error: `The name can be at most ${T.NAME_MAX} characters`,
+    }),
+  caption: text(T.TEXT_MAX, 'Caption').refine((v) => v.trim().length > 0, {
+    error: 'Write the caption to save',
+  }),
+};
+
+export const captionTemplateSchema = z.strictObject({
+  ...captionTemplateFields,
+  hashtags: hashtagListSchema,
+});
+
+/** PATCH body: any of the fields, at least one (no defaults: a missing field stays as it is). */
+export const captionTemplateUpdateSchema = z
+  .strictObject({
+    name: captionTemplateFields.name.optional(),
+    caption: captionTemplateFields.caption.optional(),
+    hashtags: hashtagListSchema.unwrap().optional(),
+  })
+  .refine((value) => Object.values(value).some((v) => v !== undefined), {
+    error: 'Nothing to change',
+  });
