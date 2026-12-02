@@ -5,6 +5,7 @@ import { makeFile } from '../test/browserMocks.js';
 import { CapabilityUnavailableError } from './capabilities.js';
 import * as composerApi from './composerApi.js';
 import {
+  clearComposerDefaults,
   completeMediaUpload,
   createAccountPreset,
   createDraft,
@@ -12,10 +13,12 @@ import {
   deleteAccountPreset,
   deleteDraft,
   deleteMedia,
+  getComposerDefaults,
   getDraft,
   getMedia,
   listAccountPresets,
   listDrafts,
+  saveComposerDefaults,
   updateDraft,
   uploadFileToStorage,
 } from './composerApi.js';
@@ -66,6 +69,14 @@ const CALLS = [
     () => createAccountPreset('w1', { name: 'Stores', socialAccountIds: ['acc-1'] }),
   ],
   ['deleteAccountPreset', 'serverPresets', () => deleteAccountPreset('w1', 'p_1')],
+  ['getComposerDefaults', 'serverDrafts', () => getComposerDefaults('w1')],
+  [
+    'saveComposerDefaults',
+    'serverDrafts',
+    () =>
+      saveComposerDefaults('w1', { hashtags: ['a'], hashtagPlacement: 'CAPTION', keywords: [] }),
+  ],
+  ['clearComposerDefaults', 'serverDrafts', () => clearComposerDefaults('w1')],
 ];
 
 /** Runs `fn` so that a synchronous throw and a rejected promise both become a rejection. */

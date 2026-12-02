@@ -6,6 +6,7 @@ import {
   composeCaption as composeSharedCaption,
 } from '@socialhub/shared';
 import {
+  BookmarkCheck,
   ChevronDown,
   Eye,
   FlaskConical,
@@ -43,10 +44,12 @@ import { MediaPreviewDialog } from './components/media/MediaPreviewDialog.jsx';
 import { PublishingPreview } from './components/preview/PublishingPreview.jsx';
 import { ReadinessPanel } from './components/preview/ReadinessPanel.jsx';
 import { CaptionEditor } from './components/text/CaptionEditor.jsx';
+import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
 import { HashtagEditor } from './components/text/HashtagEditor.jsx';
 import { KeywordEditor } from './components/text/KeywordEditor.jsx';
 import { useAccountPresets } from './hooks/useAccountPresets.js';
+import { useComposerDefaults } from './hooks/useComposerDefaults.js';
 import { useLocalAutosave } from './hooks/useLocalAutosave.js';
 import { useMediaManager } from './hooks/useMediaManager.js';
 import { useServerDraft } from './hooks/useServerDraft.js';
@@ -294,6 +297,15 @@ function Composer() {
   // Several videos for a Facebook Page: one post per video (publishing/videoPosts.js).
   const videoPosts = useVideoPosts({ workspaceId: workspace.id, state, availableAccountIds });
   const presets = useAccountPresets({ workspaceId: workspace.id, userId: user.id });
+  const myDefaults = useComposerDefaults({ workspaceId: workspace.id, userId: user.id });
+  // A new, untouched post starts with the person's saved defaults (also after Discard). The
+  // reducer ignores this for a post that has anything in it or was edited, and a team draft
+  // that is open keeps exactly what was saved in it.
+  const savedDefaults = myDefaults.defaults;
+  const linkedDraft = Boolean(server.draft);
+  useEffect(() => {
+    if (savedDefaults && !linkedDraft) dispatch(composerActions.applyDefaults(savedDefaults));
+  }, [savedDefaults, linkedDraft, state.revision, state.appliedDefaults]);
   const canPublishRole = can(PERMISSIONS.CONTENT_PUBLISH);
   const publishingStatus = usePublishingStatus(workspace.id, {
     enabled: canPublishRole && server.available,
@@ -663,6 +675,14 @@ function Composer() {
               hint="For your team only, never published"
             >
               <KeywordEditor state={state} dispatch={dispatch} />
+            </OptionGroup>
+            <OptionGroup
+              id="composer-defaults"
+              icon={BookmarkCheck}
+              title="My defaults"
+              hint="Remember these settings for new posts"
+            >
+              <ComposerDefaultsBar state={state} defaults={myDefaults} />
             </OptionGroup>
           </MoreOptions>
         </div>

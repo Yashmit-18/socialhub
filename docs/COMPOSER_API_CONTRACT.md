@@ -310,6 +310,25 @@ Without the flag, presets are stored in the browser, under
 browser". **Built-in presets** are computed client-side and need no API: all accounts, all
 Facebook Pages, all Instagram accounts, and accounts with publishing access.
 
+### 6.1 My defaults ("remember my settings", added 2026-12-02)
+
+The hashtags, hashtag placement and internal SEO keywords a person's new posts start with.
+Private to that person, one set per workspace (`ComposerDefaults`, unique `workspace + user`),
+deleted with the workspace. Every call needs `content:create` and only ever reads or writes
+the caller's own record.
+
+| Method | Path                                | Body / answer                                                                     |
+| ------ | ----------------------------------- | --------------------------------------------------------------------------------- |
+| GET    | `/workspaces/:id/composer-defaults` | `{ defaults: { hashtags, hashtagPlacement, keywords } \| null, updatedAt }`       |
+| PUT    | `/workspaces/:id/composer-defaults` | `composerDefaultsSchema` (the draft's rules for these three fields) → same as GET |
+| DELETE | `/workspaces/:id/composer-defaults` | `204`                                                                             |
+
+The composer uses the API when `VITE_COMPOSER_SERVER_DRAFTS` is on, and otherwise keeps the
+defaults in this browser (`sh-composer-defaults:v1:<user>:<workspace>`), saying so on screen.
+They are put into a post only while it is new and untouched (also after Discard), never into
+an opened team draft. A post that holds nothing but the defaults counts as empty: it is not
+autosaved and leaving the page does not warn (`appliedDefaults` in the composer state).
+
 ## 7. Publishing (future; not built)
 
 The composer only documents the shape here. The engine design is in `docs/ARCHITECTURE.md`

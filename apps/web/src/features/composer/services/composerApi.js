@@ -224,6 +224,29 @@ export async function deleteAccountPreset(workspaceId, presetId, options) {
   return api.delete(`${ws(workspaceId)}/account-presets/${id(presetId)}`, undefined, options);
 }
 
+/* ---------------------------------------------------- the person's defaults */
+
+// The caller's own "remember my settings" for new posts. Stored with team drafts, so it uses
+// the same flag: without team drafts the defaults stay in this browser (useComposerDefaults).
+
+/** GET /workspaces/:id/composer-defaults → { defaults: {…} | null, updatedAt } */
+export async function getComposerDefaults(workspaceId, options) {
+  requireCapability('serverDrafts');
+  return api.get(`${ws(workspaceId)}/composer-defaults`, options);
+}
+
+/** PUT /workspaces/:id/composer-defaults { hashtags, hashtagPlacement, keywords } */
+export async function saveComposerDefaults(workspaceId, defaults, options) {
+  requireCapability('serverDrafts');
+  return api.put(`${ws(workspaceId)}/composer-defaults`, defaults, options);
+}
+
+/** DELETE /workspaces/:id/composer-defaults → 204 */
+export async function clearComposerDefaults(workspaceId, options) {
+  requireCapability('serverDrafts');
+  return api.delete(`${ws(workspaceId)}/composer-defaults`, undefined, options);
+}
+
 /* ------------------------------------------------------------ §7 publishing */
 
 // Publishing does not go through this module. The proposed `POST /posts` (contract §7) was

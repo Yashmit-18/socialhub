@@ -12,6 +12,7 @@
 
 const DRAFT_PREFIX = 'sh-composer-draft:v1';
 const PRESETS_PREFIX = 'sh-composer-presets:v1';
+const DEFAULTS_PREFIX = 'sh-composer-defaults:v1';
 
 export const LOCAL_DRAFT_VERSION = 1;
 
@@ -21,6 +22,10 @@ export function localDraftKey(userId, workspaceId) {
 
 export function localPresetsKey(userId, workspaceId) {
   return `${PRESETS_PREFIX}:${userId}:${workspaceId}`;
+}
+
+export function localDefaultsKey(userId, workspaceId) {
+  return `${DEFAULTS_PREFIX}:${userId}:${workspaceId}`;
 }
 
 const PROBE_KEY = '__sh_probe__';
@@ -187,4 +192,27 @@ export function readLocalPresets(userId, workspaceId) {
 
 export function writeLocalPresets(userId, workspaceId, presets) {
   return writeJson(localPresetsKey(userId, workspaceId), presets);
+}
+
+/* ------------------------------------------------------------------ defaults */
+
+const isTextList = (value) => Array.isArray(value) && value.every((v) => typeof v === 'string');
+
+/** This person's composer defaults saved on this device, or null. */
+export function readLocalDefaults(userId, workspaceId) {
+  const value = readJson(localDefaultsKey(userId, workspaceId));
+  if (!value || !isTextList(value.hashtags) || !isTextList(value.keywords)) return null;
+  return {
+    hashtags: value.hashtags,
+    keywords: value.keywords,
+    hashtagPlacement: typeof value.hashtagPlacement === 'string' ? value.hashtagPlacement : null,
+  };
+}
+
+export function writeLocalDefaults(userId, workspaceId, defaults) {
+  return writeJson(localDefaultsKey(userId, workspaceId), defaults);
+}
+
+export function clearLocalDefaults(userId, workspaceId) {
+  remove(localDefaultsKey(userId, workspaceId));
 }

@@ -95,21 +95,37 @@ export const destinationIdsSchema = (max) =>
     .max(max)
     .refine(uniqueBy(folded), { error: 'Each account can only be listed once' });
 
+const hashtagListSchema = z
+  .array(hashtagSchema)
+  .max(L.HASHTAGS_MAX, { error: `Use at most ${L.HASHTAGS_MAX} hashtags` })
+  .refine(uniqueBy(folded), { error: 'Each hashtag can only be listed once' })
+  .default([]);
+const hashtagPlacementSchema = z
+  .enum(Object.values(HASHTAG_PLACEMENTS))
+  .default(HASHTAG_PLACEMENTS.CAPTION);
+const keywordListSchema = z
+  .array(keywordSchema)
+  .max(L.KEYWORDS_MAX, { error: `Use at most ${L.KEYWORDS_MAX} keywords` })
+  .refine(uniqueBy(folded), { error: 'Each keyword can only be listed once' })
+  .default([]);
+
+/**
+ * PUT /composer-defaults: one person's "remember my settings" for new posts in a workspace.
+ * Same rules as the matching draft fields, so anything saved here can be put in a draft.
+ */
+export const composerDefaultsSchema = z.strictObject({
+  hashtags: hashtagListSchema,
+  hashtagPlacement: hashtagPlacementSchema,
+  keywords: keywordListSchema,
+});
+
 /** Create / full-save body of a draft (contract §4.1). Every field may be empty. */
 export const contentPackageInputSchema = z.strictObject({
   caption: text(L.CAPTION_MAX, 'Caption').default(''),
   platformCaptions: platformCaptionsSchema,
-  hashtags: z
-    .array(hashtagSchema)
-    .max(L.HASHTAGS_MAX, { error: `Use at most ${L.HASHTAGS_MAX} hashtags` })
-    .refine(uniqueBy(folded), { error: 'Each hashtag can only be listed once' })
-    .default([]),
-  hashtagPlacement: z.enum(Object.values(HASHTAG_PLACEMENTS)).default(HASHTAG_PLACEMENTS.CAPTION),
-  keywords: z
-    .array(keywordSchema)
-    .max(L.KEYWORDS_MAX, { error: `Use at most ${L.KEYWORDS_MAX} keywords` })
-    .refine(uniqueBy(folded), { error: 'Each keyword can only be listed once' })
-    .default([]),
+  hashtags: hashtagListSchema,
+  hashtagPlacement: hashtagPlacementSchema,
+  keywords: keywordListSchema,
   firstComment: text(L.FIRST_COMMENT_MAX, 'First comment').default(''),
   media: z
     .array(

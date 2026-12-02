@@ -101,6 +101,7 @@ describe('createInitialComposerState', () => {
       firstComment: '',
       media: [],
       selectedAccountIds: [],
+      appliedDefaults: null,
       revision: 0,
     });
   });

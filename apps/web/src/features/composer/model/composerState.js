@@ -95,6 +95,12 @@ export function createInitialComposerState() {
     firstComment: '',
     media: [],
     selectedAccountIds: [],
+    /**
+     * The person's saved defaults (hashtags, placement, keywords) as they were put into this
+     * empty post, or null. While the post holds nothing else, it is not "content": nothing is
+     * autosaved and leaving the page does not warn.
+     */
+    appliedDefaults: null,
     revision: 0,
   };
 }
@@ -121,6 +127,7 @@ export const COMPOSER_ACTIONS = Object.freeze({
   SELECT_ACCOUNTS: 'accounts/select',
   DESELECT_ACCOUNTS: 'accounts/deselect',
   SET_SELECTED_ACCOUNTS: 'accounts/set',
+  APPLY_DEFAULTS: 'composer/applyDefaults',
   LOAD: 'composer/load',
   RESET: 'composer/reset',
 });
@@ -139,6 +146,8 @@ export const composerActions = Object.freeze({
   setHashtagPlacement: (placement) => ({ type: A.SET_HASHTAG_PLACEMENT, placement }),
   addKeywords: (keywords) => ({ type: A.ADD_KEYWORDS, keywords }),
   removeKeyword: (keyword) => ({ type: A.REMOVE_KEYWORD, keyword }),
+  /** Puts saved defaults into an untouched, empty post; does nothing otherwise. */
+  applyDefaults: (defaults) => ({ type: A.APPLY_DEFAULTS, defaults }),
   setFirstComment: (value) => ({ type: A.SET_FIRST_COMMENT, value }),
   addMedia: (items) => ({ type: A.ADD_MEDIA, items }),
   /** Merge `patch` into a media item. `patch.upload` is merged into `item.upload`. */
@@ -367,6 +376,27 @@ export function composerReducer(state, action) {
       };
     }
 
+    case A.APPLY_DEFAULTS: {
+      const d = action.defaults;
+      if (!d || state.revision !== 0 || state.appliedDefaults || hasContent(state)) return state;
+      const hashtags = mergeUnique([], d.hashtags ?? [], TEXT_LIMITS.HASHTAGS_MAX);
+      const keywords = mergeUnique([], d.keywords ?? [], TEXT_LIMITS.KEYWORDS_MAX);
+      const hashtagPlacement = Object.values(HASHTAG_PLACEMENTS).includes(d.hashtagPlacement)
+        ? d.hashtagPlacement
+        : HASHTAG_PLACEMENTS.CAPTION;
+      if (!hashtags.length && !keywords.length && hashtagPlacement === state.hashtagPlacement) {
+        return state;
+      }
+      // `revision` stays 0: putting the defaults in is not an edit.
+      return {
+        ...state,
+        hashtags,
+        keywords,
+        hashtagPlacement,
+        appliedDefaults: { hashtags, keywords, hashtagPlacement },
+      };
+    }
+
     case A.RESET:
       return createInitialComposerState();
 
@@ -386,13 +416,20 @@ export function isPlatformCustomized(state, platform) {
   );
 }
 
-/** True when the composer holds anything worth keeping. */
+/**
+ * True when the composer holds anything worth keeping. Hashtags and keywords that are exactly
+ * the person's defaults, as put in for them, are not: an otherwise empty post is still empty.
+ */
 export function hasContent(state) {
+  const onlyDefaults =
+    state.appliedDefaults &&
+    sameList(state.hashtags, state.appliedDefaults.hashtags) &&
+    sameList(state.keywords, state.appliedDefaults.keywords);
   return Boolean(
     state.caption.trim() ||
     Object.values(state.platformCaptions).some((c) => c && c.trim()) ||
-    state.hashtags.length ||
-    state.keywords.length ||
+    (!onlyDefaults && state.hashtags.length) ||
+    (!onlyDefaults && state.keywords.length) ||
     state.firstComment.trim() ||
     state.media.length ||
     state.selectedAccountIds.length,
