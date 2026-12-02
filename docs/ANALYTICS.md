@@ -5,12 +5,14 @@ Analytics screen (`/w/:slug/analytics`) uses, and what is still needed before Me
 can be read for real. Briefed as "Phase 6"; recorded as Phase 7 in the project history
 because Phase 6 is the Facebook Group distribution workflow.
 
-> **Status (2026-11-23).** Implemented and covered by automated tests; the sync queue was run
-> end to end on a real Redis (Memurai) with demo data. **Meta insights are not enabled**:
-> `ANALYTICS_MODE` accepts only `disabled` and `simulated`, so nothing is ever read from Meta
-> on a running server. The Meta insights adapter follows Meta's documentation as
-> checked on 2026-11-23 and has only met a simulated Meta in tests. See
-> [Verification](#verification) for exactly what was tested how.
+> **Status (2026-11-30).** Implemented and covered by automated tests; the sync queue was run
+> end to end on a real Redis (Memurai) with demo data. Reading from Meta is **off by default**
+> (`ANALYTICS_MODE=disabled`) and is switched on with `ANALYTICS_MODE=live`. With the
+> permissions SocialHub already asks for, the follower count of a Page and the views, likes and
+> comments of video posts were read from real Pages on 2026-11-30 (read-only check, nothing
+> stored). Numbers that need `pages_read_user_content` or `read_insights`, and everything on
+> Instagram, have only met a simulated Meta. See [Post insights](#7-post-insights-and-growth),
+> [Meta insights](#6-meta-insights) and [Verification](#verification).
 
 ## 1. Two kinds of numbers, never mixed
 
@@ -53,6 +55,7 @@ delivery finished, both in the workspace time zone.
 | ------------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AccountInsight`   | one day (`YYYY-MM-DD`) of metrics for one account, from one source                                | unique (`socialAccount`, `source`, `day`); (`workspace`, `source`, `day`)                                                                                             |
 | `PostInsight`      | lifetime metrics of one SocialHub post (`publishDestination`), from one source, as of `fetchedAt` | unique (`publishDestination`, `source`); (`workspace`, `source`, `socialAccount`)                                                                                     |
+| `PostInsightDay`   | the same reading kept under the day it was made: the history a post's growth is read from         | unique (`publishDestination`, `source`, `day`); (`workspace`, `socialAccount`)                                                                                        |
 | `AnalyticsSyncRun` | one sync of one account: status, days read, attempts, safe error, result                          | unique partial (`socialAccount`, `source`) where `active: true`; (`workspace`, `socialAccount`, `createdAt`); recovery (`status`, `lockedUntil`), (`status`, `dueAt`) |
 
 Metrics are normalized (`packages/shared/src/analytics.js`): `reach`, `impressions`,
@@ -72,7 +75,9 @@ All under `/api/v1/workspaces/:workspaceId/analytics`, standard error shape.
 | GET    | `/overview`               | `analytics:read` | publishing per mode, insight totals with coverage, server status                                                              |
 | GET    | `/trends`                 | `analytics:read` | per-day publishing results per mode; per-day insight series (gaps = null)                                                     |
 | GET    | `/accounts`               | `analytics:read` | per account: publishing per mode, insight totals, last sync                                                                   |
-| GET    | `/posts`                  | `analytics:read` | published posts with metrics; `page`, `limit` ≤ 100, `sortBy`, `sortOrder`, `postId`                                          |
+| GET    | `/posts`                  | `analytics:read` | published posts with metrics, `mediaKind` and `change`; `page`, `limit` ≤ 100, `sortBy`, `sortOrder`, `postId`                |
+| GET    | `/post-insights`          | `analytics:read` | the posts of the range: how many, totals per metric, total per day, permissions not granted (section 7)                       |
+| GET    | `/posts/:postId/history`  | `analytics:read` | every daily reading of one post, oldest first; query `source` only; `404` when the member may not see the post                |
 | GET    | `/top-posts`              | `analytics:read` | best posts by `metric` (only posts that have it); `limit` ≤ 20                                                                |
 | GET    | `/publishing-performance` | `analytics:read` | publishing per mode plus per-day results                                                                                      |
 | GET    | `/sync-status`            | `analytics:read` | per account: last run, last successful run, whether one is active                                                             |
@@ -112,13 +117,23 @@ sequenceDiagram
 ```
 
 - **Modes** (`ANALYTICS_MODE`): `disabled` (default: syncs answer `503 ANALYTICS_DISABLED`),
-  `simulated` (development only, demo data), `live` (reads real insights from Meta, GET only;
-  added 2026-11-24, not yet run against a real account). LIVE needs `read_insights` (Pages) and
-  `instagram_manage_insights` (Instagram via Facebook Login) granted on the login: add them to
-  `META_FACEBOOK_SCOPES` and reconnect. Without them a sync of that account stops with
-  `PERMISSION_MISSING` before calling Meta and stores nothing (nothing is shown as 0); a metric
-  Meta does not return for an account is left out as unavailable. Real (`META`) and demo
+  `simulated` (development only, demo data), `live` (reads real numbers from Meta, GET only).
+  In LIVE a Facebook Page needs only `pages_read_engagement`, which SocialHub already asks for;
+  `pages_read_user_content` and `read_insights` add more numbers (section 6), and what a login
+  has not granted stays unavailable while the rest is read. The run then lists those
+  permissions in `result.missingPermissions`. An Instagram account without its insights
+  permissions stops with `PERMISSION_MISSING` before calling Meta and stores nothing. A metric
+  Meta does not return is left out as unavailable, never 0. Real (`META`) and demo
   (`SIMULATED`) figures are stored and shown apart.
+- **Automatic sync** (LIVE only): every connected account is synced again on its own once it
+  has had no run for `ANALYTICS_AUTO_SYNC_HOURS` (default 6, `0` = only on request). The
+  worker's sweep looks every 5 minutes and queues at most 25 accounts at a time. Such a run has
+  `trigger: AUTO` and no `requestedBy`; it reads with the account's stored login exactly as a
+  run a member starts, and records no activity entry. Any run counts towards the wait, so a
+  failing account is asked again after the same time, not every minute. A server that is
+  asleep (a free hosting plan) syncs when it wakes up, so its history can have gaps.
+- **A day's Page insights are merged**, metric by metric: a later reading of the same day that
+  lacks a metric (the follower level is only known on the day itself) does not erase it.
 - **Queue:** its own BullMQ queue `socialhub-analytics` on the same Redis, built with the
   publishing queue's connection code (verified on a real Redis on 2026-11-23), so syncs never
   hold up publishing. An entry carries one run id and nothing else (the shared helper stores
@@ -141,11 +156,38 @@ sequenceDiagram
   `npm run worker` next to the publish worker (with `PUBLISHING_MODE=disabled` that process
   runs the analytics worker alone).
 
-## 6. Meta insights (not enabled)
+## 6. Meta insights
 
 Read through the existing OAuth tokens, only in the worker, only from `graph.facebook.com` /
-`graph.instagram.com`. Metric names as documented on 2026-11-23 (Meta retired
-`page_impressions*`, `page_fans`, Instagram `impressions` and `profile_views` in 2025):
+`graph.instagram.com`, and only with `ANALYTICS_MODE=live`.
+
+**Facebook Pages are read in layers**, each with the permission it needs. A permission the
+login has not granted costs only the numbers it unlocks:
+
+| Permission                | Asked for today | Numbers it gives                                                                                                           | Checked against real Meta                           |
+| ------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `pages_read_engagement`   | yes             | Page followers (`followers_count`, the day of the sync); a **video** post's views, likes and comments, read from the Video | **Yes, 2026-11-30** (read-only, 4 Pages, 16 videos) |
+| `pages_read_user_content` | no              | likes, comments and shares of a **feed** post (text, photo, album)                                                         | Only the refusal without it (error 10), 2026-11-30  |
+| `read_insights`           | no              | Page insights per day; a post's views and unique viewers (reach). Meta reports them only for Pages with 100 or more likes  | No: simulated Meta only                             |
+
+How a Facebook post is read:
+
+- A post id with an underscore (`pageid_postid`) is a feed post. Publishing stores a **video
+  id** for a video post (and, rarely, a photo id): that object reports its own `views`,
+  `likes` and `comments`, and names its feed post in `post_id`.
+- The share count alone needs no extra permission, but Facebook leaves the field out for a
+  post nobody shared, so shares stay unavailable until the first share.
+- Likes are reactions of type "Like". Other reactions are not counted.
+- With `read_insights`, a video keeps its own view count; the feed post's insights only add
+  what the video did not report (reach).
+
+To get the numbers of the last two rows: add the permission to the Meta app (App Review is
+needed before people without a role on the app can grant it), add it to
+`META_FACEBOOK_SCOPES`, restart the API and reconnect the Facebook login under Accounts.
+`npm run analytics:check-live -w @socialhub/api` shows, read-only, what each account returns.
+
+Metric names as documented on 2026-11-23 (Meta retired `page_impressions*`, `page_fans`,
+Instagram `impressions` and `profile_views` in 2025):
 
 | Account         | Call                                                                                                      | Metrics → SocialHub                                                                                                                                           |
 | --------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -157,17 +199,46 @@ Read through the existing OAuth tokens, only in the worker, only from `graph.fac
 If Meta refuses a request because one metric name is not available, each metric is asked for
 on its own and the others are kept. Missing metrics stay unavailable.
 
-**Permissions SocialHub does not request yet** (the adapter refuses before calling Meta without
-them): Facebook Pages `read_insights` + `pages_read_engagement` (Page token, ANALYZE task);
+**Instagram is all or nothing** (the adapter refuses before calling Meta without them):
 Instagram via Facebook Login `instagram_basic` + `instagram_manage_insights` +
 `pages_read_engagement`; Instagram Login `instagram_business_basic` +
-`instagram_business_manage_insights`. Page insights need a Page with 100+ likes; some
-Instagram metrics need 100+ followers.
+`instagram_business_manage_insights`. Some Instagram metrics need 100+ followers. No Instagram
+call has been run against the real Graph API.
 
-**Before enabling:** add those permissions to the Meta app and to SocialHub's requested scopes,
-pass App Review, reconnect the accounts, verify each call against the real Graph API with a
-test Page and Instagram account, then deliberately add a live value to `ANALYTICS_MODE` in
-`apps/api/src/config/env.js`.
+**Switching `ANALYTICS_MODE=live` on a public server:** the server needs Redis (`REDIS_URL`)
+for the sync queue. Since 2026-11-30 the privacy policy
+(`apps/web/src/pages/legal/legalContent.js`) says that the view, like, comment and share
+counts of posts published through SocialHub and the Page's follower count are read from Meta
+a few times a day, and that Meta's detailed audience insights are not read. Change that
+sentence before `read_insights` is requested or anything beyond those counts is read.
+
+## 7. Post insights and growth
+
+The **Post insights** section of the Analytics screen lists every post published through
+SocialHub in the range with the numbers last read for it, and shows how they grow.
+
+- **A reading per day.** Every sync stores a post's numbers twice: as its latest reading
+  (`PostInsight`) and under the day of the sync in the workspace time zone (`PostInsightDay`).
+  A second sync on the same day replaces that day's row. Days without a sync have no row;
+  nothing is estimated for them.
+- **Change of a post** (`change` on `/posts` and in the history): its latest reading minus its
+  earliest reading of the last 7 days, per metric, with the day it is measured from (`since`).
+  `null` for a metric either reading lacks, and `change` is `null` until the post has readings
+  on two different days. A count can go down (a like taken back).
+- **Totals** (`/post-insights`): the latest readings of the posts published in the range, added
+  up per metric, with how many posts reported each (`postsReporting`). A metric no post
+  reported is `null`.
+- **Total per day** (`series`): for each day of the range, the total as known on that day:
+  every post counts with its last reading up to then (carried forward to later days). `null`
+  before the first reading. At most 2,000 posts per request.
+- **Permissions not granted** (`missingPermissions`): from the last successful sync of each
+  account in scope, so the screen can say why a number is missing and what would give it.
+- **Posts of a Page that was removed and connected again.** The new connection is a new
+  record, and the posts published through the old one would be left without insights. During a
+  sync the real posts of the workspace whose account record no longer exists are attached to
+  the Page being synced when Meta confirms they are its own: the Page id at the start of a
+  feed post's id, or the `from` of a video (asked only for posts published under the same
+  account name). A name alone never attaches a post. At most 50 per sync.
 
 ## Verification
 
@@ -184,7 +255,11 @@ means a stand-in was used.
 | Analytics screen                                                                                                                                                                 | Component tests with a mocked API (`AnalyticsPage.test.jsx`)                                                                                                             | 18 pass                      |
 | Analytics screen in a browser                                                                                                                                                    | Production build in headless Chrome against the real API with seeded records, at 360, 768, 1024 and 1440 px, light and dark                                              | No horizontal overflow       |
 | Index use                                                                                                                                                                        | `explain()` of the main reads on seeded data                                                                                                                             | Every one uses an index scan |
-| Reading insights from Meta                                                                                                                                                       | Not run: no `ANALYTICS_MODE` value enables it, and SocialHub does not request the insights permissions                                                                   | **Not verified** (section 6) |
+| Post insights: permission layers, daily readings, change, totals per day, history, access, posts of a reconnected Page, automatic sync                                           | API tests (`analytics.test.js`, `analytics.sync.test.js`), Meta calls against a **fake Meta transport**                                                                  | Pass (2026-11-30)            |
+| Reading from real Meta: Page followers; views, likes and comments of video posts                                                                                                 | `npm run analytics:check-live -w @socialhub/api` on 2026-11-30: the sync's own adapter, GET only, 4 real Pages and 16 real video posts, **nothing stored**               | **Read correctly**           |
+| A whole LIVE sync against real Meta: the real processor and read endpoints' code on a **throwaway in-memory copy** of one real workspace (the real database was only read)       | One-off check on 2026-11-30: 4 Pages synced, 23 posts read, 23 daily readings stored, all 7 posts of reconnected Pages attached again, totals and history read back      | **Worked** (in the copy)     |
+| A LIVE sync on a running server (Redis queue, worker, automatic sync, real database)                                                                                             | Not run: `ANALYTICS_MODE` is still `disabled` on every server. The queue path was run with demo data only (`analytics:verify`, 34/34 on 2026-11-30)                      | **Not verified**             |
+| Feed-post likes and comments (`pages_read_user_content`), reach and Page insights (`read_insights`), Instagram                                                                   | Not run: the permissions are not granted on any real login                                                                                                               | **Not verified** (section 6) |
 
 `analytics:verify` uses logical database 14 of the configured Redis (it must be empty and is
 emptied at the end) and starts no publish worker. It checks: queued entries hold only the run
@@ -199,11 +274,17 @@ a delayed retry; no token (plain or encrypted) or worker lock appears in any Red
 
 ## Known limitations
 
-- Meta insights are not enabled and unverified (section 6).
+- Reading from Meta is off by default. Only the numbers `pages_read_engagement` gives were
+  read from real Pages; the rest is unverified (section 6).
 - Only posts published through SocialHub are listed; posts made elsewhere are not imported.
+- Growth starts with the first sync: there is no history for the days before it, and a day
+  without a sync has no reading.
 - Facebook posts have no platform "engagement" total, so their engagement and engagement rate
-  stay unavailable. Watch time is not read from Meta yet.
-- Instagram followers are only known for the day of a sync (Meta offers the current value).
+  stay unavailable. Shares are unavailable until a post's first share. Video insights beyond
+  the view count (watch time, unique viewers of the video itself) are not read yet.
+- Followers are only known for the day of a sync (Meta offers the current value), unless a
+  Page's daily insights report them.
+- A post whose Page was removed and never connected again stays out of analytics.
 - Job visibility for members with selected accounts uses one indexed `distinct` per request;
   very large histories may need a stored account list on jobs.
 - Deferred: demographics, external posts, caching, scheduled automatic syncs.

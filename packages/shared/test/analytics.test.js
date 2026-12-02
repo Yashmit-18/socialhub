@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   ANALYTICS_METRICS,
   METRIC_KEYS,
+  POST_INSIGHT_METRICS,
   analyticsExportQuerySchema,
+  analyticsPostHistoryQuerySchema,
+  analyticsPostParamsSchema,
   analyticsPostsQuerySchema,
   analyticsQuerySchema,
   analyticsSyncSchema,
   engagementRate,
   followerGrowth,
   hasPermission,
+  metricChange,
   publishingSuccessRate,
   sourceForMode,
 } from '../src/index.js';
@@ -28,6 +32,26 @@ describe('formulas', () => {
     expect(followerGrowth(510, 500)).toBe(-10);
     expect(followerGrowth(null, 510)).toBeNull();
     expect(followerGrowth(500, undefined)).toBeNull();
+  });
+
+  it('a post changed by latest minus earlier, and is unknown where either reading is missing', () => {
+    const change = metricChange(
+      { views: 100, likes: 10, comments: 4, shares: 0 },
+      { views: 160, likes: 9, shares: 0, reach: 50 },
+    );
+    expect(change).toEqual({
+      views: 60,
+      reach: null,
+      likes: -1,
+      comments: null,
+      shares: 0,
+      saves: null,
+      engagement: null,
+    });
+    expect(Object.keys(change)).toEqual([...POST_INSIGHT_METRICS]);
+    expect(Object.values(metricChange(null, { views: 5 })).every((v) => v === null)).toBe(true);
+    // Every followed number is a known metric that adds up across posts.
+    for (const key of POST_INSIGHT_METRICS) expect(ANALYTICS_METRICS[key].aggregate).toBe('sum');
   });
 
   it('success rate leaves cancelled and waiting deliveries out', () => {
@@ -94,6 +118,22 @@ describe('request schemas', () => {
       sortOrder: 'desc',
     });
     expect(analyticsExportQuerySchema.safeParse({ type: 'tokens' }).success).toBe(false);
+  });
+
+  it('reads a post id from the address and takes only a source for its history', () => {
+    const postId = 'a'.repeat(24);
+    // The workspace id is in the same address: it is let through, not refused.
+    expect(analyticsPostParamsSchema.parse({ postId, workspaceId: 'b'.repeat(24) })).toMatchObject({
+      postId,
+    });
+    expect(analyticsPostParamsSchema.safeParse({ postId: 'not-an-id' }).success).toBe(false);
+    expect(analyticsPostHistoryQuerySchema.parse({ source: 'SIMULATED' })).toEqual({
+      source: 'SIMULATED',
+    });
+    expect(analyticsPostHistoryQuerySchema.parse({})).toEqual({});
+    expect(analyticsPostHistoryQuerySchema.safeParse({ startDate: '2026-11-01' }).success).toBe(
+      false,
+    );
   });
 
   it('caps a sync at 100 accounts', () => {

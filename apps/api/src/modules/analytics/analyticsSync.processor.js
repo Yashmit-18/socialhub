@@ -13,6 +13,7 @@ import { AccountInsight } from '../../models/AccountInsight.js';
 import { AnalyticsSyncRun } from '../../models/AnalyticsSyncRun.js';
 import { cleanMetrics } from '../../models/insightMetrics.js';
 import { PostInsight } from '../../models/PostInsight.js';
+import { PostInsightDay } from '../../models/PostInsightDay.js';
 import {
   PublishDestination,
   PublishJob,
@@ -39,6 +40,7 @@ const E = ANALYTICS_ERROR_CODES;
 const DUE_TOLERANCE_MS = 5000;
 const REQUEUE_AFTER_MS = 2 * 60 * 1000;
 const MAX_POSTS_PER_RUN = 500;
+const MAX_ADOPTIONS_PER_RUN = 50;
 
 /** Adds the queue entry for a waiting run. Returns false when Redis is unreachable. */
 export async function enqueueRun(run, { now = new Date() } = {}) {
@@ -128,10 +130,17 @@ async function syncOnce(run) {
       updateOne: {
         filter: { socialAccount: account._id, source: run.source, day },
         update: {
+          // Metric by metric, so a later reading of the same day that lacks one (the follower
+          // level is only known on the day itself) does not erase what was read before.
           $set: {
             workspace: run.workspace,
             platform: account.platform,
-            metrics: cleanMetrics(metrics),
+            ...Object.fromEntries(
+              Object.entries(cleanMetrics(metrics)).map(([key, value]) => [
+                `metrics.${key}`,
+                value,
+              ]),
+            ),
             fetchedAt,
             syncRun: run._id,
           },
@@ -141,6 +150,8 @@ async function syncOnce(run) {
     }));
   // Account results are saved before posts are read: a post failure never loses them.
   if (dayOps.length) await AccountInsight.bulkWrite(dayOps, { ordered: false });
+
+  const postsAdopted = await adoptEarlierPosts({ run, adapter, account, connection, accessToken });
 
   // Posts SocialHub published to this account recently. Demo metrics only for simulated posts,
   // Meta metrics only for real posts that have Meta's post id.
@@ -203,16 +214,105 @@ async function syncOnce(run) {
         },
       };
     });
-  if (postOps.length) await PostInsight.bulkWrite(postOps, { ordered: false });
+  if (postOps.length) {
+    await PostInsight.bulkWrite(postOps, { ordered: false });
+    // The same reading, kept under today's date: the history a post's growth is read from.
+    // A second sync on the same day replaces the day's row.
+    await PostInsightDay.bulkWrite(
+      postOps.map(({ updateOne }) => ({
+        updateOne: {
+          filter: { ...updateOne.filter, day: run.until },
+          update: {
+            $set: {
+              workspace: run.workspace,
+              socialAccount: account._id,
+              platform: updateOne.update.$set.platform,
+              metrics: updateOne.update.$set.metrics,
+              fetchedAt,
+              syncRun: run._id,
+            },
+          },
+          upsert: true,
+        },
+      })),
+      { ordered: false },
+    );
+  }
 
+  const missingPermissions = [
+    ...new Set([
+      ...(accountResult.missingPermissions ?? []),
+      ...(postResult.missingPermissions ?? []),
+    ]),
+  ].sort();
   return {
     partial: (postResult.failed ?? 0) > 0,
     result: {
       days: dayOps.length,
       posts: postOps.length,
       unavailable: accountResult.unavailable ?? [],
+      ...(missingPermissions.length ? { missingPermissions } : {}),
+      ...(postsAdopted ? { postsAdopted } : {}),
     },
   };
+}
+
+/**
+ * A Page that was removed and connected again gets a new SocialAccount record, and the posts
+ * published through the old record would be left behind: no insights, and missing from
+ * analytics. Here the real posts of this workspace whose account record no longer exists are
+ * attached to `account` when Meta confirms they belong to this very Page (the Page id in a
+ * feed post's id, or the `from` of a video). A name alone never attaches a post. Returns how
+ * many were attached.
+ */
+async function adoptEarlierPosts({ run, adapter, account, connection, accessToken }) {
+  if (run.source !== ANALYTICS_SOURCES.META || !adapter.fetchPostOwnerId) return 0;
+  const existing = await SocialAccount.find({ workspace: run.workspace }).distinct('_id');
+  const orphans = await PublishDestination.find({
+    workspace: run.workspace,
+    platform: account.platform,
+    state: DESTINATION_STATES.PUBLISHED,
+    simulated: { $ne: true },
+    externalPostId: { $exists: true },
+    socialAccount: { $nin: existing },
+  })
+    .select('platform externalPostId accountName')
+    .sort({ completedAt: -1 })
+    .limit(MAX_ADOPTIONS_PER_RUN)
+    .lean();
+  const sameName = (post) =>
+    String(post.accountName ?? '')
+      .trim()
+      .toLowerCase() ===
+    String(account.name ?? '')
+      .trim()
+      .toLowerCase();
+  let adopted = 0;
+  for (const post of orphans) {
+    // A feed post names its Page in its id, which costs nothing to check. A video has to be
+    // asked for, so only those published under this Page's name are asked about.
+    const isFeedPost = /^\d+_\d+$/.test(String(post.externalPostId));
+    if (!isFeedPost && !sameName(post)) continue;
+    const ownerId = await adapter.fetchPostOwnerId({ account, connection, accessToken, post });
+    if (!ownerId || ownerId !== String(account.externalId)) continue;
+    try {
+      const { modifiedCount } = await PublishDestination.updateOne(
+        { _id: post._id, socialAccount: { $nin: existing } },
+        { $set: { socialAccount: account._id } },
+      );
+      adopted += modifiedCount;
+    } catch (err) {
+      // The job already has a destination for this record (one per account and job): leave it.
+      if (err?.code !== 11000) throw err;
+    }
+  }
+  if (adopted) {
+    logger.info(
+      { runId: String(run._id), accountId: String(account._id), adopted },
+      'Attached earlier posts of a reconnected Page to its new record',
+    );
+  }
+  return adopted;
 }
 
 /**

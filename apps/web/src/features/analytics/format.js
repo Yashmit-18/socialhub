@@ -21,6 +21,22 @@ export function formatSigned(value) {
   return `${value > 0 ? '+' : ''}${whole.format(value)}`;
 }
 
+/**
+ * A change between two readings: "+3", "-2" (with a real minus sign), or "±0" for no
+ * change, so it is never read as a figure of its own.
+ */
+export function formatChange(value) {
+  if (!isNumber(value)) return UNAVAILABLE;
+  if (value === 0) return '±0';
+  return `${value > 0 ? '+' : '−'}${whole.format(Math.abs(value))}`;
+}
+
+/** 'up', 'down' or 'flat'; null when there is nothing to compare. */
+export function changeDirection(value) {
+  if (!isNumber(value)) return null;
+  return value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
+}
+
 export function formatPercent(value) {
   if (!isNumber(value)) return UNAVAILABLE;
   return `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
@@ -47,6 +63,13 @@ export function coverageText(metric) {
     return metric.accountsInScope === 1 ? null : `All ${metric.accountsInScope} accounts`;
   }
   return `${metric.accountsReporting} of ${metric.accountsInScope} accounts reported this`;
+}
+
+/** "3 of 12 posts reported this": a total over posts is never read as covering every post. */
+export function postCoverageText(total, published) {
+  if (!total || !isNumber(published) || published === 0) return null;
+  if (!total.postsReporting) return 'No post reported this';
+  return `${whole.format(total.postsReporting)} of ${whole.format(published)} ${published === 1 ? 'post' : 'posts'} reported this`;
 }
 
 /** A moment (ISO string) as a calendar date in the workspace time zone, like the filters. */

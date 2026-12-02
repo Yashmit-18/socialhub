@@ -26,6 +26,8 @@ const DEFAULTS = Object.freeze({
   retryMaxMs: 30 * 60_000,
   claimMs: 10 * 60_000,
   recoveryIntervalMs: 60_000,
+  /** LIVE only: each account is synced again on its own after this long. 0 = never. */
+  autoSyncMs: 6 * 60 * 60_000,
 });
 
 let override;
@@ -52,7 +54,7 @@ export const queueMessage = (status) => QUEUE_MESSAGES[status] ?? null;
 
 /** What the dashboard needs to know about syncing on this server. */
 export function analyticsStatus() {
-  const { mode } = analyticsSettings();
+  const { mode, autoSyncMs } = analyticsSettings();
   const queue = analyticsQueueStatus();
   const disabled = mode === ANALYTICS_MODES.DISABLED;
   const reason = disabled
@@ -64,6 +66,9 @@ export function analyticsStatus() {
     mode,
     /** Which insights a sync writes now: META (live), SIMULATED (demo) or none. */
     source: sourceForMode(mode),
+    /** Hours between automatic syncs of an account (real insights only); 0 = only on request. */
+    autoSyncHours:
+      mode === ANALYTICS_MODES.LIVE ? Math.round((autoSyncMs / 3_600_000) * 10) / 10 : 0,
     canSync: reason === null,
     reason,
     message: disabled

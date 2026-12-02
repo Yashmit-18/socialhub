@@ -1,28 +1,34 @@
 import mongoose from 'mongoose';
 import {
   ACTIVE_SYNC_STATUSES,
+  ANALYTICS_LIMITS,
   ANALYTICS_METRICS,
   ANALYTICS_SOURCES,
   ANALYTICS_SYNC_STATUS,
+  ANALYTICS_SYNC_TRIGGERS,
   DESTINATION_STATES,
   METRIC_KEYS,
+  POST_INSIGHT_METRICS,
   PUBLISHING_MODES,
   PUBLISH_JOB_STATUS,
   composeCaption,
   engagementRate,
   followerGrowth,
+  metricChange,
   publishingSuccessRate,
 } from '@socialhub/shared';
 import { notFound } from '../../lib/errors.js';
 import { AccountInsight } from '../../models/AccountInsight.js';
 import { AnalyticsSyncRun } from '../../models/AnalyticsSyncRun.js';
+import { PostInsight } from '../../models/PostInsight.js';
+import { PostInsightDay } from '../../models/PostInsightDay.js';
 import { MediaAsset, PublishDestination, PublishJob, SocialAccount } from '../../models/index.js';
 // Same visibility rule as the Publishing screen: a hidden job's posts are left out here too.
 import { hiddenJobIds } from '../contentPackages/contentAccess.js';
 import { mediaView } from '../media/media.service.js';
 import { accessibleAccountFilter } from '../socialAccounts/socialAccount.service.js';
 import { analyticsStatus } from './analytics.settings.js';
-import { resolveRange } from './analytics.time.js';
+import { addDays, dayIn, resolveRange } from './analytics.time.js';
 
 /**
  * Analytics reads (docs/ANALYTICS.md). Every query is limited to the accounts the member may
@@ -69,11 +75,14 @@ async function context(workspace, membership, query, now) {
     scope(workspace, membership, query),
     hiddenJobIds(workspace, membership),
   ]);
+  const range = resolveRange(query, workspace.timezone, now);
   return {
     accounts,
     accountIds: accounts.map((a) => a._id),
     hidden,
-    range: resolveRange(query, workspace.timezone, now),
+    range,
+    /** Today in the workspace time zone: the day a reading made now is kept under. */
+    today: dayIn(now, range.timeZone),
     source: query.source ?? ANALYTICS_SOURCES.META,
   };
 }
@@ -506,8 +515,40 @@ function postsPipeline(workspace, ctx, { postId, sortBy, sortOrder, onlyWithMetr
   return pipeline;
 }
 
-async function presentPosts(destinations, source) {
+/**
+ * How each post's numbers changed lately: its latest reading compared with its earliest
+ * reading of the last POST_CHANGE_DAYS days. Map<postId, { since, metrics }>; a post with
+ * readings on fewer than two days in that time is left out (nothing to compare yet).
+ */
+async function postChanges(destinations, { source, today }) {
+  const changes = new Map();
+  if (destinations.length === 0) return changes;
+  const rows = await PostInsightDay.find({
+    publishDestination: { $in: destinations.map((d) => d._id) },
+    source,
+    day: { $gte: addDays(today, -ANALYTICS_LIMITS.POST_CHANGE_DAYS) },
+  })
+    .select('publishDestination day metrics')
+    .sort({ day: 1 })
+    .lean();
+  const earliest = new Map();
+  const latest = new Map();
+  for (const row of rows) {
+    const id = String(row.publishDestination);
+    if (!earliest.has(id)) earliest.set(id, row);
+    latest.set(id, row);
+  }
+  for (const [id, first] of earliest) {
+    const last = latest.get(id);
+    if (last.day === first.day) continue;
+    changes.set(id, { since: first.day, metrics: metricChange(first.metrics, last.metrics) });
+  }
+  return changes;
+}
+
+async function presentPosts(destinations, { source, today }) {
   if (destinations.length === 0) return [];
+  const changes = await postChanges(destinations, { source, today });
   const jobs = await PublishJob.find({ _id: { $in: destinations.map((d) => d.job) } })
     .select('content mode')
     .lean();
@@ -532,6 +573,7 @@ async function presentPosts(destinations, source) {
       publishedAt: d.completedAt,
       captionPreview: [...caption].slice(0, CAPTION_PREVIEW).join(''),
       mediaCount: content.media?.length ?? 0,
+      mediaKind: media?.kind === 'VIDEO' ? 'VIDEO' : media ? 'IMAGE' : null,
       thumbnailUrl: view?.thumbnailUrl ?? null,
       // Only a real post has a link, and only the one Meta gave us.
       url: d.simulated ? null : (d.externalUrl ?? null),
@@ -539,6 +581,8 @@ async function presentPosts(destinations, source) {
       metricsFetchedAt: d.metricsFetchedAt ?? null,
       metrics,
       engagementRate: engagementRate(metrics),
+      // { since, metrics } once the post has readings on two different days; else null.
+      change: changes.get(String(d._id)) ?? null,
     };
   });
 }
@@ -560,11 +604,164 @@ export async function getPosts(workspace, membership, query, { now = new Date() 
     range: rangeOut(ctx),
     source: ctx.source,
     simulated: ctx.source === ANALYTICS_SOURCES.SIMULATED,
-    items: await presentPosts(result?.items ?? [], ctx.source),
+    items: await presentPosts(result?.items ?? [], ctx),
     page,
     limit,
     total,
     pages: Math.max(1, Math.ceil(total / limit)),
+  };
+}
+
+/* ------------------------------------------------------------------ post insights */
+
+const emptyPostTotals = () =>
+  Object.fromEntries(POST_INSIGHT_METRICS.map((key) => [key, { value: null, postsReporting: 0 }]));
+
+/**
+ * The total of the posts' numbers on each day of the range, as known on that day: every post
+ * counts with its last reading up to then (carried forward to the days after it). Before the
+ * first reading a metric is null, never 0. `rows` are PostInsightDay rows sorted by day.
+ */
+function postSeries(rows, days) {
+  const current = new Map();
+  const sums = Object.fromEntries(POST_INSIGHT_METRICS.map((key) => [key, 0]));
+  const counts = Object.fromEntries(POST_INSIGHT_METRICS.map((key) => [key, 0]));
+  const apply = (metrics, sign) => {
+    for (const key of POST_INSIGHT_METRICS) {
+      const value = metrics?.[key];
+      if (typeof value !== 'number') continue;
+      sums[key] += sign * value;
+      counts[key] += sign;
+    }
+  };
+  let next = 0;
+  return days.map((day) => {
+    while (next < rows.length && rows[next].day <= day) {
+      const row = rows[next];
+      const id = String(row.publishDestination);
+      apply(current.get(id), -1);
+      current.set(id, row.metrics ?? {});
+      apply(row.metrics, 1);
+      next += 1;
+    }
+    return {
+      day,
+      postsReporting: current.size,
+      metrics: Object.fromEntries(
+        POST_INSIGHT_METRICS.map((key) => [key, counts[key] > 0 ? sums[key] : null]),
+      ),
+    };
+  });
+}
+
+/**
+ * Post insights for a range (GET /analytics/post-insights): the posts published through
+ * SocialHub in the range, the totals of the numbers last read for them, how those totals grew
+ * day by day, and which platform permissions kept numbers back. One source per request.
+ */
+export async function getPostInsights(workspace, membership, query, { now = new Date() } = {}) {
+  const ctx = await context(workspace, membership, query, now);
+  const match = destinationMatch(workspace, ctx, {
+    state: D.PUBLISHED,
+    completedAt: { $gte: ctx.range.from, $lt: ctx.range.to },
+  });
+  const [published, posts, runs] = await Promise.all([
+    PublishDestination.countDocuments(match),
+    PublishDestination.find(match)
+      .select('_id')
+      .sort({ completedAt: -1 })
+      .limit(ANALYTICS_LIMITS.POST_INSIGHTS_MAX_POSTS)
+      .lean(),
+    ctx.source === ANALYTICS_SOURCES.META ? latestRuns(workspace, ctx.accountIds) : new Map(),
+  ]);
+  const ids = posts.map((post) => post._id);
+  const [latest, readings] = ids.length
+    ? await Promise.all([
+        PostInsight.find({ publishDestination: { $in: ids }, source: ctx.source })
+          .select('metrics fetchedAt')
+          .lean(),
+        PostInsightDay.find({
+          publishDestination: { $in: ids },
+          source: ctx.source,
+          day: { $lte: ctx.range.endDay },
+        })
+          .select('publishDestination day metrics')
+          .sort({ day: 1 })
+          .lean(),
+      ])
+    : [[], []];
+
+  const totals = emptyPostTotals();
+  let lastFetchedAt = null;
+  // A post that was read but for which Meta shared no number is not "with insights".
+  let withInsights = 0;
+  for (const row of latest) {
+    let reported = false;
+    for (const key of POST_INSIGHT_METRICS) {
+      const value = row.metrics?.[key];
+      if (typeof value !== 'number') continue;
+      totals[key].value = (totals[key].value ?? 0) + value;
+      totals[key].postsReporting += 1;
+      reported = true;
+    }
+    if (reported) withInsights += 1;
+    if (!lastFetchedAt || row.fetchedAt > lastFetchedAt) lastFetchedAt = row.fetchedAt;
+  }
+  // Permissions the last successful sync of each account in scope reported as not granted.
+  const missing = new Set();
+  for (const run of runs.values()) {
+    if (run.lastSuccess?.source !== ctx.source) continue;
+    for (const name of run.lastSuccess.result?.missingPermissions ?? []) missing.add(name);
+  }
+  return {
+    range: rangeOut(ctx),
+    source: ctx.source,
+    simulated: ctx.source === ANALYTICS_SOURCES.SIMULATED,
+    posts: { published, withInsights },
+    totals,
+    lastFetchedAt,
+    series: postSeries(readings, ctx.range.days),
+    missingPermissions: [...missing].sort(),
+  };
+}
+
+/**
+ * Every daily reading of one post (GET /analytics/posts/:postId/history), oldest first. The
+ * post must be visible to the member exactly as in the posts list, else 404.
+ */
+export async function getPostHistory(
+  workspace,
+  membership,
+  postId,
+  query = {},
+  { now = new Date() } = {},
+) {
+  const ctx = await context(workspace, membership, { source: query.source }, now);
+  // Whenever it was published: the list's range does not apply to one post's history.
+  const everything = { ...ctx, range: { ...ctx.range, from: new Date(0), to: new Date(8.64e15) } };
+  const [destination] = await PublishDestination.aggregate([
+    ...postsPipeline(workspace, everything, { postId, sortBy: 'publishedAt', sortOrder: 'desc' }),
+    { $limit: 1 },
+  ]);
+  if (!destination) throw notFound('Post not found');
+  const [post] = await presentPosts([destination], ctx);
+  const rows = await PostInsightDay.find({
+    publishDestination: destination._id,
+    source: ctx.source,
+  })
+    .select('day metrics fetchedAt')
+    .sort({ day: -1 })
+    .limit(ANALYTICS_LIMITS.RANGE_MAX_DAYS)
+    .lean();
+  return {
+    source: ctx.source,
+    simulated: ctx.source === ANALYTICS_SOURCES.SIMULATED,
+    post,
+    series: rows.reverse().map((row) => ({
+      day: row.day,
+      fetchedAt: row.fetchedAt,
+      metrics: Object.fromEntries(METRIC_KEYS.map((key) => [key, row.metrics?.[key] ?? null])),
+    })),
   };
 }
 
@@ -583,7 +780,7 @@ export async function getTopPosts(workspace, membership, query, { now = new Date
     source: ctx.source,
     simulated: ctx.source === ANALYTICS_SOURCES.SIMULATED,
     metric: query.metric,
-    items: await presentPosts(destinations, ctx.source),
+    items: await presentPosts(destinations, ctx),
   };
 }
 
@@ -608,6 +805,8 @@ const runView = (run) =>
     ? {
         id: String(run._id),
         source: run.source,
+        /** MANUAL (a member asked) or AUTO (the worker's regular refresh). */
+        trigger: run.trigger ?? ANALYTICS_SYNC_TRIGGERS.MANUAL,
         status: run.status,
         since: run.since,
         until: run.until,

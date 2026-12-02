@@ -3,6 +3,7 @@ import { QUEUE_STATUS } from '@socialhub/shared';
 import { AccountInsight } from '../src/models/AccountInsight.js';
 import { AnalyticsSyncRun } from '../src/models/AnalyticsSyncRun.js';
 import { PostInsight } from '../src/models/PostInsight.js';
+import { PostInsightDay } from '../src/models/PostInsightDay.js';
 import { Membership, PublishDestination, PublishJob } from '../src/models/index.js';
 import { processSyncRun } from '../src/modules/analytics/analyticsSync.processor.js';
 import { QueueUnavailableError } from '../src/queue/publishQueue.js';
@@ -12,7 +13,7 @@ import { QueueUnavailableError } from '../src/queue/publishQueue.js';
  * into MongoDB with exact values and timestamps, so every expected number is known.
  */
 
-export const analyticsModels = [AccountInsight, PostInsight, AnalyticsSyncRun];
+export const analyticsModels = [AccountInsight, PostInsight, PostInsightDay, AnalyticsSyncRun];
 
 export const analyticsUrl = (workspaceId, suffix = '') =>
   `/api/v1/workspaces/${workspaceId}/analytics${suffix}`;
@@ -108,6 +109,20 @@ export async function postInsight(workspaceId, destination, metrics, source = 'M
     source,
     metrics,
     fetchedAt: new Date(),
+  });
+}
+
+/** One day's reading of a post, as a sync on that day would have kept it. */
+export async function postReading(workspaceId, destination, day, metrics, source = 'META') {
+  await PostInsightDay.create({
+    workspace: workspaceId,
+    socialAccount: destination.socialAccount,
+    publishDestination: destination._id,
+    platform: destination.platform,
+    source,
+    day,
+    metrics,
+    fetchedAt: new Date(`${day}T12:00:00Z`),
   });
 }
 

@@ -26,6 +26,7 @@ import {
   AnalyticsSyncRun,
   FacebookGroup,
   PostInsight,
+  PostInsightDay,
   PublishDestination,
   PublishJob,
   GroupCategory,
@@ -261,6 +262,7 @@ const WORKSPACE_SCOPED_MODELS = [
   PublishDestination,
   AccountInsight,
   PostInsight,
+  PostInsightDay,
   AnalyticsSyncRun,
 ];
 

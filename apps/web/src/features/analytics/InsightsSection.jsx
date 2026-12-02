@@ -1,9 +1,8 @@
 import { ANALYTICS_METRICS, ANALYTICS_SOURCES } from '@socialhub/shared';
 import { TrendingUp } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { AreaChart } from '../../components/charts/AreaChart.jsx';
 import { ChartFrame } from '../../components/charts/ChartFrame.jsx';
-import { seriesRole } from '../../components/charts/palette.js';
 import { CardBody, CardHeader } from '../../components/ui/Card.jsx';
 import { EmptyState, Skeleton } from '../../components/ui/Feedback.jsx';
 import { InsightsArt } from '../../components/ui/illustrations.jsx';
@@ -20,7 +19,7 @@ import {
   metricLabel,
 } from './format.js';
 import { missingInsightsSentence } from './labels.js';
-import { DayTable, SectionCard } from './parts.jsx';
+import { DayTable, MetricTile, SectionCard } from './parts.jsx';
 
 const TREND_METRICS = ['reach', 'views', 'engagement', 'followers'];
 const LONG_DAY = { weekday: 'short', day: 'numeric', month: 'short' };
@@ -32,68 +31,6 @@ function tileHint(key, metric) {
   }
   if (key === 'followers') return `Latest reported. ${coverageText(metric) ?? ''}`.trim();
   return coverageText(metric);
-}
-
-/**
- * A metric's figure that is also the switch for the chart below. The button covers the tile
- * and is named by the label alone ("Reach"); the figure and its coverage describe it. The bar
- * under a selected tile has the colour of the line it draws.
- */
-function MetricTile({ label, value, hint, selected, role, onSelect }) {
-  const id = useId();
-  const unavailable = value === UNAVAILABLE;
-  return (
-    <div
-      className={cn(
-        'relative min-w-0 rounded-xl border px-4 py-3.5 transition-colors duration-150',
-        selected
-          ? 'border-brand-300 bg-brand-50/60 dark:border-brand-400/40 dark:bg-brand-500/10'
-          : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:hover:border-white/20 dark:hover:bg-white/[0.03]',
-      )}
-    >
-      <p
-        id={`${id}-label`}
-        className="text-[13px] leading-5 font-medium text-slate-600 dark:text-slate-400"
-      >
-        {label}
-      </p>
-      <p
-        id={`${id}-value`}
-        className={cn(
-          'mt-1 leading-8 tracking-tight break-words tabular-nums',
-          unavailable
-            ? 'text-base font-medium text-slate-500 dark:text-slate-400'
-            : 'text-2xl font-semibold text-slate-900 dark:text-white',
-        )}
-      >
-        {value}
-      </p>
-      {hint && (
-        <p
-          id={`${id}-hint`}
-          className="mt-1 text-xs leading-snug text-slate-600 dark:text-slate-400"
-        >
-          {hint}
-        </p>
-      )}
-      <span
-        aria-hidden="true"
-        className={cn(
-          'absolute inset-x-4 bottom-0 h-0.5 rounded-full transition-opacity duration-150',
-          seriesRole(role).swatch,
-          selected ? 'opacity-100' : 'opacity-0',
-        )}
-      />
-      <button
-        type="button"
-        aria-labelledby={`${id}-label`}
-        aria-describedby={hint ? `${id}-value ${id}-hint` : `${id}-value`}
-        aria-pressed={selected}
-        onClick={onSelect}
-        className="absolute inset-0 cursor-pointer rounded-xl"
-      />
-    </div>
-  );
 }
 
 /** Follower growth has no chart of its own, so it is a plain figure in a quiet well. */

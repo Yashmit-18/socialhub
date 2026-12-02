@@ -24,6 +24,7 @@ import { AccountsSection } from './AccountsSection.jsx';
 import { AnalyticsFilters } from './AnalyticsFilters.jsx';
 import { apiParams, readFilters } from './filters.js';
 import { InsightsSection } from './InsightsSection.jsx';
+import { PostInsightsSection } from './PostInsightsSection.jsx';
 import { PublishingSection } from './PublishingSection.jsx';
 import { TopPostsSection } from './TopPostsSection.jsx';
 import {
@@ -256,6 +257,12 @@ export default function AnalyticsPage() {
           loading={overview.isPending || trends.isPending}
           fetching={overview.isPlaceholderData || trends.isPlaceholderData}
           source={filters.source}
+        />
+        <PostInsightsSection
+          workspaceId={workspace.id}
+          params={params}
+          serverSource={status?.source ?? null}
+          timeZone={workspace.timezone ?? 'UTC'}
         />
         <AccountsSection
           data={accounts.data}

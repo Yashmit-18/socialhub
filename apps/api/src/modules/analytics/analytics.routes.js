@@ -1,6 +1,8 @@
 import {
   PERMISSIONS,
   analyticsExportQuerySchema,
+  analyticsPostHistoryQuerySchema,
+  analyticsPostParamsSchema,
   analyticsPostsQuerySchema,
   analyticsQuerySchema,
   analyticsSyncSchema,
@@ -30,6 +32,22 @@ export function mountAnalyticsRoutes(scoped) {
   get('/analytics/trends', analyticsQuerySchema, analytics.getTrends);
   get('/analytics/accounts', analyticsQuerySchema, analytics.getAccounts);
   get('/analytics/posts', analyticsPostsQuerySchema, analytics.getPosts);
+  get('/analytics/post-insights', analyticsQuerySchema, analytics.getPostInsights);
+  scoped.get(
+    '/analytics/posts/:postId/history',
+    read,
+    validate({ params: analyticsPostParamsSchema, query: analyticsPostHistoryQuerySchema }),
+    async (req, res) => {
+      res.json(
+        await analytics.getPostHistory(
+          req.workspace,
+          req.membership,
+          req.valid.params.postId,
+          req.valid.query,
+        ),
+      );
+    },
+  );
   get('/analytics/top-posts', analyticsTopPostsQuerySchema, analytics.getTopPosts);
   get(
     '/analytics/publishing-performance',

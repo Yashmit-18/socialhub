@@ -223,6 +223,103 @@ export const post = (overrides = {}) => ({
     avgWatchTimeSec: null,
   },
   engagementRate: 10,
+  mediaKind: null,
+  change: null,
+  ...overrides,
+});
+
+/** Every post metric, null unless given: the shape of `metrics` in the post answers. */
+export const postMetrics = (values = {}) => ({
+  reach: null,
+  impressions: null,
+  views: null,
+  likes: null,
+  comments: null,
+  shares: null,
+  saves: null,
+  engagement: null,
+  followers: null,
+  profileVisits: null,
+  watchTimeSec: null,
+  avgWatchTimeSec: null,
+  ...values,
+});
+
+const postTotal = (value, postsReporting = value === null ? 0 : 2) => ({ value, postsReporting });
+const seriesMetrics = (values = {}) => ({
+  views: null,
+  reach: null,
+  likes: null,
+  comments: null,
+  shares: null,
+  saves: null,
+  engagement: null,
+  ...values,
+});
+
+/** GET /post-insights: three posts published, two of them read; reach and shares unreported. */
+export const postInsights = (overrides = {}) => ({
+  range,
+  source: 'META',
+  simulated: false,
+  posts: { published: 3, withInsights: 2 },
+  totals: {
+    views: postTotal(120),
+    reach: postTotal(null),
+    likes: postTotal(14),
+    comments: postTotal(3, 1),
+    shares: postTotal(null),
+    saves: postTotal(null),
+    engagement: postTotal(null),
+  },
+  lastFetchedAt: '2026-11-03T10:00:00.000Z',
+  series: [
+    { day: '2026-11-01', postsReporting: 0, metrics: seriesMetrics() },
+    {
+      day: '2026-11-02',
+      postsReporting: 2,
+      metrics: seriesMetrics({ views: 80, likes: 9, comments: 1 }),
+    },
+    {
+      day: '2026-11-03',
+      postsReporting: 2,
+      metrics: seriesMetrics({ views: 120, likes: 14, comments: 3 }),
+    },
+  ],
+  missingPermissions: [],
+  ...overrides,
+});
+
+/** GET /posts: one page of the posts list. */
+export const postsPage = (items = [post()], overrides = {}) => ({
+  range,
+  source: 'META',
+  simulated: false,
+  items,
+  page: 1,
+  limit: 10,
+  total: items.length,
+  pages: 1,
+  ...overrides,
+});
+
+/** GET /posts/:id/history: two readings a day apart (no reading on 2 November's neighbour). */
+export const postHistory = (overrides = {}) => ({
+  source: 'META',
+  simulated: false,
+  post: post(),
+  series: [
+    {
+      day: '2026-11-02',
+      fetchedAt: '2026-11-02T10:00:00.000Z',
+      metrics: postMetrics({ views: 40, likes: 4 }),
+    },
+    {
+      day: '2026-11-04',
+      fetchedAt: '2026-11-04T10:00:00.000Z',
+      metrics: postMetrics({ views: 65, likes: 3 }),
+    },
+  ],
   ...overrides,
 });
 

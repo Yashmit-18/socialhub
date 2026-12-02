@@ -32,11 +32,14 @@ integrates with the official Meta Graph API.
 >   run against real accounts.** It needs two deliberate switches: `PUBLISHING_MODE=live` on
 >   the server and an owner or admin switching the workspace on with their password. Until
 >   then every post is simulated. See [Real publishing](#real-publishing).
-> - **Analytics (Phase 7): implemented; Meta insights not enabled.** The Analytics screen
->   (`/w/:slug/analytics`) reports SocialHub's own publishing records, with simulated and live
->   publishing always kept apart. Reading insights from Meta has no switch yet and has only
->   met a simulated Meta; a development-only demo mode makes insights that are labelled as
->   demo data everywhere. See [Analytics](#analytics).
+> - **Analytics (Phase 7): implemented; reading from Meta is off by default.** The Analytics
+>   screen (`/w/:slug/analytics`) reports SocialHub's own publishing records, with simulated
+>   and live publishing always kept apart. With `ANALYTICS_MODE=live` it also reads each
+>   published post's numbers from Meta and keeps a reading per day, so growth can be followed
+>   (**Post insights**, added 2026-11-30). Page followers and the views, likes and comments of
+>   video posts were read from real Pages; the numbers that need more Meta permissions, and
+>   Instagram, have only met a simulated Meta. A development-only demo mode makes insights
+>   that are labelled as demo data everywhere. See [Analytics](#analytics).
 
 - [Architecture and data model](docs/ARCHITECTURE.md)
 - **[Phase 2 real-world verification runbook](docs/PHASE2_VERIFICATION.md)**: what to do with your Meta app and test accounts, and how results are verified
@@ -255,6 +258,7 @@ Tunnel gets a new one).
 | `npm run queue:verify -w @socialhub/api`                        | Checks the publishing queue against the real Redis in `REDIS_URL` (connection, delivery, delay, removal, no duplicates)                                                                                                 |
 | `npm run worker -w @socialhub/api`                              | Runs the publish worker as its own process (only with `PUBLISHING_WORKER_INLINE=false`)                                                                                                                                 |
 | `npm run analytics:verify -w @socialhub/api`                    | Checks insights sync against the real Redis in `REDIS_URL` with real API and worker processes (Redis database 14, temporary MongoDB, demo insights only: nothing is read from Meta)                                     |
+| `npm run analytics:check-live -w @socialhub/api -- [slug]`      | Read-only: shows what Meta returns for each connected account and its published posts, with the sync's own code (GET requests only; nothing is stored; no token is printed)                                             |
 | `npm run admin:grant -w @socialhub/api -- <email>`              | Gives an existing account platform admin access (the operator console at `/admin`). The only way to do so; written to the platform audit log. See [docs/ADMIN_PANEL.md](docs/ADMIN_PANEL.md)                            |
 | `npm run admin:revoke -w @socialhub/api -- <email>`             | Removes platform admin access (audited); says how many platform admins are left                                                                                                                                         |
 | `npm run admin:list -w @socialhub/api`                          | Lists the platform admins (name, email, id)                                                                                                                                                                             |
@@ -614,20 +618,31 @@ are never mixed. Details, formulas and the API: [docs/ANALYTICS.md](docs/ANALYTI
 - `ANALYTICS_MODE=simulated` (development only; refused in production): a sync makes **demo
   insights**, stored with source `SIMULATED` and labelled as demo data on every screen and
   export. It needs Redis, like publishing.
-- There is no setting that reads insights from Meta. That first needs new Meta permissions and
-  App Review: see [Meta insights](docs/ANALYTICS.md#6-meta-insights-not-enabled).
+- `ANALYTICS_MODE=live`: a sync reads real numbers from Meta (GET requests only) with the
+  logins already stored, and every account is synced again on its own every
+  `ANALYTICS_AUTO_SYNC_HOURS` (default 6). With today's permissions that gives Page followers
+  and the views, likes and comments of video posts; likes and comments of photo and text posts
+  need `pages_read_user_content`, reach needs `read_insights` (add them to
+  `META_FACEBOOK_SCOPES`, then reconnect Facebook). What a login has not granted shows as
+  unavailable, never 0. It needs Redis. The privacy policy has described this reading since
+  2026-11-30; change it again before reading anything more (reach, audience insights). See
+  [Meta insights](docs/ANALYTICS.md#6-meta-insights) and
+  [Post insights](docs/ANALYTICS.md#7-post-insights-and-growth).
+- `npm run analytics:check-live -w @socialhub/api` shows, read-only and without storing
+  anything, what Meta returns for each connected account and its published posts.
 - The analytics worker runs inside the API by default; with `ANALYTICS_WORKER_INLINE=false` it
   runs in `npm run worker -w @socialhub/api` instead.
 
 ### What is verified (analytics)
 
-| Part                                                                                    | Status                                                                                                                               |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Figures, formulas, filters, time zones, paging, access per role and account, workspaces | Automated tests: shared 14, API 27 (real requests, in-memory MongoDB)                                                                |
-| Sync logic: duplicates, retries and backoff, partial results, recovery, no secrets      | API tests with a test-only queue (22)                                                                                                |
-| Sync on a real Redis                                                                    | **Verified 2026-11-23** on Memurai 4.1.2: `analytics:verify` 34/34 (real API and worker processes, simulated Meta)                   |
-| Analytics screen                                                                        | 18 component tests; viewed in headless Chrome against the real API with seeded records at 360, 768, 1024 and 1440 px, light and dark |
-| Meta insights adapter                                                                   | Tests against a **fake** Meta transport only. **Never run against Meta**; switched off                                               |
+| Part                                                                                    | Status                                                                                                                                                                                                                                                                          |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Figures, formulas, filters, time zones, paging, access per role and account, workspaces | Automated tests: shared 14, API 27 (real requests, in-memory MongoDB)                                                                                                                                                                                                           |
+| Sync logic: duplicates, retries and backoff, partial results, recovery, no secrets      | API tests with a test-only queue (22)                                                                                                                                                                                                                                           |
+| Sync on a real Redis                                                                    | **Verified 2026-11-23** on Memurai 4.1.2: `analytics:verify` 34/34 (real API and worker processes, simulated Meta)                                                                                                                                                              |
+| Analytics screen                                                                        | 18 component tests; viewed in headless Chrome against the real API with seeded records at 360, 768, 1024 and 1440 px, light and dark                                                                                                                                            |
+| Meta insights adapter                                                                   | Tests against a **fake** Meta transport. Against real Meta (2026-11-30, read-only, nothing stored): Page followers and the views, likes and comments of 16 video posts on 4 Pages. Feed-post likes and comments, reach, Page insights and Instagram: **never run against Meta** |
+| Post insights (daily readings, change, totals per day, history, automatic sync)         | API tests with a fake Meta transport and a test-only queue (2026-11-30). One real sync against Meta was run on a throwaway in-memory copy of a real workspace (4 Pages, 23 posts read). On a running server it has **not** run: `ANALYTICS_MODE` is `disabled` everywhere       |
 
 ## Backups, key rotation and production safety
 

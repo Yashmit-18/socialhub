@@ -38,3 +38,56 @@ export function missingInsightsSentence({ demoView, serverSource }) {
   }
   return 'Reach, views and engagement come only from Meta: reading insights from Meta is not switched on for this server yet, so they show as unavailable.';
 }
+
+/** The numbers shown for a post, in the order of the columns. */
+export const POST_METRICS = Object.freeze(['views', 'likes', 'comments', 'shares', 'reach']);
+
+/** How the posts list can be ordered: `[sortBy, label]` (always highest or newest first). */
+export const POST_SORTS = Object.freeze([
+  ['publishedAt', 'Newest first'],
+  ['views', 'Most views'],
+  ['likes', 'Most likes'],
+  ['comments', 'Most comments'],
+  ['shares', 'Most shares'],
+  ['reach', 'Highest reach'],
+]);
+
+const PERMISSION_SENTENCES = {
+  pages_read_user_content:
+    'Likes and comments on photo and text posts need the Facebook permission pages_read_user_content.',
+  read_insights:
+    'Reach needs the Facebook permission read_insights, and Facebook only reports it for Pages with 100 or more likes.',
+};
+
+/**
+ * What the missing Facebook permissions mean for the numbers, as one paragraph. A permission
+ * this screen has no sentence for is named as it is.
+ */
+export function missingPermissionsText(names = []) {
+  const known = names.filter((name) => PERMISSION_SENTENCES[name]);
+  const unknown = names.filter((name) => !PERMISSION_SENTENCES[name]);
+  return [
+    ...known.map((name) => PERMISSION_SENTENCES[name]),
+    unknown.length ? `Facebook also asks for: ${unknown.join(', ')}.` : null,
+    `Add the ${names.length === 1 ? 'permission' : 'permissions'} to the Meta app and reconnect Facebook under Accounts to grant ${names.length === 1 ? 'it' : 'them'}. Until then these numbers show as unavailable.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * Why the posts of this range have no numbers yet. `demoView` and `serverSource` as in
+ * missingInsightsSentence.
+ */
+export function missingPostNumbersSentence({ demoView, serverSource }) {
+  if (demoView) {
+    return 'No demo numbers have been made for these posts yet. Use "Make demo insights" while the server runs in demo mode.';
+  }
+  if (serverSource === ANALYTICS_SOURCES.SIMULATED) {
+    return 'This server only makes demo numbers and never reads them from Meta. Pick "Demo data (made up)" in the Insights filter to see them.';
+  }
+  if (serverSource === ANALYTICS_SOURCES.META) {
+    return 'Sync insights to read the numbers for these posts.';
+  }
+  return 'Reading post numbers from Meta is not switched on for this server yet.';
+}

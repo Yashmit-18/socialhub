@@ -268,6 +268,7 @@ data. Metrics are a fixed normalized set; an unreported metric is absent, never 
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AccountInsight`   | One calendar day (`YYYY-MM-DD`) of metrics for one account from one source, `fetchedAt`, `syncRun`                                           | unique `{socialAccount, source, day}`; `{workspace, source, day}`                                                                               |
 | `PostInsight`      | Lifetime metrics of one SocialHub delivery (`publishDestination`) from one source; `externalPostId` only for `META`                          | unique `{publishDestination, source}`; `{workspace, source, socialAccount}`                                                                     |
+| `PostInsightDay`   | The same reading kept under the day it was made (`day`), one per delivery, source and day: the history behind a post's growth                | unique `{publishDestination, source, day}`; `{workspace, socialAccount}`                                                                        |
 | `AnalyticsSyncRun` | One sync of one account: source, status, `active`, day range (`since`/`until`), attempts, `queueSeq`, `dueAt`, claim, safe `error`, `result` | unique partial `{socialAccount, source}` where `active`; `{workspace, socialAccount, createdAt:-1}`; `{status, lockedUntil}`, `{status, dueAt}` |
 
 `PublishDestination` gained `{workspace, socialAccount, createdAt}` and
@@ -565,7 +566,8 @@ queue's connection code, so a slow sync never delays publishing. The pattern mat
 publishing engine: MongoDB holds the run (`AnalyticsSyncRun`), Redis holds only its id, a
 worker claims it with a lock token, retries are delayed queue entries, and a recovery sweep
 re-queues lost or interrupted runs. Adapters: `simulated` (demo values, development only) and
-`meta` (Graph API insights, not reachable from any `ANALYTICS_MODE` value yet).
+`meta` (Graph API, only with `ANALYTICS_MODE=live`). In live mode the worker's sweep also
+queues a regular automatic sync of every connected account (`ANALYTICS_AUTO_SYNC_HOURS`).
 
 ## Request pipeline (API)
 

@@ -164,9 +164,10 @@ const envSchema = z.object({
    * disabled   nothing is synced (default); SocialHub publishing figures are still shown
    * simulated  development only: syncs make DEMO insights, labelled as such; Meta is not called
    * live       reads real insights from Meta (GET only) for Facebook Pages and Instagram
-   *            professional accounts. Needs the insights permissions (read_insights,
-   *            instagram_manage_insights) granted on the login; without them the sync stops
-   *            (PERMISSION_MISSING) and stores nothing. Not yet verified against a real account.
+   *            professional accounts. A Facebook Page needs pages_read_engagement; more
+   *            numbers come with pages_read_user_content and read_insights, and what a login
+   *            has not granted stays unavailable. Instagram needs its insights permissions
+   *            (instagram_manage_insights) or the sync stops (PERMISSION_MISSING).
    */
   ANALYTICS_MODE: z.enum(['disabled', 'simulated', 'live']).default('disabled'),
   /** Run the analytics worker inside the API process. Set false when `npm run worker` runs it. */
@@ -174,6 +175,11 @@ const envSchema = z.object({
   ANALYTICS_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   ANALYTICS_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(4),
   ANALYTICS_RETRY_BASE_SECONDS: z.coerce.number().int().min(1).max(3600).default(60),
+  /**
+   * With ANALYTICS_MODE=live: hours after which each connected account is synced again on its
+   * own, so post numbers are read regularly and their history has no gaps. 0 = only on request.
+   */
+  ANALYTICS_AUTO_SYNC_HOURS: z.coerce.number().min(0).max(168).default(6),
 
   META_OAUTH_STATE_TTL_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
   META_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
@@ -390,6 +396,7 @@ export function loadConfig(source = process.env) {
       retryMaxMs: 30 * 60 * 1000,
       claimMs: 10 * 60 * 1000,
       recoveryIntervalMs: env.PUBLISHING_RECOVERY_INTERVAL_SECONDS * 1000,
+      autoSyncMs: Math.round(env.ANALYTICS_AUTO_SYNC_HOURS * 60 * 60 * 1000),
     },
     meta: {
       graphVersion: env.META_GRAPH_API_VERSION,

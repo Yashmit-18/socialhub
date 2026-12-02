@@ -26,6 +26,7 @@
     "queue:verify": "node --env-file-if-exists=.env scripts/verify-queue.js",
     "publishing:verify": "node --env-file-if-exists=.env scripts/verify-publishing-e2e.js",
     "analytics:verify": "node --env-file-if-exists=.env scripts/verify-analytics-queue.js",
+    "analytics:check-live": "node --env-file-if-exists=.env scripts/check-live-insights.js",
     "meta:verify": "node --env-file-if-exists=.env scripts/verify-meta-integration.js",
     "meta:oauth-attempts": "node --env-file-if-exists=.env scripts/oauth-attempts.js"
   },

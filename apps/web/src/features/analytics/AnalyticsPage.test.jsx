@@ -17,6 +17,8 @@ import {
   insightsMetrics,
   overview,
   post,
+  postInsights,
+  postsPage,
   publishingMode,
   status,
   syncStatus,
@@ -45,6 +47,9 @@ function setup({
     [TRENDS]: () => jsonResponse(200, trends()),
     [`GET ${BASE}/accounts`]: () => jsonResponse(200, accounts()),
     [`GET ${BASE}/top-posts`]: () => jsonResponse(200, topPosts([post()])),
+    // The Post insights section has its own tests (PostInsightsSection.test.jsx).
+    [`GET ${BASE}/post-insights`]: () => jsonResponse(200, postInsights()),
+    [`GET ${BASE}/posts`]: () => jsonResponse(200, postsPage()),
     [`GET ${BASE}/sync-status`]: () => jsonResponse(200, syncStatus(analytics)),
     ...routes,
   });

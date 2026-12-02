@@ -23,7 +23,7 @@ export const LEGAL_CONTACT = {
   email: 'workwithyashmit@gmail.com',
 };
 
-export const LAST_UPDATED = '26 November 2026';
+export const LAST_UPDATED = '30 November 2026';
 
 const privacy = legalLink('privacy');
 const terms = legalLink('terms');
@@ -36,7 +36,7 @@ export const PRIVACY_POLICY = {
   intro: [
     'This policy explains what personal data SocialHub collects, why, how it is protected, who it is shared with and how you can have it deleted. SocialHub is a team workspace for managing Facebook Pages and Instagram professional accounts. It is operated by {{operator}}, and you can reach us at {{email}}.',
     {
-      note: 'SocialHub is in active development. A post is sent to Facebook or Instagram only in a workspace whose owner or admin has turned on real publishing, and only after a member confirms that post; otherwise publishing runs in a simulated mode that sends nothing to Meta. Reading detailed insights (analytics) from Meta is not enabled. This policy describes SocialHub as it works today; it will be updated before that changes.',
+      note: 'SocialHub is in active development. A post is sent to Facebook or Instagram only in a workspace whose owner or admin has turned on real publishing, and only after a member confirms that post; otherwise publishing runs in a simulated mode that sends nothing to Meta. For posts published through SocialHub, SocialHub reads their view, like, comment and share counts and the Page’s follower count from Meta a few times a day, to show how they grow. Meta’s detailed audience insights are not read. This policy describes SocialHub as it works today; it will be updated before that changes.',
     },
   ],
   sections: [

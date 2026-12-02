@@ -1,11 +1,19 @@
+import mongoose from 'mongoose';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { QUEUE_STATUS } from '@socialhub/shared';
 import { setMetaTransportForTests } from '../src/integrations/meta/http.js';
 import { AccountInsight } from '../src/models/AccountInsight.js';
 import { AnalyticsSyncRun } from '../src/models/AnalyticsSyncRun.js';
 import { PostInsight } from '../src/models/PostInsight.js';
-import { ActivityLog, SocialAccount, SocialConnection } from '../src/models/index.js';
+import { PostInsightDay } from '../src/models/PostInsightDay.js';
+import {
+  ActivityLog,
+  PublishDestination,
+  SocialAccount,
+  SocialConnection,
+} from '../src/models/index.js';
 import { recoverAnalyticsSync } from '../src/modules/analytics/analyticsSync.processor.js';
+import { queueAutomaticSyncs } from '../src/modules/analytics/analyticsSync.service.js';
 import { setAnalyticsSettingsForTests } from '../src/modules/analytics/analytics.settings.js';
 import { setAnalyticsQueueForTests } from '../src/queue/analyticsQueue.js';
 import { as, seedSocialAccounts, seedTeam } from './helpers.js';
@@ -16,6 +24,7 @@ import {
   createAnalyticsTestQueue,
   grant,
   makeJob,
+  postReading,
 } from './analyticsFixtures.js';
 
 /**
@@ -339,9 +348,14 @@ const INSIGHT_SCOPES = [
   'pages_show_list',
   'read_insights',
   'pages_read_engagement',
+  'pages_read_user_content',
   'instagram_basic',
   'instagram_manage_insights',
 ];
+/** What SocialHub's Facebook Login asks for today: no insights permission at all. */
+const PUBLISHING_SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'];
+const VIDEO = [{ kind: 'VIDEO', media: new mongoose.Types.ObjectId() }];
+const fieldsOf = (u) => u.searchParams.get('fields') ?? '';
 
 /** A SIMULATED Meta: answers the Graph API calls the adapter makes, and records them. */
 function fakeMeta(handlers) {
@@ -373,15 +387,291 @@ describe('Meta insights adapter (simulated Meta; live mode only through the test
     setAnalyticsSettingsForTests({ mode: 'LIVE', maxAttempts: 4, retryBaseMs: 1000 });
   });
 
-  it('refuses before calling Meta when the insights permissions were not granted', async () => {
+  it('refuses before calling Meta when the login cannot read the Page at all', async () => {
     const calls = fakeMeta([]);
     await sync(team.owner.token, { accountIds: [String(pageA._id)] });
     expect(await queue.deliver()).toEqual(['failed']);
     const run = await AnalyticsSyncRun.findOne();
     expect(run.source).toBe('META');
     expect(run.error.code).toBe('PERMISSION_MISSING');
-    expect(run.error.message).toMatch(/read_insights/);
+    expect(run.error.message).toMatch(/pages_read_engagement/);
     expect(calls).toHaveLength(0);
+    expect(await PostInsightDay.countDocuments()).toBe(0);
+  });
+
+  it('refuses an Instagram account without its insights permissions, as before', async () => {
+    await SocialConnection.updateOne(
+      { _id: connection._id },
+      { $set: { grantedScopes: PUBLISHING_SCOPES } },
+    );
+    const calls = fakeMeta([]);
+    await sync(team.owner.token, { accountIds: [String(ig._id)] });
+    expect(await queue.deliver()).toEqual(['failed']);
+    const run = await AnalyticsSyncRun.findOne();
+    expect(run.error.code).toBe('PERMISSION_MISSING');
+    expect(run.error.message).toMatch(/instagram_manage_insights/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('reads what the publishing permissions allow, and names the permissions that would give more', async () => {
+    await SocialConnection.updateOne(
+      { _id: connection._id },
+      { $set: { grantedScopes: PUBLISHING_SCOPES } },
+    );
+    const now = new Date().toISOString();
+    const video = await makeJob(ws, {
+      createdAt: now,
+      simulated: false,
+      media: VIDEO,
+      destinations: [
+        { account: pageA, state: 'PUBLISHED', completedAt: now, externalPostId: '900100200' },
+      ],
+    });
+    const photo = await makeJob(ws, {
+      createdAt: now,
+      simulated: false,
+      destinations: [
+        {
+          account: pageA,
+          state: 'PUBLISHED',
+          completedAt: now,
+          externalPostId: `${pageA.externalId}_222`,
+        },
+      ],
+    });
+    const calls = fakeMeta([
+      [
+        (u) => u.pathname.endsWith(`/${pageA.externalId}`),
+        () => ({ body: { followers_count: 7, id: pageA.externalId } }),
+      ],
+      [
+        (u) => u.pathname.endsWith('/900100200'),
+        () => ({
+          body: {
+            views: 12,
+            likes: { data: [], summary: { total_count: 3 } },
+            comments: { data: [], summary: { total_count: 0 } },
+            post_id: '555',
+            id: '900100200',
+          },
+        }),
+      ],
+      // The video's feed post: nobody shared it, so Facebook leaves the field out.
+      [
+        (u) => u.pathname.endsWith(`/${pageA.externalId}_555`),
+        () => ({ body: { id: `${pageA.externalId}_555` } }),
+      ],
+      [
+        (u) => u.pathname.endsWith(`/${pageA.externalId}_222`),
+        (u) =>
+          fieldsOf(u) === 'shares'
+            ? { body: { shares: { count: 2 }, id: `${pageA.externalId}_222` } }
+            : {
+                status: 400,
+                body: {
+                  error: {
+                    message:
+                      "(#10) This endpoint requires the 'pages_read_user_content' permission",
+                    code: 10,
+                  },
+                },
+              },
+      ],
+    ]);
+    await sync(team.owner.token, { accountIds: [String(pageA._id)] });
+    expect(await queue.deliver()).toEqual(['succeeded']);
+
+    const run = await AnalyticsSyncRun.findOne();
+    expect(run).toMatchObject({ status: 'SUCCEEDED', trigger: 'MANUAL' });
+    expect(run.result.posts).toBe(2);
+    expect(run.result.missingPermissions).toEqual(['pages_read_user_content', 'read_insights']);
+    // Nothing that needs a missing permission was even asked for.
+    expect(calls.some((u) => u.pathname.endsWith('/insights'))).toBe(false);
+    expect(calls.some((u) => /reactions/.test(fieldsOf(u)))).toBe(false);
+    const videoCall = calls.find((u) => u.pathname.endsWith('/900100200'));
+    expect(fieldsOf(videoCall)).toBe(
+      'likes.limit(0).summary(total_count),comments.limit(0).summary(total_count),post_id,views',
+    );
+
+    // The Page's follower level, for today only.
+    const days = await AccountInsight.find({ socialAccount: pageA._id }).lean();
+    expect(days.map((d) => [d.day, d.metrics])).toEqual([[today(), { followers: 7 }]]);
+    const byPost = async (job) =>
+      (await PostInsight.findOne({ publishDestination: job.destinations[0]._id }).lean()).metrics;
+    // A reported 0 is a 0; what Meta did not say stays absent.
+    expect(await byPost(video)).toEqual({ views: 12, likes: 3, comments: 0 });
+    expect(await byPost(photo)).toEqual({ shares: 2 });
+    // The same readings, kept under today's date for the post's history.
+    const readings = await PostInsightDay.find().sort({ publishDestination: 1 }).lean();
+    expect(readings).toHaveLength(2);
+    expect(readings.every((r) => r.day === today() && r.source === 'META')).toBe(true);
+    expect(JSON.stringify(readings)).not.toMatch(/SECRET/);
+
+    const status = (await as(team.owner.token).get(analyticsUrl(ws, '/sync-status'))).body;
+    expect(status.analytics).toMatchObject({ mode: 'LIVE', source: 'META', autoSyncHours: 6 });
+    const item = status.items.find((i) => i.account.id === String(pageA._id));
+    expect(item.lastSuccess.result.missingPermissions).toEqual([
+      'pages_read_user_content',
+      'read_insights',
+    ]);
+  });
+
+  it('keeps one reading per post and day: the same day is replaced, another day is added', async () => {
+    await SocialConnection.updateOne(
+      { _id: connection._id },
+      { $set: { grantedScopes: PUBLISHING_SCOPES } },
+    );
+    const now = new Date().toISOString();
+    const video = await makeJob(ws, {
+      createdAt: now,
+      simulated: false,
+      media: VIDEO,
+      destinations: [
+        { account: pageA, state: 'PUBLISHED', completedAt: now, externalPostId: '900100200' },
+      ],
+    });
+    const destination = video.destinations[0];
+    await postReading(ws, destination, daysAgo(1), { views: 4, likes: 1 });
+    let views = 10;
+    fakeMeta([
+      [
+        (u) => u.pathname.endsWith(`/${pageA.externalId}`),
+        () => ({ body: { followers_count: 7 } }),
+      ],
+      [
+        (u) => u.pathname.endsWith('/900100200'),
+        () => ({ body: { views, likes: { summary: { total_count: 2 } }, id: '900100200' } }),
+      ],
+    ]);
+    await sync(team.owner.token, { accountIds: [String(pageA._id)] });
+    expect(await queue.deliver()).toEqual(['succeeded']);
+    views = 25;
+    await sync(team.owner.token, { accountIds: [String(pageA._id)] });
+    expect(await queue.deliver()).toEqual(['succeeded']);
+    const readings = await PostInsightDay.find({ publishDestination: destination._id })
+      .sort({ day: 1 })
+      .lean();
+    expect(readings.map((r) => [r.day, r.metrics])).toEqual([
+      [daysAgo(1), { views: 4, likes: 1 }],
+      [today(), { views: 25, likes: 2 }],
+    ]);
+    // The posts list reads the growth from them.
+    const posts = (await as(team.owner.token).get(analyticsUrl(ws, '/posts'))).body.items;
+    expect(posts[0]).toMatchObject({ id: destination.id, mediaKind: 'VIDEO' });
+    expect(posts[0].change).toMatchObject({
+      since: daysAgo(1),
+      metrics: { views: 21, likes: 1, comments: null },
+    });
+  });
+
+  it('keeps a day of Page insights when a later reading of that day lacks a metric', async () => {
+    await SocialConnection.updateOne(
+      { _id: connection._id },
+      { $set: { grantedScopes: INSIGHT_SCOPES } },
+    );
+    await AccountInsight.create({
+      workspace: ws,
+      socialAccount: pageA._id,
+      platform: pageA.platform,
+      source: 'META',
+      day: today(),
+      metrics: { followers: 5, views: 10 },
+      fetchedAt: new Date(),
+    });
+    fakeMeta([
+      [
+        (u) => u.pathname.endsWith(`/${pageA.externalId}/insights`),
+        () => ({
+          body: {
+            data: [
+              {
+                name: 'page_media_view',
+                period: 'day',
+                values: [{ value: 12, end_time: endTime(today()) }],
+              },
+            ],
+          },
+        }),
+      ],
+      // The follower level cannot be read this time.
+      [
+        (u) => u.pathname.endsWith(`/${pageA.externalId}`),
+        () => ({ status: 400, body: { error: { message: 'Unsupported get request', code: 100 } } }),
+      ],
+    ]);
+    await sync(team.owner.token, { accountIds: [String(pageA._id)] });
+    expect(await queue.deliver()).toEqual(['succeeded']);
+    const row = await AccountInsight.findOne({ socialAccount: pageA._id, day: today() }).lean();
+    expect(row.metrics).toEqual({ followers: 5, views: 12 });
+  });
+
+  it('attaches the earlier posts of a Page that was connected again, only when Meta confirms the Page', async () => {
+    await SocialConnection.updateOne(
+      { _id: connection._id },
+      { $set: { grantedScopes: PUBLISHING_SCOPES } },
+    );
+    const now = new Date().toISOString();
+    // Real Page ids are digits only; a feed post's id starts with its Page's id.
+    pageA = await setExternal(pageA, '1469000111');
+    // The record these posts were published through no longer exists.
+    const gone = (name) => ({
+      _id: new mongoose.Types.ObjectId(),
+      platform: pageA.platform,
+      name,
+    });
+    const orphan = (account, externalPostId, media = []) =>
+      makeJob(ws, {
+        createdAt: now,
+        simulated: false,
+        media,
+        destinations: [{ account, state: 'PUBLISHED', completedAt: now, externalPostId }],
+      });
+    const feed = await orphan(gone('Old name'), `${pageA.externalId}_777`);
+    const ownVideo = await orphan(gone(pageA.name), '900100300', VIDEO);
+    const sameNameOtherPage = await orphan(gone(pageA.name), '900100400', VIDEO);
+    const otherName = await orphan(gone('Somebody else'), '900100500', VIDEO);
+    const otherPageFeed = await orphan(gone(pageA.name), '424242_888');
+    const calls = fakeMeta([
+      [
+        (u) => u.pathname.endsWith(`/${pageA.externalId}`),
+        () => ({ body: { followers_count: 7 } }),
+      ],
+      [
+        (u) => u.pathname.endsWith('/900100300') && fieldsOf(u) === 'from',
+        () => ({ body: { from: { name: 'Page 0 ', id: pageA.externalId }, id: '900100300' } }),
+      ],
+      [
+        (u) => u.pathname.endsWith('/900100400') && fieldsOf(u) === 'from',
+        () => ({ body: { from: { name: 'Page 0', id: '424242' }, id: '900100400' } }),
+      ],
+      [
+        (u) => u.pathname.endsWith('/900100300'),
+        () => ({ body: { views: 9, likes: { summary: { total_count: 1 } }, id: '900100300' } }),
+      ],
+      [(u) => /_777$/.test(u.pathname), () => ({ body: { id: `${pageA.externalId}_777` } })],
+    ]);
+    await sync(team.owner.token, { accountIds: [String(pageA._id)] });
+    expect(await queue.deliver()).toEqual(['succeeded']);
+
+    const owner = async (job) =>
+      String((await PublishDestination.findById(job.destinations[0]._id)).socialAccount);
+    expect(await owner(feed)).toBe(String(pageA._id));
+    expect(await owner(ownVideo)).toBe(String(pageA._id));
+    // Meta named another Page, the name differs, or the id names another Page: left alone.
+    expect(await owner(sameNameOtherPage)).not.toBe(String(pageA._id));
+    expect(await owner(otherName)).not.toBe(String(pageA._id));
+    expect(await owner(otherPageFeed)).not.toBe(String(pageA._id));
+    expect(calls.some((u) => u.pathname.endsWith('/900100500'))).toBe(false);
+
+    const run = await AnalyticsSyncRun.findOne();
+    expect(run.result).toMatchObject({ postsAdopted: 2, posts: 2 });
+    const video = await PostInsight.findOne({ publishDestination: ownVideo.destinations[0]._id });
+    expect(video.metrics.toObject()).toEqual({ views: 9, likes: 1 });
+    // Now part of the Page's analytics.
+    const posts = (await as(team.owner.token).get(analyticsUrl(ws, '/posts'))).body.items;
+    expect(posts.map((p) => p.id).sort()).toEqual(
+      [feed.destinations[0].id, ownVideo.destinations[0].id].sort(),
+    );
   });
 
   it('reads Page insights with current metric names, by reported day, and leaves the rest unavailable', async () => {
@@ -593,5 +883,84 @@ describe('Meta insights adapter (simulated Meta; live mode only through the test
     const failed = await AnalyticsSyncRun.findOne();
     expect(failed.error.code).toBe('NEEDS_RECONNECT');
     expect(JSON.stringify(failed)).not.toMatch(/SECRET/);
+  });
+});
+
+/* ----------------------------------------------------------------- automatic sync */
+
+describe('automatic sync (the worker asks on its own, real insights only)', () => {
+  const HOUR = 3_600_000;
+  beforeEach(() => {
+    setAnalyticsSettingsForTests({ mode: 'LIVE', maxAttempts: 4, autoSyncMs: 6 * HOUR });
+  });
+
+  it('queues one run per connected account, without a member, and not again until the wait is over', async () => {
+    await SocialAccount.updateOne({ _id: pageB._id }, { $set: { connectionStatus: 'EXPIRED' } });
+    const now = new Date();
+    expect(await queueAutomaticSyncs({ now })).toEqual({ queued: 2 });
+    const runs = await AnalyticsSyncRun.find().lean();
+    expect(runs.map((r) => String(r.socialAccount)).sort()).toEqual(
+      [String(pageA._id), String(ig._id)].sort(),
+    );
+    for (const run of runs) {
+      expect(run).toMatchObject({
+        source: 'META',
+        trigger: 'AUTO',
+        status: 'QUEUED',
+        active: true,
+        since: daysAgo(29),
+        until: today(),
+      });
+      expect(run.requestedBy).toBeUndefined();
+      expect(String(run.workspace)).toBe(ws);
+    }
+    expect(queue.pending()).toHaveLength(2);
+    // No activity entry: nobody asked.
+    expect(await ActivityLog.countDocuments({ action: 'analytics.sync_requested' })).toBe(0);
+
+    // Asked again a minute later, and while those runs are still waiting: nothing new.
+    expect(await queueAutomaticSyncs({ now: new Date(now.getTime() + 60_000) })).toEqual({
+      queued: 0,
+    });
+    // They fail (no permission granted in this fixture); still no new run before the wait ends.
+    await queue.deliver();
+    expect(await queueAutomaticSyncs({ now: new Date(now.getTime() + 5 * HOUR) })).toEqual({
+      queued: 0,
+    });
+    expect(await queueAutomaticSyncs({ now: new Date(now.getTime() + 7 * HOUR) })).toEqual({
+      queued: 2,
+    });
+  });
+
+  it('counts a sync a member started: that account waits the full time again', async () => {
+    await sync(team.owner.token, { accountIds: [String(pageA._id)] });
+    expect(await queueAutomaticSyncs()).toEqual({ queued: 2 });
+    const auto = await AnalyticsSyncRun.find({ trigger: 'AUTO' }).lean();
+    expect(auto.map((r) => String(r.socialAccount)).sort()).toEqual(
+      [String(pageB._id), String(ig._id)].sort(),
+    );
+    expect(await AnalyticsSyncRun.countDocuments({ socialAccount: pageA._id })).toBe(1);
+  });
+
+  it.each([
+    ['demo mode', { mode: 'SIMULATED', autoSyncMs: 6 * HOUR }],
+    ['analytics switched off', { mode: 'DISABLED', autoSyncMs: 6 * HOUR }],
+    ['ANALYTICS_AUTO_SYNC_HOURS=0', { mode: 'LIVE', autoSyncMs: 0 }],
+  ])('does nothing with %s', async (_label, settings) => {
+    setAnalyticsSettingsForTests({ maxAttempts: 4, ...settings });
+    expect(await queueAutomaticSyncs()).toEqual({ queued: 0 });
+    expect(await AnalyticsSyncRun.countDocuments()).toBe(0);
+  });
+
+  it('creates nothing while Redis is unreachable', async () => {
+    queue.state = QUEUE_STATUS.UNAVAILABLE;
+    expect(await queueAutomaticSyncs()).toEqual({ queued: 0 });
+    expect(await AnalyticsSyncRun.countDocuments()).toBe(0);
+  });
+
+  it('takes a few accounts at a time', async () => {
+    expect(await queueAutomaticSyncs({ limit: 2 })).toEqual({ queued: 2 });
+    expect(await queueAutomaticSyncs({ limit: 2 })).toEqual({ queued: 1 });
+    expect(await queueAutomaticSyncs({ limit: 2 })).toEqual({ queued: 0 });
   });
 });

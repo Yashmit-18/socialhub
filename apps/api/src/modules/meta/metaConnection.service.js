@@ -37,6 +37,7 @@ import {
   Invitation,
   Membership,
   PostInsight,
+  PostInsightDay,
   SocialAccount,
   SocialConnection,
   SyncRun,
@@ -1487,7 +1488,7 @@ async function detachAccounts(workspaceId, accountIds, session) {
   );
   // Insights read for these accounts, and their sync history, go with them (this also runs
   // for Meta's data-deletion callback). Publishing history keeps its own name snapshots.
-  for (const Model of [AccountInsight, PostInsight, AnalyticsSyncRun]) {
+  for (const Model of [AccountInsight, PostInsight, PostInsightDay, AnalyticsSyncRun]) {
     await Model.deleteMany(
       { workspace: workspaceId, socialAccount: { $in: accountIds } },
       { session },

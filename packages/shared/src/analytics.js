@@ -62,6 +62,35 @@ export const ANALYTICS_METRICS = Object.freeze({
 export const METRIC_KEYS = Object.freeze(Object.keys(ANALYTICS_METRICS));
 
 /**
+ * The numbers followed for a single post over time (docs/ANALYTICS.md, "Post insights"):
+ * lifetime counts that only make sense per post, so they are added up across posts and
+ * compared between two readings of the same post.
+ */
+export const POST_INSIGHT_METRICS = Object.freeze([
+  'views',
+  'reach',
+  'likes',
+  'comments',
+  'shares',
+  'saves',
+  'engagement',
+]);
+
+/**
+ * How a post's numbers changed between two readings: latest − earlier, per metric. A metric
+ * that either reading lacks is null (unknown), never 0. A count can go down (a like removed).
+ */
+export function metricChange(earlier, latest) {
+  return Object.fromEntries(
+    POST_INSIGHT_METRICS.map((key) => {
+      const before = earlier?.[key];
+      const after = latest?.[key];
+      return [key, typeof before === 'number' && typeof after === 'number' ? after - before : null];
+    }),
+  );
+}
+
+/**
  * Engagement rate of ONE post, in percent: engagement ÷ reach × 100, where engagement is the
  * platform's own total of interactions on the post and reach is the number of unique accounts
  * that saw it. Null (unavailable) unless both are reported and reach > 0. Never computed for
@@ -101,6 +130,10 @@ export const ANALYTICS_LIMITS = Object.freeze({
   SYNC_ACCOUNTS_MAX: 100,
   /** How many days back one sync may read (Meta keeps a limited history). */
   SYNC_MAX_DAYS: 90,
+  /** A post's change is measured against its earliest reading within this many days. */
+  POST_CHANGE_DAYS: 7,
+  /** Most posts whose readings one "post insights" request adds up. */
+  POST_INSIGHTS_MAX_POSTS: 2000,
 });
 
 const L = ANALYTICS_LIMITS;
@@ -179,6 +212,10 @@ export const analyticsTopPostsQuerySchema = z
   })
   .superRefine(checkRange);
 
+/** GET /analytics/posts/:postId/history: every daily reading of one post. */
+export const analyticsPostParamsSchema = z.object({ postId: objectIdSchema });
+export const analyticsPostHistoryQuerySchema = z.strictObject({ source: filterShape.source });
+
 export const ANALYTICS_EXPORTS = Object.freeze(['accounts', 'posts', 'publishing']);
 
 /** GET /analytics/export: one CSV of the current filters. */
@@ -205,6 +242,9 @@ export const ANALYTICS_SYNC_STATUS = Object.freeze({
   PARTIAL: 'PARTIAL',
   FAILED: 'FAILED',
 });
+
+/** Who started a sync: a member ("Sync insights") or the worker's regular refresh. */
+export const ANALYTICS_SYNC_TRIGGERS = Object.freeze({ MANUAL: 'MANUAL', AUTO: 'AUTO' });
 
 export const ACTIVE_SYNC_STATUSES = Object.freeze([
   ANALYTICS_SYNC_STATUS.QUEUED,

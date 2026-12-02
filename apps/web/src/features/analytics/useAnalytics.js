@@ -39,6 +39,20 @@ export const useAnalyticsAccounts = (id, params, opts) =>
   useAnalyticsView(id, 'accounts', params, opts);
 export const useTopPosts = (id, params, opts) => useAnalyticsView(id, 'top-posts', params, opts);
 export const usePostsPage = (id, params, opts) => useAnalyticsView(id, 'posts', params, opts);
+/** Totals and the day-by-day series of the posts published in the range. */
+export const usePostInsights = (id, params, opts) =>
+  useAnalyticsView(id, 'post-insights', params, opts);
+
+/** Every saved reading of one post, oldest first. `params` is `{ source }`. */
+export function usePostHistory(workspaceId, postId, params, { enabled = true } = {}) {
+  const query = cleanParams(params);
+  return useQuery({
+    // Under analyticsKeys.all, so a finished sync reads it again.
+    queryKey: analyticsKeys.view(workspaceId, 'post-history', { postId, ...query }),
+    queryFn: () => api.get(`${base(workspaceId)}/posts/${postId}/history`, { query }),
+    enabled: enabled && Boolean(workspaceId) && Boolean(postId),
+  });
+}
 
 /** Sync status, refreshed every 5 s while a sync is on its way. */
 export function useSyncStatus(workspaceId, params, { enabled = true } = {}) {

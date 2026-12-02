@@ -1,5 +1,10 @@
 import mongoose from 'mongoose';
-import { ANALYTICS_SOURCES, ANALYTICS_SYNC_STATUS, SOCIAL_PLATFORMS } from '@socialhub/shared';
+import {
+  ANALYTICS_SOURCES,
+  ANALYTICS_SYNC_STATUS,
+  ANALYTICS_SYNC_TRIGGERS,
+  SOCIAL_PLATFORMS,
+} from '@socialhub/shared';
 import { jsonPlugin } from './plugins.js';
 
 /**
@@ -34,7 +39,14 @@ const analyticsSyncRunSchema = new mongoose.Schema(
     /** Days read (YYYY-MM-DD, inclusive). */
     since: { type: String, required: true },
     until: { type: String, required: true },
+    /** The member who asked for it. Absent on an automatic sync (`trigger` AUTO). */
     requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    /** MANUAL: a member pressed "Sync insights". AUTO: the worker's regular refresh. */
+    trigger: {
+      type: String,
+      enum: Object.values(ANALYTICS_SYNC_TRIGGERS),
+      default: ANALYTICS_SYNC_TRIGGERS.MANUAL,
+    },
     attemptCount: { type: Number, default: 0 },
     maxAttempts: { type: Number, required: true },
     queueSeq: { type: Number, default: 0 },
@@ -49,6 +61,13 @@ const analyticsSyncRunSchema = new mongoose.Schema(
       posts: { type: Number },
       /** Metrics the platform did not report for this account (shown as unavailable). */
       unavailable: { type: [String], default: undefined },
+      /**
+       * Platform permissions this login has not granted, which kept some numbers from being
+       * read (e.g. read_insights). What could be read without them was still saved.
+       */
+      missingPermissions: { type: [String], default: undefined },
+      /** Posts of an earlier record of this same Page that were attached to it again. */
+      postsAdopted: { type: Number },
     },
     error: { type: syncErrorSchema, default: undefined },
   },
@@ -69,6 +88,8 @@ analyticsSyncRunSchema.index({ socialAccount: 1, source: 1, status: 1, finishedA
 // Recovery sweep: stale claims, and waiting runs whose time has come.
 analyticsSyncRunSchema.index({ status: 1, lockedUntil: 1 });
 analyticsSyncRunSchema.index({ status: 1, dueAt: 1 });
+// Automatic sync: which accounts had a run of this source recently.
+analyticsSyncRunSchema.index({ source: 1, createdAt: -1 });
 
 jsonPlugin(analyticsSyncRunSchema, { hidden: ['lockToken', 'lockedUntil'] });
 

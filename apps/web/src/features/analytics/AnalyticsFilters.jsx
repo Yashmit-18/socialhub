@@ -11,7 +11,7 @@ const SHORT_LABELS = { today: 'Today', '7d': '7 days', '30d': '30 days', '90d': 
 const labelClass = 'mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400';
 
 // The house field look at the filter bar's height (36 px), 16 px text on phones (no zoom).
-const controlClass =
+export const controlClass =
   'block h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-900 shadow-[0_1px_2px_rgb(24_20_51/0.05)] transition-[border-color,box-shadow] duration-200 hover:border-slate-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/20 focus:outline-none sm:text-sm dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-100 dark:hover:border-white/20 dark:focus:border-brand-400 dark:focus:ring-brand-400/20';
 
 function FilterField({ label, className, children }) {

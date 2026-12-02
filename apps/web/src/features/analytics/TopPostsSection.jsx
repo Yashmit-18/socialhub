@@ -1,6 +1,5 @@
 import { ANALYTICS_SOURCES } from '@socialhub/shared';
-import { ExternalLink, Image as ImageIcon, Trophy, Type } from 'lucide-react';
-import { PlatformMark } from '../../components/accounts/AccountBadges.jsx';
+import { ExternalLink, Trophy } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { buttonClass } from '../../components/ui/buttonClass.js';
 import { CardBody, CardHeader } from '../../components/ui/Card.jsx';
@@ -8,7 +7,6 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback.j
 import { RankingArt } from '../../components/ui/illustrations.jsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx';
 import { GRADIENT_TONES } from '../../components/ui/tones.js';
-import { resolveApiLink } from '../../lib/api.js';
 import { cn } from '../../lib/utils.js';
 import { SimulatedBadge } from '../publishing/PublishingBadges.jsx';
 import { safeExternalUrl } from '../publishing/labels.js';
@@ -20,7 +18,7 @@ import {
   metricLabel,
   platformLabel,
 } from './format.js';
-import { SectionCard } from './parts.jsx';
+import { PostThumbnail, SectionCard } from './parts.jsx';
 
 const POST_METRICS = ['reach', 'views', 'likes', 'comments', 'shares', 'saves', 'engagement'];
 // What the list can be ranked by. Facebook posts never get an engagement value from Meta, so
@@ -49,33 +47,6 @@ function metricsOf(post, ranked) {
   return rows;
 }
 
-function Thumbnail({ post }) {
-  return (
-    <div className="relative h-14 w-14 shrink-0 sm:row-span-2">
-      <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-900/5 ring-inset dark:bg-white/[0.06] dark:ring-white/10">
-        {post.thumbnailUrl ? (
-          <img
-            src={resolveApiLink(post.thumbnailUrl)}
-            alt=""
-            className="h-full w-full object-cover"
-            loading="lazy"
-          />
-        ) : post.mediaCount > 0 ? (
-          <ImageIcon className="h-5 w-5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-        ) : (
-          <Type className="h-5 w-5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-        )}
-      </div>
-      <span className="absolute -right-1 -bottom-1">
-        <PlatformMark
-          platform={post.platform}
-          size="h-5 w-5 rounded-md ring-2 ring-white dark:ring-slate-900 [&_svg]:h-3 [&_svg]:w-3"
-        />
-      </span>
-    </div>
-  );
-}
-
 function PostRow({ post, index, metric, timeZone }) {
   const href = safeExternalUrl(post.url);
   return (
@@ -90,7 +61,7 @@ function PostRow({ post, index, metric, timeZone }) {
       >
         {index + 1}
       </span>
-      <Thumbnail post={post} />
+      <PostThumbnail post={post} className="sm:row-span-2" />
       <div className="min-w-0">
         <p className="line-clamp-2 text-sm font-medium break-words text-slate-900 dark:text-white">
           {post.captionPreview || (
