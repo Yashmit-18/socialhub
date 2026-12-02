@@ -164,11 +164,11 @@ Read through the existing OAuth tokens, only in the worker, only from `graph.fac
 **Facebook Pages are read in layers**, each with the permission it needs. A permission the
 login has not granted costs only the numbers it unlocks:
 
-| Permission                | Asked for today | Numbers it gives                                                                                                           | Checked against real Meta                           |
-| ------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `pages_read_engagement`   | yes             | Page followers (`followers_count`, the day of the sync); a **video** post's views, likes and comments, read from the Video | **Yes, 2026-11-30** (read-only, 4 Pages, 16 videos) |
-| `pages_read_user_content` | no              | likes, comments and shares of a **feed** post (text, photo, album)                                                         | Only the refusal without it (error 10), 2026-11-30  |
-| `read_insights`           | no              | Page insights per day; a post's views and unique viewers (reach). Meta reports them only for Pages with 100 or more likes  | No: simulated Meta only                             |
+| Permission                | Asked for        | Numbers it gives                                                                                                           | Checked against real Meta                           |
+| ------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `pages_read_engagement`   | yes              | Page followers (`followers_count`, the day of the sync); a **video** post's views, likes and comments, read from the Video | **Yes, 2026-11-30** (read-only, 4 Pages, 16 videos) |
+| `pages_read_user_content` | since 2026-12-02 | likes, comments and shares of a **feed** post (text, photo, album)                                                         | Only the refusal without it (error 10), 2026-11-30  |
+| `read_insights`           | since 2026-12-02 | Page insights per day; a post's views and unique viewers (reach). Meta reports them only for Pages with 100 or more likes  | No: simulated Meta only                             |
 
 How a Facebook post is read:
 
@@ -181,7 +181,7 @@ How a Facebook post is read:
 - With `read_insights`, a video keeps its own view count; the feed post's insights only add
   what the video did not report (reach).
 
-To get the numbers of the last two rows: add the permission to the Meta app (App Review is
+Since 2026-12-02 SocialHub asks for both (`META_FACEBOOK_SCOPES`); a login connected before that has to be reconnected once to grant them. For people without a role on the Meta app they need Advanced Access (App Review). To get the numbers of the last two rows on a server that does not ask for them yet: add the permission to the Meta app (App Review is
 needed before people without a role on the app can grant it), add it to
 `META_FACEBOOK_SCOPES`, restart the API and reconnect the Facebook login under Accounts.
 `npm run analytics:check-live -w @socialhub/api` shows, read-only, what each account returns.

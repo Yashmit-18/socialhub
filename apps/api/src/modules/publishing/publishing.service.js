@@ -733,10 +733,24 @@ export async function getJob(workspace, membership, jobId) {
   return { publishJob: await presentOne(workspace, membership, jobId) };
 }
 
-export async function getSummary(workspace, membership) {
+export async function getSummary(
+  workspace,
+  membership,
+  { recentDays } = {},
+  { now = new Date() } = {},
+) {
   const hidden = await hiddenJobIds(workspace, membership);
   const rows = await PublishJob.aggregate([
-    { $match: { workspace: workspace._id, ...(hidden.length ? { _id: { $nin: hidden } } : {}) } },
+    {
+      $match: {
+        workspace: workspace._id,
+        ...(hidden.length ? { _id: { $nin: hidden } } : {}),
+        // Jobs that changed in the last `recentDays` days (a failure, a retry, a new post).
+        ...(recentDays
+          ? { updatedAt: { $gte: new Date(now.getTime() - recentDays * 86_400_000) } }
+          : {}),
+      },
+    },
     { $group: { _id: '$status', n: { $sum: 1 } } },
   ]);
   const counts = Object.fromEntries(Object.values(PUBLISH_JOB_STATUS).map((s) => [s, 0]));

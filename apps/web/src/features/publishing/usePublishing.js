@@ -71,10 +71,19 @@ export function usePublishingStatus(workspaceId, { enabled = true } = {}) {
 }
 
 /** `{ counts, total }`. `interval` keeps it in step with the list (refreshIntervalForJobs). */
-export function usePublishJobSummary(workspaceId, { enabled = true, interval = false } = {}) {
+export function usePublishJobSummary(
+  workspaceId,
+  { enabled = true, interval = false, recentDays } = {},
+) {
   return useQuery({
-    queryKey: publishingKeys.summary(workspaceId),
-    queryFn: () => api.get(`${base(workspaceId)}/publish-jobs/summary`),
+    // Under the summary key, so everything that refreshes the summary refreshes this too.
+    queryKey: recentDays
+      ? [...publishingKeys.summary(workspaceId), { recentDays }]
+      : publishingKeys.summary(workspaceId),
+    queryFn: () =>
+      api.get(`${base(workspaceId)}/publish-jobs/summary`, {
+        query: recentDays ? { recentDays } : undefined,
+      }),
     refetchInterval: interval,
     enabled,
   });

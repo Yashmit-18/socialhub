@@ -23,7 +23,7 @@ export const LEGAL_CONTACT = {
   email: 'workwithyashmit@gmail.com',
 };
 
-export const LAST_UPDATED = '30 November 2026';
+export const LAST_UPDATED = '2 December 2026';
 
 const privacy = legalLink('privacy');
 const terms = legalLink('terms');
@@ -36,7 +36,7 @@ export const PRIVACY_POLICY = {
   intro: [
     'This policy explains what personal data SocialHub collects, why, how it is protected, who it is shared with and how you can have it deleted. SocialHub is a team workspace for managing Facebook Pages and Instagram professional accounts. It is operated by {{operator}}, and you can reach us at {{email}}.',
     {
-      note: 'SocialHub is in active development. A post is sent to Facebook or Instagram only in a workspace whose owner or admin has turned on real publishing, and only after a member confirms that post; otherwise publishing runs in a simulated mode that sends nothing to Meta. For posts published through SocialHub, SocialHub reads their view, like, comment and share counts and the Page’s follower count from Meta a few times a day, to show how they grow. Meta’s detailed audience insights are not read. This policy describes SocialHub as it works today; it will be updated before that changes.',
+      note: 'SocialHub is in active development. A post is sent to Facebook or Instagram only in a workspace whose owner or admin has turned on real publishing, and only after a member confirms that post; otherwise publishing runs in a simulated mode that sends nothing to Meta. For connected Facebook Pages, SocialHub reads from Meta a few times a day the Page’s follower count and insights (such as views, reach and engagement per day) and, for posts published through SocialHub, their view, like, comment and share counts, to show how they grow. These are totals reported by Meta: SocialHub does not read or store who saw, liked or commented on a post. This policy describes SocialHub as it works today; it will be updated before that changes.',
     },
   ],
   sections: [
@@ -63,9 +63,10 @@ export const PRIVACY_POLICY = {
             '**Through Instagram Login, where it is enabled:** your Instagram account ID, username, name, account type and profile picture.',
             '**Access tokens** that let SocialHub act on these accounts within the permissions you granted.',
             '**Follower counts** of connected Pages and Instagram accounts, refreshed when the connection is checked.',
+            '**Insights** of connected Pages and of the posts published through SocialHub: totals such as followers, views, reach, likes, comments and shares, read a few times a day. Never the names or identities of the people behind them.',
           ],
         },
-        'Through Facebook Login SocialHub requests `pages_show_list`, `pages_read_engagement` and `pages_manage_posts`. Only when Instagram publishing is switched on does it also request `instagram_basic` and `instagram_content_publish` through Facebook Login, or `instagram_business_basic` and `instagram_business_content_publish` through Instagram Login. Meta’s dialog shows exactly what is requested, and you can decline permissions there.',
+        'Through Facebook Login SocialHub requests `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `read_insights` (Page and post insights) and `pages_read_user_content` (like, comment and share counts of posts). Only when Instagram publishing is switched on does it also request `instagram_basic` and `instagram_content_publish` through Facebook Login, or `instagram_business_basic` and `instagram_business_content_publish` through Instagram Login. Meta’s dialog shows exactly what is requested, and you can decline permissions there.',
       ],
     },
     {

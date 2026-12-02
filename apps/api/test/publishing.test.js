@@ -396,6 +396,18 @@ describe('worker execution (simulated adapter)', () => {
     expect(job.destinations.find((d) => d.accountName === 'Page 0').state).toBe('PUBLISHED');
     const summary = await get(team.owner.token, '/summary');
     expect(summary.body).toMatchObject({ total: 1, counts: { PARTIALLY_PUBLISHED: 1, FAILED: 0 } });
+
+    // "Recent" leaves out jobs that have not changed in that many days.
+    expect((await get(team.owner.token, '/summary?recentDays=7')).body.total).toBe(1);
+    await PublishJob.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(job.id) },
+      { $set: { updatedAt: new Date(Date.now() - 10 * 86_400_000) } },
+    );
+    const recent = (await get(team.owner.token, '/summary?recentDays=7')).body;
+    expect(recent).toMatchObject({ total: 0, counts: { PARTIALLY_PUBLISHED: 0 } });
+    expect((await get(team.owner.token, '/summary')).body.total).toBe(1);
+    expect((await get(team.owner.token, '/summary?recentDays=0')).status).toBe(422);
+    expect((await get(team.owner.token, '/summary?other=1')).status).toBe(422);
   });
 
   it('marks the job FAILED only when every destination failed', async () => {

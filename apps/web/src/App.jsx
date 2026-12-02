@@ -35,6 +35,7 @@ const PagesPage = lazy(() => import('./pages/workspace/accounts/PagesPage.jsx'))
 const InstagramPage = lazy(() => import('./pages/workspace/accounts/InstagramPage.jsx'));
 const AccountDetailPage = lazy(() => import('./pages/workspace/accounts/AccountDetailPage.jsx'));
 const AccessPage = lazy(() => import('./pages/workspace/accounts/AccessPage.jsx'));
+const PageDashboardPage = lazy(() => import('./features/pageDashboard/PageDashboardPage.jsx'));
 // Universal Post Composer (Phase 4 frontend; publishing is not implemented).
 const ComposerPage = lazy(() => import('./features/composer/ComposerPage.jsx'));
 // Facebook Group distribution (Phase 6): manual sharing tasks, shares and the group directory.
@@ -124,6 +125,7 @@ export const routes = [
               { path: 'accounts/logins/:connectionId', element: <ConnectionDetailPage /> },
               { path: 'accounts/logins/:connectionId/select', element: <SelectAccountsPage /> },
               { path: 'accounts/a/:accountId', element: <AccountDetailPage /> },
+              { path: 'p/:accountId', element: <PageDashboardPage /> },
               { path: 'accounts/connections/:connectionId', element: <LegacyConnectionRedirect /> },
               { path: 'team', element: <TeamPage /> },
               { path: 'activity', element: <ActivityPage /> },

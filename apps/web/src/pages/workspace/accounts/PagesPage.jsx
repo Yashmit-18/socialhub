@@ -45,6 +45,7 @@ export default function PagesPage() {
       providers={PAGE_PROVIDERS}
       columns={PAGE_COLUMNS}
       copy={PAGE_COPY}
+      dashboard
       legend={{
         [PUBLISHING_STATUS.READY]: (
           <>

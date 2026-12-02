@@ -537,3 +537,12 @@ export function mediaIssues(media, platform) {
   });
   return issues;
 }
+
+/**
+ * GET /publish-jobs/summary (query string). Without `recentDays`, every job the member may
+ * see; with it, only jobs that changed in that many days (a failure from months ago is not
+ * news on the home screen).
+ */
+export const publishJobSummaryQuerySchema = z.strictObject({
+  recentDays: z.coerce.number().int().min(1).max(90).optional(),
+});

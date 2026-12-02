@@ -12,6 +12,7 @@ import {
   Eye,
   Info,
   KeyRound,
+  LayoutDashboard,
   Link2,
   MoreHorizontal,
   RefreshCw,
@@ -129,6 +130,7 @@ function RowActions({
   account,
   canManage,
   detailHref,
+  dashboardHref,
   loginHref,
   providerConfigured,
   refreshing,
@@ -147,6 +149,20 @@ function RowActions({
       {refreshing && <Spinner label={`Refreshing ${account.name}`} />}
       {reconnecting && (
         <Spinner label={`Opening Meta to reconnect ${connection?.displayName ?? 'the login'}`} />
+      )}
+      {dashboardHref && (
+        <ButtonLink
+          to={dashboardHref}
+          variant="secondary"
+          size="sm"
+          title={`Open the dashboard of ${account.name}`}
+        >
+          <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+          <span aria-hidden="true" className="hidden sm:inline">
+            Dashboard
+          </span>
+          <span className="sr-only">Open dashboard of {account.name}</span>
+        </ButtonLink>
       )}
       {/* Rendered in a portal: the table scrolls horizontally and would clip the menu. */}
       <Menu
@@ -276,9 +292,19 @@ function RowActions({
  *
  * `providers` are the logins that can yield this platform (login filter, Connect buttons).
  * `copy` holds the platform wording, `legend` the readiness rules keyed by PUBLISHING_STATUS,
- * `note` optional content above the table.
+ * `note` optional content above the table. `dashboard` adds a link to each row's Page
+ * dashboard (/w/:slug/p/:accountId).
  */
-export function DestinationTab({ platform, providers, columns, copy, legend, note, pageHrefFor }) {
+export function DestinationTab({
+  platform,
+  providers,
+  columns,
+  copy,
+  legend,
+  note,
+  pageHrefFor,
+  dashboard = false,
+}) {
   const { workspace, can } = useWorkspace();
   const canManage = can(PERMISSIONS.SOCIAL_CONNECTIONS_MANAGE);
   const canManageAccess = can(PERMISSIONS.MEMBERS_MANAGE);
@@ -501,6 +527,7 @@ export function DestinationTab({ platform, providers, columns, copy, legend, not
       account={account}
       canManage={canManage}
       detailHref={hrefFor(account)}
+      dashboardHref={dashboard ? `/w/${workspace.slug}/p/${account.id}` : null}
       loginHref={loginHrefFor(account)}
       providerConfigured={Boolean(account.connection) && configuredFor(account.connection.provider)}
       refreshing={sync.pending.refreshAccountId === account.id}
