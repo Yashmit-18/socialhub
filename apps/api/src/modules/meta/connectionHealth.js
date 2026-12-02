@@ -114,12 +114,18 @@ export function scopeReport(connection) {
  * reached through Facebook Login, the CREATE_CONTENT Page task. An unknown task list counts as
  * missing (never assume a Page role that Meta has not reported).
  */
-function publishingGaps({ provider, platform, tasks, grantedScopes }) {
+/**
+ * `postingGranted` covers Pages reached through a business portfolio: Meta reports no tasks
+ * for them, so posting access is taken from the person's per-Page pages_manage_posts grant
+ * (debug_token granular_scopes) instead. Meta still enforces the real role when posting.
+ */
+function publishingGaps({ provider, platform, tasks, grantedScopes, postingGranted = false }) {
   const granted = new Set(grantedScopes ?? []);
   const missingPermissions = publishingScopes(provider, platform).filter((s) => !granted.has(s));
   const viaFacebook = provider === SOCIAL_PROVIDERS.FACEBOOK_LOGIN;
   const tasksKnown = Array.isArray(tasks);
-  const lacksCreateContent = viaFacebook && (!tasksKnown || !tasks.includes(PAGE_PUBLISHING_TASK));
+  const canCreate = tasksKnown ? tasks.includes(PAGE_PUBLISHING_TASK) : postingGranted === true;
+  const lacksCreateContent = viaFacebook && !canCreate;
   const reasons = [];
   if (missingPermissions.length > 0)
     reasons.push(`Missing permission: ${missingPermissions.join(', ')}`);
@@ -132,7 +138,7 @@ function publishingGaps({ provider, platform, tasks, grantedScopes }) {
   }
   return {
     missingPermissions,
-    createContent: viaFacebook && tasksKnown ? tasks.includes(PAGE_PUBLISHING_TASK) : null,
+    createContent: viaFacebook && (tasksKnown || postingGranted === true) ? canCreate : null,
     reasons,
   };
 }
@@ -228,6 +234,7 @@ export function accountHealth(account, connection, now = new Date()) {
     platform: account.platform,
     tasks: account.tasks,
     grantedScopes: connection.grantedScopes,
+    postingGranted: account.pagePostingGranted === true,
   });
   const eligibility = {
     eligible: gaps.reasons.length === 0,

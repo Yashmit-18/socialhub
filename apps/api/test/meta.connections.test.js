@@ -207,6 +207,50 @@ describe('Page discovery and selection', () => {
     expect(byId['5001'].publishing.reason).toMatch(/Page role/);
   });
 
+  it('finds Pages granted through a business portfolio that /me/accounts leaves out', async () => {
+    const { owner, workspace } = await ownerSetup();
+    fake.addFacebookUser({ id: '100', pages: [{ id: '5001', name: 'Own Page' }] });
+    fake.grantBusinessPage('100', { id: '5009', name: 'Shubh Venue' });
+    const { connectionId } = await connectFacebook(fake, owner.token, workspace.id, '100');
+
+    const res = await discovery(owner.token, workspace.id, connectionId);
+    expect(res.status).toBe(200);
+    const byId = Object.fromEntries(res.body.candidates.map((c) => [c.externalId, c]));
+    expect(Object.keys(byId).sort()).toEqual(['5001', '5009']);
+    expect(byId['5009']).toMatchObject({ name: 'Shubh Venue', tasks: null, hasAccessToken: true });
+    expect(byId['5009'].publishing).toEqual({ status: 'READY', reason: null });
+
+    const added = await selectAccounts(owner.token, workspace.id, connectionId, [page('5009')]);
+    expect(added.body.added).toHaveLength(1);
+    const stored = await SocialAccount.findOne({ externalId: '5009' }).select('+accessToken');
+    expect(stored.getAccessToken()).toBe(fake.pageToken('100', '5009'));
+    expect(stored.tasks).toBeUndefined();
+    expect(stored.pagePostingGranted).toBe(true);
+    expect(stored.publishingStatus).toBe('READY');
+
+    // A later sync keeps the Page connected and ready.
+    const sync = await as(owner.token)
+      .post(`/api/v1/workspaces/${workspace.id}/social-connections/sync`)
+      .send({});
+    expect(sync.status).toBe(200);
+    const after = await SocialAccount.findOne({ externalId: '5009' });
+    expect(after.connectionStatus).toBe('ACTIVE');
+    expect(after.publishingStatus).toBe('READY');
+  });
+
+  it('keeps a business-portfolio Page restricted without a pages_manage_posts grant', async () => {
+    const { owner, workspace } = await ownerSetup();
+    fake.addFacebookUser({
+      id: '100',
+      granted: ['pages_show_list', 'pages_read_engagement', 'public_profile'],
+    });
+    fake.grantBusinessPage('100', { id: '5009' });
+    const { connectionId } = await connectFacebook(fake, owner.token, workspace.id, '100');
+    const res = await discovery(owner.token, workspace.id, connectionId);
+    expect(res.body.candidates).toHaveLength(1);
+    expect(res.body.candidates[0].publishing.status).toBe('RESTRICTED');
+  });
+
   it('only accepts accounts the identity actually manages', async () => {
     const { owner, workspace } = await ownerSetup();
     fake.addFacebookUser({ id: '100', pages: [{ id: '5001' }] });

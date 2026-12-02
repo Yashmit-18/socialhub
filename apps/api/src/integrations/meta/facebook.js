@@ -5,6 +5,7 @@
  */
 import { facebookSettings, metaSettings } from './settings.js';
 import {
+  META_ERROR_KINDS,
   META_HOSTS,
   countFrom,
   dateFromEpoch,
@@ -102,6 +103,20 @@ export async function fetchPermissions(accessToken) {
   return { granted, declined };
 }
 
+/**
+ * debug_token's granular_scopes: for each permission, the object ids (Page ids for pages_*)
+ * the person granted it for. Absent target_ids means the permission is not limited to objects.
+ */
+function granularScopesFrom(rows) {
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((row) => typeof row?.scope === 'string')
+    .map((row) => ({
+      scope: row.scope,
+      targetIds: Array.isArray(row.target_ids) ? row.target_ids.map(String) : null,
+    }));
+}
+
 /** Token introspection with the app access token: validity, expiry and data-access expiry. */
 export async function debugToken(inputToken) {
   const fb = settings();
@@ -119,6 +134,7 @@ export async function debugToken(inputToken) {
     expiresAt: dateFromEpoch(data.expires_at),
     dataAccessExpiresAt: dateFromEpoch(data.data_access_expires_at),
     scopes: scopesFrom(data.scopes),
+    granularScopes: granularScopesFrom(data.granular_scopes),
     error: data.error
       ? {
           code: Number(data.error.code),
@@ -148,6 +164,26 @@ export function facebookLoginIncludesInstagram(fb = facebookSettings()) {
   return Boolean(fb.loginConfigId) || fb.scopes.includes('instagram_basic');
 }
 
+function pageFromGraph(page, tasks) {
+  const ig = page.instagram_business_account;
+  return {
+    id: String(page.id),
+    name: page.name,
+    category: page.category ?? null,
+    tasks,
+    accessToken: page.access_token ?? null,
+    pictureUrl: page.picture?.data?.url ?? null,
+    instagram: ig?.id
+      ? {
+          id: String(ig.id),
+          username: ig.username ?? null,
+          name: ig.name ?? null,
+          pictureUrl: ig.profile_picture_url ?? null,
+        }
+      : null,
+  };
+}
+
 /** The Page fields read from /me/accounts: the linked Instagram account only when asked for. */
 export function managedPageFields(fb = facebookSettings()) {
   return [...PAGE_FIELDS, ...(facebookLoginIncludesInstagram(fb) ? [INSTAGRAM_FIELD] : [])].join(
@@ -170,26 +206,49 @@ export async function fetchManagedPages(accessToken) {
       appSecret: fb.appSecret,
     });
     for (const page of body.data ?? []) {
-      const ig = page.instagram_business_account;
-      pages.push({
-        id: String(page.id),
-        name: page.name,
-        category: page.category ?? null,
-        tasks: Array.isArray(page.tasks) ? page.tasks : [],
-        accessToken: page.access_token ?? null,
-        pictureUrl: page.picture?.data?.url ?? null,
-        instagram: ig?.id
-          ? {
-              id: String(ig.id),
-              username: ig.username ?? null,
-              name: ig.name ?? null,
-              pictureUrl: ig.profile_picture_url ?? null,
-            }
-          : null,
-      });
+      pages.push(pageFromGraph(page, Array.isArray(page.tasks) ? page.tasks : []));
     }
     after = body.paging?.next ? body.paging?.cursors?.after : undefined;
     if (!after) break;
+  }
+  return pages;
+}
+
+/**
+ * Pages read one by one by id with the user token. Used for Pages the person granted to the
+ * app (debug_token granular_scopes) that /me/accounts does not list, which is what Meta does
+ * when the access comes through a business portfolio rather than a Page role. Meta has no
+ * `tasks` field on this read, so tasks is null (unknown). A Page Meta refuses to read
+ * (permission or invalid request), or returns without a Page token, is skipped.
+ */
+export async function fetchPagesByIds(accessToken, pageIds) {
+  const fb = settings();
+  const fields = managedPageFields(fb)
+    .split(',')
+    .filter((f) => f !== 'tasks')
+    .join(',');
+  const pages = [];
+  for (const id of pageIds) {
+    let body;
+    try {
+      body = await metaRequest(graphUrl(`/${encodeURIComponent(id)}`), {
+        query: { fields },
+        accessToken,
+        appSecret: fb.appSecret,
+      });
+    } catch (error) {
+      // Only "this Page cannot be read" skips the Page. A login, rate-limit or outage error
+      // must surface, or a sync would treat the Page as lost.
+      if (
+        error?.kind === META_ERROR_KINDS.PERMISSION_DENIED ||
+        error?.kind === META_ERROR_KINDS.INVALID_REQUEST
+      ) {
+        continue;
+      }
+      throw error;
+    }
+    if (!body?.id || !body.access_token) continue;
+    pages.push(pageFromGraph(body, null));
   }
   return pages;
 }

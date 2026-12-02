@@ -36,6 +36,12 @@ const socialAccountSchema = new mongoose.Schema(
     linkedFacebookPageName: { type: String },
     /** The connected identity's Page roles, e.g. CREATE_CONTENT, MANAGE (Facebook Pages). */
     tasks: { type: [String], default: undefined },
+    /**
+     * Facebook Pages reached through a business portfolio, which Meta lists without tasks:
+     * whether the person granted pages_manage_posts for this Page (debug_token
+     * granular_scopes). Absent for Pages whose tasks are known.
+     */
+    pagePostingGranted: { type: Boolean },
     connectionStatus: {
       type: String,
       enum: Object.values(CONNECTION_STATUS),

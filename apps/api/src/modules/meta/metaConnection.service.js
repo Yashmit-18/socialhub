@@ -427,6 +427,51 @@ async function fetchCandidates(connection, { followers = false } = {}) {
   return followers ? withFollowerCounts(connection, candidates) : candidates;
 }
 
+const PAGE_GRANT_SCOPES = new Set([
+  'pages_show_list',
+  'pages_read_engagement',
+  'pages_manage_posts',
+]);
+
+/**
+ * Pages the person granted to the app that /me/accounts leaves out. Meta lists a Page there
+ * only for a Page role; access through a business portfolio shows up solely in the token's
+ * per-Page grants (debug_token granular_scopes target_ids). Those Pages are read by id and
+ * carry `tasks: null` (Meta has no tasks for them) plus `postingGranted`: whether the person
+ * granted pages_manage_posts for that Page. A failing debug_token only skips this step,
+ * unless the login itself is no longer valid.
+ */
+async function fetchGrantedBusinessPages(connection, token, listedPages) {
+  // A sync has just run debug_token for this token (validateFacebookToken): reuse it.
+  let grants = connection.$locals?.granularScopes;
+  if (!grants) {
+    try {
+      grants = (await facebook.debugToken(token)).granularScopes;
+    } catch (error) {
+      if (
+        error?.kind === META_ERROR_KINDS.TOKEN_EXPIRED ||
+        error?.kind === META_ERROR_KINDS.TOKEN_REVOKED
+      ) {
+        throw error;
+      }
+      return [];
+    }
+  }
+  const listed = new Set(listedPages.map((p) => p.id));
+  const missing = new Set();
+  const postable = new Set();
+  for (const grant of grants ?? []) {
+    if (!PAGE_GRANT_SCOPES.has(grant.scope) || !grant.targetIds) continue;
+    for (const id of grant.targetIds) {
+      if (!listed.has(id)) missing.add(id);
+      if (grant.scope === 'pages_manage_posts') postable.add(id);
+    }
+  }
+  if (missing.size === 0) return [];
+  const pages = await facebook.fetchPagesByIds(token, [...missing]);
+  return pages.map((page) => ({ ...page, postingGranted: postable.has(page.id) }));
+}
+
 async function fetchDestinations(connection) {
   const token = connection.getAccessToken();
   if (connection.provider === SOCIAL_PROVIDERS.INSTAGRAM_LOGIN) {
@@ -463,6 +508,7 @@ async function fetchDestinations(connection) {
   }
 
   const pages = await facebook.fetchManagedPages(token);
+  pages.push(...(await fetchGrantedBusinessPages(connection, token, pages)));
   const seen = new Set();
   const candidates = [];
   const push = (candidate) => {
@@ -479,6 +525,7 @@ async function fetchDestinations(connection) {
       category: page.category,
       pictureUrl: page.pictureUrl,
       tasks: page.tasks,
+      ...(page.postingGranted !== undefined ? { postingGranted: page.postingGranted } : {}),
       accessToken: page.accessToken,
     });
     if (page.instagram) {
@@ -491,6 +538,7 @@ async function fetchDestinations(connection) {
         // Meta does not expose Business vs Creator for Page-linked accounts.
         instagramAccountType: null,
         tasks: page.tasks,
+        ...(page.postingGranted !== undefined ? { postingGranted: page.postingGranted } : {}),
         // Page-linked Instagram accounts are managed with the Page's token.
         accessToken: page.accessToken,
         linkedPage: { externalId: page.id, name: page.name },
@@ -648,6 +696,7 @@ function candidateView(candidate, connection, existing) {
       platform: candidate.platform,
       tasks: candidate.tasks,
       grantedScopes: connection.grantedScopes,
+      postingGranted: candidate.postingGranted === true,
     }),
     state,
     existingAccountId: existing ? String(existing._id) : null,
@@ -734,6 +783,7 @@ function applyCandidate(account, candidate, connection, now) {
     platform: candidate.platform,
     tasks: candidate.tasks,
     grantedScopes: connection.grantedScopes,
+    postingGranted: candidate.postingGranted === true,
   });
   account.set({
     connection: connection._id,
@@ -746,6 +796,7 @@ function applyCandidate(account, candidate, connection, now) {
     linkedFacebookPageExternalId: candidate.linkedPage?.externalId ?? undefined,
     linkedFacebookPageName: candidate.linkedPage?.name ?? undefined,
     tasks: candidate.tasks ?? undefined,
+    pagePostingGranted: candidate.postingGranted ?? undefined,
     connectionStatus: CONNECTION_STATUS.ACTIVE,
     connectionStatusReason: undefined,
     publishingStatus: publishing.status,
@@ -1003,6 +1054,8 @@ async function validateFacebookToken(connection) {
   const debug = await facebook.debugToken(token);
   if (!debug.isValid) throw invalidTokenError(debug);
   const permissions = await facebook.fetchPermissions(token);
+  // Reused by the Page discovery of this same sync (fetchGrantedBusinessPages).
+  connection.$locals.granularScopes = debug.granularScopes;
   connection.set({
     grantedScopes: permissions.granted,
     declinedScopes: permissions.declined,

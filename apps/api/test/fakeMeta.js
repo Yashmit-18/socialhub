@@ -93,6 +93,8 @@ export class FakeMeta {
       granted: [...granted],
       declined: [...declined],
       roles: new Map(),
+      /** Pages reached through a business portfolio: not listed by /me/accounts. */
+      viaBusiness: new Set(),
       state: 'valid',
     };
     this.fbUsers.set(id, user);
@@ -108,6 +110,15 @@ export class FakeMeta {
   ) {
     if (!this.pages.has(id)) this.pages.set(id, { id, name, category, instagram });
     this.fbUsers.get(userId).roles.set(id, [...tasks]);
+  }
+
+  /**
+   * Gives a Facebook user access to a Page through a business portfolio. Like Meta, the Page is
+   * then missing from /me/accounts and appears only in debug_token's granular_scopes.
+   */
+  grantBusinessPage(userId, page, tasks = FULL_PAGE_TASKS) {
+    this.grantPage(userId, page, tasks);
+    this.fbUsers.get(userId).viaBusiness.add(page.id);
   }
 
   /**
@@ -349,6 +360,9 @@ export class FakeMeta {
         type: 'USER',
         user_id: user.id,
         scopes: user.granted,
+        granular_scopes: user.granted
+          .filter((scope) => scope.startsWith('pages_'))
+          .map((scope) => ({ scope, target_ids: [...user.roles.keys()] })),
         expires_at: record.expiresAt ? Math.floor(record.expiresAt / 1000) : 0,
         data_access_expires_at: Math.floor((Date.now() + 90 * DAY) / 1000),
       };
@@ -410,26 +424,9 @@ export class FakeMeta {
       if (!user.granted.includes('pages_show_list')) {
         return graphError(403, 200, '(#200) Requires pages_show_list permission');
       }
-      const all = [...user.roles.entries()].map(([pageId, tasks]) => {
-        const page = this.pages.get(pageId);
-        const row = {
-          id: page.id,
-          name: page.name,
-          category: page.category,
-          tasks,
-          access_token: this.pageToken(user.id, page.id),
-          picture: { data: { url: `https://example.fbcdn.net/page-${page.id}.jpg` } },
-        };
-        if (page.instagram && user.granted.includes('instagram_basic')) {
-          row.instagram_business_account = {
-            id: page.instagram.id,
-            username: page.instagram.username,
-            name: page.instagram.name,
-            profile_picture_url: `https://example.cdninstagram.com/${page.instagram.id}.jpg`,
-          };
-        }
-        return row;
-      });
+      const all = [...user.roles.entries()]
+        .filter(([pageId]) => !user.viaBusiness.has(pageId))
+        .map(([pageId, tasks]) => ({ ...this.pageRow(user, pageId), tasks }));
       const limit = Math.min(Number(params.limit ?? 25), this.pageSize);
       const start = params.after ? Number(Buffer.from(params.after, 'base64url').toString()) : 0;
       const slice = all.slice(start, start + limit);
@@ -442,7 +439,43 @@ export class FakeMeta {
       return json(200, { data: slice, paging });
     }
 
+    // GET /{page-id} with the user token: like Meta, no `tasks` field on this read.
+    const pageId = /^\/(\d+|[A-Za-z0-9_-]+)$/.exec(route)?.[1];
+    if (pageId && method === 'GET' && this.pages.has(pageId)) {
+      const fields = String(params.fields ?? '').split(',');
+      if (fields.includes('tasks'))
+        return graphError(400, 100, '(#100) Tried accessing nonexisting field (tasks)');
+      if (!user.roles.has(pageId))
+        return graphError(
+          400,
+          100,
+          `Unsupported get request. Object with ID '${pageId}' does not exist`,
+        );
+      return json(200, this.pageRow(user, pageId));
+    }
+
     return graphError(404, 803, `Fake Meta: unknown Facebook route ${method} ${route}`);
+  }
+
+  /** A Page as Meta returns it to a user with access (without tasks). */
+  pageRow(user, pageId) {
+    const page = this.pages.get(pageId);
+    const row = {
+      id: page.id,
+      name: page.name,
+      category: page.category,
+      access_token: this.pageToken(user.id, page.id),
+      picture: { data: { url: `https://example.fbcdn.net/page-${page.id}.jpg` } },
+    };
+    if (page.instagram && user.granted.includes('instagram_basic')) {
+      row.instagram_business_account = {
+        id: page.instagram.id,
+        username: page.instagram.username,
+        name: page.instagram.name,
+        profile_picture_url: `https://example.cdninstagram.com/${page.instagram.id}.jpg`,
+      };
+    }
+    return row;
   }
 
   /**

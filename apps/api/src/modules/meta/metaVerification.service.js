@@ -392,10 +392,15 @@ export async function verifyMetaIntegration({ workspaceSlug, logs = [], live = f
     const problems = [];
     const evidence = pages.map((p) => {
       const tasks = p.tasks ?? [];
-      const canCreate = tasks.includes(PAGE_PUBLISHING_TASK);
+      // Business-portfolio Pages: Meta reports no tasks, the per-Page posting grant counts.
+      const viaGrant = !Array.isArray(p.tasks) && p.pagePostingGranted === true;
+      const canCreate = tasks.includes(PAGE_PUBLISHING_TASK) || viaGrant;
       if (p.publishingStatus === PUBLISHING_STATUS.READY && !canCreate)
         problems.push(`"${p.name}" is READY without CREATE_CONTENT`);
-      return `"${p.name}": tasks [${tasks.join(', ') || 'none recorded'}] → ${canCreate ? 'has' : 'lacks'} CREATE_CONTENT; publishing readiness ${p.publishingStatus}${p.publishingStatusReason ? ` (${p.publishingStatusReason})` : ''}`;
+      const basis = viaGrant
+        ? 'no tasks (business portfolio access), pages_manage_posts granted for this Page'
+        : `tasks [${tasks.join(', ') || 'none recorded'}]`;
+      return `"${p.name}": ${basis} → ${canCreate ? 'has' : 'lacks'} CREATE_CONTENT; publishing readiness ${p.publishingStatus}${p.publishingStatusReason ? ` (${p.publishingStatusReason})` : ''}`;
     });
     results.push(
       result(
