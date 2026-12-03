@@ -20,6 +20,7 @@ import {
   postsCreatedMessage,
   statusNotices,
 } from './labels.js';
+import { useBestTimeSuggestion } from './bestTime.js';
 import { defaultTimeZone, resolveSchedule, suggestedSchedule } from './schedule.js';
 import { useIdempotencyKeys } from './useIdempotencyKeys.js';
 import { useCreatePublishJob, usePublishingStatus } from './usePublishing.js';
@@ -120,6 +121,7 @@ export function ComposerPublishDialog({
   captions = [],
   prepare,
   videoPosts = null,
+  plannedDate = null,
   onClose,
   onCreated,
 }) {
@@ -127,10 +129,17 @@ export function ComposerPublishDialog({
   const create = useCreatePublishJob(workspaceId);
   const keyFor = useIdempotencyKeys();
   const now = useNow(30_000);
-  const [when, setWhen] = useState('now');
-  const [schedule, setSchedule] = useState(() =>
-    suggestedSchedule(defaultTimeZone(workspaceTimeZone)),
-  );
+  // A post planned from the calendar starts as scheduled on that day.
+  const [when, setWhen] = useState(plannedDate ? 'schedule' : 'now');
+  const [schedule, setSchedule] = useState(() => {
+    const suggested = suggestedSchedule(defaultTimeZone(workspaceTimeZone));
+    return plannedDate && plannedDate > suggested.date
+      ? { ...suggested, date: plannedDate, time: '10:00' }
+      : suggested;
+  });
+  const bestTime = useBestTimeSuggestion(workspaceId, defaultTimeZone(workspaceTimeZone), {
+    now: new Date(now),
+  });
   const [scheduleTouched, setScheduleTouched] = useState(false);
   const [step, setStep] = useState('idle'); // idle | saving | sending
   const [prepareError, setPrepareError] = useState(null);
@@ -513,6 +522,7 @@ export function ComposerPublishDialog({
           disabled={step !== 'idle'}
           workspaceTimeZone={workspaceTimeZone}
           simulated={simulated}
+          suggestion={bestTime}
         />
 
         {offerGroups && (

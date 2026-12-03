@@ -64,7 +64,7 @@ describe('best time to post', () => {
 
   it('says so when no time stands out yet', async () => {
     renderSection(jsonResponse(200, { ...enough(), best: { weekday: null, slot: null } }));
-    expect(await screen.findByText(/did about the same at every time/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing to compare yet/)).toBeInTheDocument();
   });
 
   it('shows an error with a retry', async () => {

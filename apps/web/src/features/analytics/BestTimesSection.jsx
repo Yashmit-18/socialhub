@@ -75,8 +75,8 @@ function Suggestion({ data }) {
   if (!weekday && !slot) {
     return (
       <p className="text-sm text-slate-600 dark:text-slate-300">
-        Your posts did about the same at every time so far, or no day or time has two posts yet. Try
-        posting at different times and check again.
+        Nothing to compare yet: no two days, and no two times of day, have at least two posts each.
+        Post on different days and at different times, and SocialHub will show which works best.
       </p>
     );
   }

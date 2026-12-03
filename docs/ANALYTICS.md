@@ -95,7 +95,9 @@ posts for `META`, simulated ones for `SIMULATED`) with a reported number count. 
 the first of engagement, views, reach that at least 6 posts report. Nothing is suggested below 6
 posts; a weekday or slot needs 2 posts to be suggested, and at least two such slots must exist.
 `liftPercent` compares the best slot with the average of all eligible posts. It describes the
-workspace's own past posts, and the screen says it is not a guarantee.
+workspace's own past posts, and the screen says it is not a guarantee. When scheduling a post, the
+publish dialogs offer **Use my best time**, which fills in the next matching day and time
+(`apps/web/src/features/publishing/bestTime.js`, last 90 days, real insights only).
 
 Permissions: every role has `analytics:read`; editors and above have `analytics:sync`. Every
 query is limited to the accounts the member may use (`accessibleAccountFilter`). A job that

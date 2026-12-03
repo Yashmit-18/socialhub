@@ -15,6 +15,7 @@ import { PlatformIcon } from './PublishingBadges.jsx';
 import { RealPostConfirmation } from './RealPostConfirmation.jsx';
 import { WhenPicker } from './ScheduleFields.jsx';
 import { accountCountText, errorMessages, mediaCountText, platformLabel } from './labels.js';
+import { useBestTimeSuggestion } from './bestTime.js';
 import { defaultTimeZone, formatInZone, resolveSchedule, suggestedSchedule } from './schedule.js';
 import { useIdempotencyKeys } from './useIdempotencyKeys.js';
 import { useCreatePublishJob, usePublishableDrafts } from './usePublishing.js';
@@ -138,6 +139,9 @@ export function PublishDraftDialog({ workspaceId, onClose, simulatedMode, worksp
   );
   const [scheduleTouched, setScheduleTouched] = useState(false);
   const now = useNow(30_000);
+  const bestTime = useBestTimeSuggestion(workspaceId, defaultTimeZone(workspaceTimeZone), {
+    now: new Date(now),
+  });
   const keyFor = useIdempotencyKeys();
   const sending = useRef(false);
   const resolved = when === 'schedule' ? resolveSchedule(schedule, new Date(now)) : null;
@@ -328,6 +332,7 @@ export function PublishDraftDialog({ workspaceId, onClose, simulatedMode, worksp
             now={new Date(now)}
             workspaceTimeZone={workspaceTimeZone}
             simulated={simulatedMode}
+            suggestion={bestTime}
           />
           {selected && (
             <>

@@ -1,4 +1,4 @@
-import { CalendarClock, Send } from 'lucide-react';
+import { CalendarClock, Send, Sparkles } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { Input, Select } from '../../components/ui/Field.jsx';
 import { browserTimeZone, cn, timeZones } from '../../lib/utils.js';
@@ -89,6 +89,35 @@ export function ScheduleFields({
   );
 }
 
+/**
+ * "My best time": puts the next moment of the workspace's best weekday and time of day
+ * (bestTime.js) into the schedule fields. `suggestion` is `{ schedule, label, lift }`.
+ */
+function BestTimeButton({ suggestion, schedule, onPick, disabled }) {
+  const chosen =
+    schedule.date === suggestion.schedule.date &&
+    schedule.time === suggestion.schedule.time &&
+    schedule.timeZone === suggestion.schedule.timeZone;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 dark:border-emerald-400/20 dark:bg-emerald-500/10">
+      <button
+        type="button"
+        disabled={disabled || chosen}
+        onClick={() => onPick(suggestion.schedule)}
+        className="inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-emerald-800 hover:underline disabled:cursor-default disabled:no-underline dark:text-emerald-300"
+      >
+        <Sparkles className="h-4 w-4" aria-hidden="true" />
+        {chosen ? `Your best time: ${suggestion.label}` : `Use my best time (${suggestion.label})`}
+      </button>
+      <span className="text-xs text-slate-600 dark:text-slate-400">
+        {suggestion.lift > 0
+          ? `Your posts then got ${suggestion.lift}% more response than your average.`
+          : 'When your posts got the most response so far.'}
+      </span>
+    </div>
+  );
+}
+
 /** "Now" or "Schedule for later", as two large radio options, then the schedule fields. */
 export function WhenPicker({
   mode,
@@ -100,6 +129,7 @@ export function WhenPicker({
   disabled,
   workspaceTimeZone,
   simulated,
+  suggestion = null,
 }) {
   const name = useId();
   const options = [
@@ -152,6 +182,14 @@ export function WhenPicker({
           );
         })}
       </div>
+      {mode === 'schedule' && suggestion && (
+        <BestTimeButton
+          suggestion={suggestion}
+          schedule={schedule}
+          onPick={onScheduleChange}
+          disabled={disabled}
+        />
+      )}
       {mode === 'schedule' && (
         <ScheduleFields
           value={schedule}

@@ -489,3 +489,75 @@ describe('when publishing is not available', () => {
     await waitFor(() => expect(publishButton()).toBeEnabled());
   });
 });
+
+describe('planning a post for a day, and my best time', () => {
+  const plannedDay = () => new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+
+  it('starts as scheduled on the day chosen in the calendar', async () => {
+    const api = server();
+    setupComposerApi({ accounts: accounts(), routes: api.routes });
+    const day = plannedDay();
+    const { router } = renderComposer(`/w/acme/compose?date=${day}`);
+    const note = await screen.findByText(/^Planning a post for/);
+    expect(note.closest('[role="note"]')).toBeTruthy();
+    await compose();
+    const dialog = await openPublish();
+    expect(within(dialog).getByRole('radio', { name: /Schedule/ })).toBeChecked();
+    expect(within(dialog).getByLabelText('Date')).toHaveValue(day);
+    expect(within(dialog).getByLabelText('Time')).toHaveValue('10:00');
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1));
+
+    await userEvent.click(screen.getByRole('button', { name: "Don't plan for a day" }));
+    expect(router.state.location.search).toBe('');
+    expect(screen.queryByText(/^Planning a post for/)).not.toBeInTheDocument();
+  });
+
+  it('offers my best time when there are enough posts, and fills it in', async () => {
+    const api = server();
+    setupComposerApi({
+      accounts: accounts(),
+      routes: {
+        ...api.routes,
+        'GET /workspaces/w1/analytics/best-times': () =>
+          jsonResponse(200, {
+            enough: true,
+            metric: 'engagement',
+            best: {
+              weekday: null,
+              slot: { slot: 6, startHour: 18, average: 40, liftPercent: 55 },
+            },
+          }),
+      },
+    });
+    renderComposer();
+    await compose();
+    const dialog = await openPublish();
+    expect(within(dialog).queryByRole('button', { name: /my best time/ })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Schedule/ }));
+    const button = await within(dialog).findByRole('button', {
+      name: 'Use my best time (18:00)',
+    });
+    expect(dialog).toHaveTextContent('Your posts then got 55% more response than your average.');
+    await userEvent.click(button);
+    expect(within(dialog).getByLabelText('Time')).toHaveValue('18:00');
+    expect(within(dialog).getByRole('button', { name: 'Your best time: 18:00' })).toBeDisabled();
+  });
+
+  it('offers nothing while there are too few posts', async () => {
+    const api = server();
+    setupComposerApi({
+      accounts: accounts(),
+      routes: {
+        ...api.routes,
+        'GET /workspaces/w1/analytics/best-times': () =>
+          jsonResponse(200, { enough: false, best: null }),
+      },
+    });
+    renderComposer();
+    await compose();
+    const dialog = await openPublish();
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Schedule/ }));
+    expect(within(dialog).getByLabelText('Date')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /best time/ })).toBeNull();
+  });
+});

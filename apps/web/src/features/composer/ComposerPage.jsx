@@ -18,6 +18,8 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Link } from 'react-router';
+import { CalendarPlus } from 'lucide-react';
+import { dayTitle } from '../publishing/calendar.js';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '../../components/layout/AppShell.jsx';
@@ -52,6 +54,7 @@ import { KeywordEditor } from './components/text/KeywordEditor.jsx';
 import { useAccountPresets } from './hooks/useAccountPresets.js';
 import { useCaptionTemplates } from './hooks/useCaptionTemplates.js';
 import { useComposerDefaults } from './hooks/useComposerDefaults.js';
+import { usePlannedDate } from './hooks/usePlannedDate.js';
 import { useLocalAutosave } from './hooks/useLocalAutosave.js';
 import { useMediaManager } from './hooks/useMediaManager.js';
 import { useServerDraft } from './hooks/useServerDraft.js';
@@ -265,6 +268,7 @@ function Composer() {
   /** Spoken confirmation after files are added (the grid announces moves and removals). */
   const [mediaAnnouncement, setMediaAnnouncement] = useState('');
   const [publishOpen, setPublishOpen] = useState(false);
+  const { plannedDate, forget: forgetPlannedDate } = usePlannedDate();
   /** "More options" (hashtags, first comment, keywords): null = follow the content. */
   const [moreChoice, setMoreChoice] = useState(null);
   /** The job created by the last Publish, shown with its live per-account status. */
@@ -575,6 +579,29 @@ function Composer() {
         <FilesToReAdd className="mb-6" files={filesToReAdd} onDismiss={() => setFilesToReAdd([])} />
       )}
 
+      {plannedDate && (
+        <div
+          role="note"
+          className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3 text-sm text-slate-700 dark:border-brand-400/20 dark:bg-brand-500/10 dark:text-slate-200"
+        >
+          <CalendarPlus
+            className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1">
+            Planning a post for <span className="font-semibold">{dayTitle(plannedDate)}</span>. When
+            you publish, it is set to be scheduled for that day; you can still change the time.
+          </span>
+          <button
+            type="button"
+            onClick={forgetPlannedDate}
+            className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
+          >
+            Don't plan for a day
+          </button>
+        </div>
+      )}
+
       <PublishingNote
         simulated={simulatedMode && !publishUnavailable}
         live={liveMode && !publishUnavailable}
@@ -753,6 +780,7 @@ function Composer() {
           key={workspace.id}
           workspaceId={workspace.id}
           workspaceTimeZone={workspace.timezone}
+          plannedDate={plannedDate}
           accounts={validation.selected}
           errors={accountsReady ? validation.errors.map((issue) => issue.message) : []}
           warnings={accountsReady ? validation.warnings.map((issue) => issue.message) : []}

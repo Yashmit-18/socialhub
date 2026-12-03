@@ -196,6 +196,7 @@ export default function PublishingPage() {
           month={month}
           onMonthChange={(next) => setParam('month', next)}
           onOpen={(entry) => setCalendarJobId(entry.jobId)}
+          composeHref={can(PERMISSIONS.CONTENT_CREATE) ? `/w/${workspace.slug}/compose` : null}
         />
       ) : (
         <>

@@ -1,7 +1,14 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Film, Image as ImageIcon } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  Image as ImageIcon,
+} from 'lucide-react';
+import { Button, ButtonLink } from '../../components/ui/Button.jsx';
 import { useState } from 'react';
 import { Badge } from '../../components/ui/Badge.jsx';
-import { Button } from '../../components/ui/Button.jsx';
 import { Card } from '../../components/ui/Card.jsx';
 import { ErrorState, Skeleton } from '../../components/ui/Feedback.jsx';
 import { cn } from '../../lib/utils.js';
@@ -80,10 +87,18 @@ function DayCell({ day, month, today, entries, selected, onSelect, timeZone }) {
   );
 }
 
-function DayPosts({ day, entries, timeZone, onOpen }) {
+function DayPosts({ day, entries, timeZone, onOpen, planHref }) {
   return (
     <section aria-label={`Posts on ${dayTitle(day)}`} className="mt-4">
-      <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">{dayTitle(day)}</h3>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{dayTitle(day)}</h3>
+        {planHref && (
+          <ButtonLink to={planHref} variant="secondary" size="sm">
+            <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            Plan a post for this day
+          </ButtonLink>
+        )}
+      </div>
       {entries.length === 0 ? (
         <p className="text-sm text-slate-500">Nothing published or scheduled on this day.</p>
       ) : (
@@ -135,7 +150,14 @@ function DayPosts({ day, entries, timeZone, onOpen }) {
  * A month of posts: every post to every account placed on its day (in the workspace's time
  * zone). Picking a day lists its posts below; picking a post opens its details.
  */
-export function CalendarView({ workspaceId, workspaceTimeZone, month, onMonthChange, onOpen }) {
+export function CalendarView({
+  workspaceId,
+  workspaceTimeZone,
+  month,
+  onMonthChange,
+  onOpen,
+  composeHref = null,
+}) {
   const timeZone = defaultTimeZone(workspaceTimeZone);
   const today = todayIn(timeZone);
   const shown = month ?? monthOf(today);
@@ -250,6 +272,8 @@ export function CalendarView({ workspaceId, workspaceTimeZone, month, onMonthCha
               entries={byDay.get(selected) ?? []}
               timeZone={timeZone}
               onOpen={onOpen}
+              // Today or later only: a post cannot be scheduled in the past.
+              planHref={composeHref && selected >= today ? `${composeHref}?date=${selected}` : null}
             />
           )}
         </>

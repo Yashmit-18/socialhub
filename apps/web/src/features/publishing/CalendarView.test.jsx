@@ -184,4 +184,41 @@ describe('the Calendar view of the Posts page', () => {
     await user.click(screen.getByRole('button', { name: 'List' }));
     expect(router.state.location.search).not.toContain('view=calendar');
   });
+
+  it('offers to plan a post on today or a later day, not on past days', async () => {
+    const user = userEvent.setup();
+    const today = new Date().toISOString().slice(0, 10);
+    const month = today.slice(0, 7);
+    mockFetch({
+      [`GET ${BASE}/publishing/status`]: () => jsonResponse(200, status()),
+      [`GET ${BASE}/publish-jobs/summary`]: () => jsonResponse(200, summary()),
+      [CALENDAR]: () => jsonResponse(200, { entries: [], truncated: false }),
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/w/:slug/publishing',
+          element: (
+            <WorkspaceProvider workspace={workspace()}>
+              <PublishingPage />
+            </WorkspaceProvider>
+          ),
+        },
+        { path: '/w/:slug/compose', element: <p>Composer</p> },
+      ],
+      { initialEntries: [`/w/acme/publishing?view=calendar&month=${month}`] },
+    );
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    // Today is picked by default.
+    const plan = await screen.findByRole('link', { name: 'Plan a post for this day' });
+    expect(plan).toHaveAttribute('href', `/w/acme/compose?date=${today}`);
+    // The first cell of the grid is always before today.
+    await user.click(screen.getAllByRole('button', { name: /no posts$/ })[0]);
+    expect(screen.queryByRole('link', { name: 'Plan a post for this day' })).toBeNull();
+  });
 });
