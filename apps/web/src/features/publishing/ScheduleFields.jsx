@@ -1,4 +1,4 @@
-import { CalendarClock, Send, Sparkles } from 'lucide-react';
+import { CalendarCheck, CalendarClock, Send, Sparkles } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { Input, Select } from '../../components/ui/Field.jsx';
 import { browserTimeZone, cn, timeZones } from '../../lib/utils.js';
@@ -118,6 +118,35 @@ function BestTimeButton({ suggestion, schedule, onPick, disabled }) {
   );
 }
 
+/**
+ * "Next free posting time": the first time of the workspace's weekly posting schedule that
+ * the chosen accounts do not use yet (postingSlots.js). `slot` is `{ schedule, label }`.
+ */
+function NextSlotButton({ slot, schedule, onPick, disabled }) {
+  const chosen =
+    schedule.date === slot.schedule.date &&
+    schedule.time === slot.schedule.time &&
+    schedule.timeZone === slot.schedule.timeZone;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-brand-200 bg-brand-50/60 px-3 py-2 dark:border-brand-400/20 dark:bg-brand-500/10">
+      <button
+        type="button"
+        disabled={disabled || chosen}
+        onClick={() => onPick(slot.schedule)}
+        className="inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-brand-800 hover:underline disabled:cursor-default disabled:no-underline dark:text-brand-300"
+      >
+        <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+        {chosen
+          ? `Your next free posting time: ${slot.label}`
+          : `Next free posting time (${slot.label})`}
+      </button>
+      <span className="text-xs text-slate-600 dark:text-slate-400">
+        From your posting schedule in Settings.
+      </span>
+    </div>
+  );
+}
+
 /** "Now" or "Schedule for later", as two large radio options, then the schedule fields. */
 export function WhenPicker({
   mode,
@@ -130,6 +159,7 @@ export function WhenPicker({
   workspaceTimeZone,
   simulated,
   suggestion = null,
+  slot = null,
 }) {
   const name = useId();
   const options = [
@@ -182,6 +212,14 @@ export function WhenPicker({
           );
         })}
       </div>
+      {mode === 'schedule' && slot && (
+        <NextSlotButton
+          slot={slot}
+          schedule={schedule}
+          onPick={onScheduleChange}
+          disabled={disabled}
+        />
+      )}
       {mode === 'schedule' && suggestion && (
         <BestTimeButton
           suggestion={suggestion}

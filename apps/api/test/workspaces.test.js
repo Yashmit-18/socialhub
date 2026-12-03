@@ -155,6 +155,65 @@ describe('workspace updates', () => {
     expect(res.status).toBe(409);
   });
 
+  it('saves a weekly posting schedule in week order, without duplicates', async () => {
+    const { workspace, owner } = await seedTeam();
+    const url = `/api/v1/workspaces/${workspace.id}`;
+    const res = await as(owner.token)
+      .patch(url)
+      .send({
+        postingSlots: [
+          { weekday: 4, time: '18:00' },
+          { weekday: 0, time: '10:00' },
+          { weekday: 4, time: '09:30' },
+          { weekday: 0, time: '10:00' },
+        ],
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.workspace.postingSlots).toEqual([
+      { weekday: 0, time: '10:00' },
+      { weekday: 4, time: '09:30' },
+      { weekday: 4, time: '18:00' },
+    ]);
+    // Every member reads it with the workspace.
+    const read = await as(owner.token).get(url);
+    expect(read.body.workspace.postingSlots).toHaveLength(3);
+
+    // Saving the same schedule again changes nothing and logs nothing new.
+    await as(owner.token).patch(url).send({ postingSlots: res.body.workspace.postingSlots });
+    const logs = await ActivityLog.find({ workspace: workspace.id, action: 'workspace.updated' });
+    expect(logs).toHaveLength(1);
+    expect(logs[0].metadata.before.postingSlots).toEqual([]);
+
+    // Clearing it is allowed.
+    const cleared = await as(owner.token).patch(url).send({ postingSlots: [] });
+    expect(cleared.body.workspace.postingSlots).toEqual([]);
+  });
+
+  it('refuses posting times that are not real times or weekdays', async () => {
+    const { workspace, owner, editor } = await seedTeam();
+    const url = `/api/v1/workspaces/${workspace.id}`;
+    for (const slot of [
+      { weekday: 7, time: '10:00' },
+      { weekday: 1, time: '24:00' },
+      { weekday: 1, time: '9:00' },
+      { weekday: 1, time: '10:00', extra: true },
+    ]) {
+      expect(
+        (
+          await as(owner.token)
+            .patch(url)
+            .send({ postingSlots: [slot] })
+        ).status,
+      ).toBe(422);
+    }
+    const tooMany = Array.from({ length: 57 }, (_, i) => ({
+      weekday: i % 7,
+      time: `${String(Math.floor(i / 7)).padStart(2, '0')}:00`,
+    }));
+    expect((await as(owner.token).patch(url).send({ postingSlots: tooMany })).status).toBe(422);
+    expect((await as(editor.token).patch(url).send({ postingSlots: [] })).status).toBe(403);
+  });
+
   it('rejects empty updates', async () => {
     const { token } = await registerUser();
     const { workspace } = await createWorkspace(token);

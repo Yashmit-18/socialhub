@@ -165,9 +165,12 @@ export async function listWorkspacesForUser(userId) {
 export async function updateWorkspace(workspace, actor, changes, context) {
   const before = {};
   const after = {};
+  // Compared as plain JSON, so a list (postingSlots) that did not change is not "changed".
+  const plain = (value) => JSON.stringify(value?.toObject ? value.toObject() : value);
   for (const [key, value] of Object.entries(changes)) {
-    if (workspace[key] !== value) {
-      before[key] = workspace[key];
+    const current = workspace[key]?.toObject ? workspace[key].toObject() : workspace[key];
+    if (plain(current) !== plain(value)) {
+      before[key] = current;
       after[key] = value;
       workspace[key] = value;
     }

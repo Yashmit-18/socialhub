@@ -163,6 +163,16 @@ accounts that were removed or that the member cannot use, are left out and count
 The post details on the Posts screen offer it as **Post again**, which opens the copy in the
 composer (`/compose?draft=<id>`).
 
+**Posting schedule** (added 2026-12-03): the workspace's weekly posting times, saved with
+`PATCH /workspaces/:workspaceId` as `postingSlots: [{ weekday, time }]` (`workspace:update`, so
+owners and admins). `weekday` is 0 for Monday to 6 for Sunday, and `time` is `HH:mm` in the
+workspace time zone. At most 56 slots are allowed. Duplicates are dropped and the slots are
+stored in week order. Every member reads them with the workspace. When someone schedules a post,
+the publish dialogs offer **Next free posting time**. It picks the first slot in the next 14 days
+where none of the chosen accounts already has a post within 30 minutes. Failed and cancelled
+posts don't count, and the check uses the calendar endpoint. A slot only fills in the date and
+time: nothing is ever published because of one. Settings › Posting schedule edits them.
+
 The public `GET /api/v1/health` only says whether the API and its database are up.
 Server-wide queue counts and worker numbers are on `GET /api/v1/health/details`, which answers
 only with `Authorization: Bearer <HEALTH_DETAILS_TOKEN>` (set in `apps/api/.env`; without it

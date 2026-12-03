@@ -145,7 +145,12 @@ function describePublishing(entry, actor, m) {
   }
 }
 
-const FIELD_LABELS = { name: 'name', slug: 'URL', timezone: 'time zone' };
+const FIELD_LABELS = {
+  name: 'name',
+  slug: 'URL',
+  timezone: 'time zone',
+  postingSlots: 'posting schedule',
+};
 
 /** Human-readable rendering of an activity entry: `{ icon, tone, text }` where text is [actor, rest]. */
 export function describeActivity(entry) {

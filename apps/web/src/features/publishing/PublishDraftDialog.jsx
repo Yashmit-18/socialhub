@@ -16,6 +16,8 @@ import { RealPostConfirmation } from './RealPostConfirmation.jsx';
 import { WhenPicker } from './ScheduleFields.jsx';
 import { accountCountText, errorMessages, mediaCountText, platformLabel } from './labels.js';
 import { useBestTimeSuggestion } from './bestTime.js';
+import { useNextPostingSlot } from './postingSlots.js';
+import { useOptionalWorkspace } from '../../context/WorkspaceContext.jsx';
 import { defaultTimeZone, formatInZone, resolveSchedule, suggestedSchedule } from './schedule.js';
 import { useIdempotencyKeys } from './useIdempotencyKeys.js';
 import { useCreatePublishJob, usePublishableDrafts } from './usePublishing.js';
@@ -157,6 +159,11 @@ export function PublishDraftDialog({ workspaceId, onClose, simulatedMode, worksp
   const byId = new Map((accountsQuery.data ?? []).map((account) => [account.id, account]));
   const targetIds = selected?.targetAccountIds ?? [];
   const targets = targetIds.map((id) => byId.get(id)).filter(Boolean);
+  const nextSlot = useNextPostingSlot(useOptionalWorkspace()?.workspace, {
+    accountIds: targetIds,
+    now: new Date(now),
+    enabled: when === 'schedule',
+  });
   const accountsLoaded = Boolean(accountsQuery.data);
   const missingTargets = accountsLoaded ? targetIds.length - targets.length : 0;
   // The exact text each platform receives, computed by the server's own function.
@@ -333,6 +340,7 @@ export function PublishDraftDialog({ workspaceId, onClose, simulatedMode, worksp
             workspaceTimeZone={workspaceTimeZone}
             simulated={simulatedMode}
             suggestion={bestTime}
+            slot={nextSlot}
           />
           {selected && (
             <>

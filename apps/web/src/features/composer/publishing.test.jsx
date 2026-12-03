@@ -7,7 +7,8 @@ import { setAccessToken } from '../../lib/api.js';
 import { apiError, jsonResponse } from '../../test/fetchMock.js';
 import { resumeLocalDrafts } from './services/localStore.js';
 import { installObjectUrlMock } from './test/browserMocks.js';
-import { setupComposerApi } from './test/fixtures.js';
+import { upcomingSlots, slotLabel } from '../publishing/postingSlots.js';
+import { setupComposerApi, workspace } from './test/fixtures.js';
 import { renderComposer } from './test/renderComposer.jsx';
 
 /**
@@ -559,6 +560,63 @@ describe('planning a post for a day, and my best time', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: /Schedule/ }));
     expect(within(dialog).getByLabelText('Date')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /best time/ })).toBeNull();
+  });
+});
+
+describe('next free posting time', () => {
+  const everyDay = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, time: '12:00' }));
+
+  it('offers the first time of the posting schedule the account does not use yet', async () => {
+    const api = server();
+    // The account already has a post at the first upcoming time: the next one is offered.
+    const [first, second] = upcomingSlots(everyDay, 'UTC', new Date());
+    setupComposerApi({
+      accounts: accounts(),
+      routes: {
+        ...api.routes,
+        'GET /workspaces': () =>
+          jsonResponse(200, { items: [workspace('EDITOR', { postingSlots: everyDay })] }),
+        [`GET ${WS}/publish-jobs/calendar`]: () =>
+          jsonResponse(200, {
+            entries: [
+              {
+                id: 'd1',
+                jobId: 'j1',
+                socialAccountId: ACCOUNT,
+                state: 'SCHEDULED',
+                at: first.instant.toISOString(),
+              },
+            ],
+            truncated: false,
+          }),
+      },
+    });
+    renderComposer();
+    await compose();
+    const dialog = await openPublish();
+    expect(within(dialog).queryByRole('button', { name: /Next free posting time/ })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Schedule/ }));
+    const label = slotLabel(second);
+    const button = await within(dialog).findByRole('button', {
+      name: `Next free posting time (${label})`,
+    });
+    await userEvent.click(button);
+    expect(within(dialog).getByLabelText('Date')).toHaveValue(second.date);
+    expect(within(dialog).getByLabelText('Time')).toHaveValue('12:00');
+    expect(
+      within(dialog).getByRole('button', { name: `Your next free posting time: ${label}` }),
+    ).toBeDisabled();
+  });
+
+  it('offers nothing without a posting schedule', async () => {
+    const api = server();
+    setupComposerApi({ accounts: accounts(), routes: api.routes });
+    renderComposer();
+    await compose();
+    const dialog = await openPublish();
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Schedule/ }));
+    expect(within(dialog).getByLabelText('Date')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /posting time/ })).toBeNull();
   });
 });
 

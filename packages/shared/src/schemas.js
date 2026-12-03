@@ -27,6 +27,8 @@ export const LIMITS = Object.freeze({
   ACCOUNT_ACCESS_MAX: 500,
   /** Maximum items in one bulk request (accounts, members, connections). */
   BULK_MAX: 200,
+  /** Posting schedule: at most this many weekly posting times (8 a day). */
+  POSTING_SLOTS_MAX: 56,
 });
 
 export const RESERVED_SLUGS = Object.freeze([
@@ -159,11 +161,38 @@ export const createWorkspaceSchema = z.strictObject({
   timezone: timeZoneSchema.optional(),
 });
 
+/** Monday = 0 … Sunday = 6, as everywhere in SocialHub's calendar and best-time code. */
+export const POSTING_WEEKDAYS = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
+
+/** One weekly posting time, in the workspace time zone: `{ weekday, time: 'HH:mm' }`. */
+export const postingSlotSchema = z.strictObject({
+  weekday: z.int().min(0).max(6),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: 'Use a time like 09:30' }),
+});
+
+const slotKey = (slot) => `${slot.weekday}-${slot.time}`;
+
+/**
+ * The workspace's weekly posting schedule. Duplicates are dropped and the slots are kept in
+ * week order (Monday first, then by time), so the same schedule is always stored the same way.
+ */
+export const postingSlotsSchema = z
+  .array(postingSlotSchema)
+  .max(LIMITS.POSTING_SLOTS_MAX, {
+    error: `Use at most ${LIMITS.POSTING_SLOTS_MAX} posting times`,
+  })
+  .transform((slots) =>
+    [...new Map(slots.map((slot) => [slotKey(slot), slot])).values()].sort(
+      (a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time),
+    ),
+  );
+
 export const updateWorkspaceSchema = z
   .strictObject({
     name: workspaceNameSchema.optional(),
     slug: slugSchema.optional(),
     timezone: timeZoneSchema.optional(),
+    postingSlots: postingSlotsSchema.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { error: 'Provide at least one field to update' });
 

@@ -21,6 +21,8 @@ import {
   statusNotices,
 } from './labels.js';
 import { useBestTimeSuggestion } from './bestTime.js';
+import { useNextPostingSlot } from './postingSlots.js';
+import { useOptionalWorkspace } from '../../context/WorkspaceContext.jsx';
 import { defaultTimeZone, resolveSchedule, suggestedSchedule } from './schedule.js';
 import { useIdempotencyKeys } from './useIdempotencyKeys.js';
 import { useCreatePublishJob, usePublishingStatus } from './usePublishing.js';
@@ -139,6 +141,11 @@ export function ComposerPublishDialog({
   });
   const bestTime = useBestTimeSuggestion(workspaceId, defaultTimeZone(workspaceTimeZone), {
     now: new Date(now),
+  });
+  const nextSlot = useNextPostingSlot(useOptionalWorkspace()?.workspace, {
+    accountIds: accounts.map((account) => account.id),
+    now: new Date(now),
+    enabled: when === 'schedule',
   });
   const [scheduleTouched, setScheduleTouched] = useState(false);
   const [step, setStep] = useState('idle'); // idle | saving | sending
@@ -523,6 +530,7 @@ export function ComposerPublishDialog({
           workspaceTimeZone={workspaceTimeZone}
           simulated={simulated}
           suggestion={bestTime}
+          slot={nextSlot}
         />
 
         {offerGroups && (

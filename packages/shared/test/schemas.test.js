@@ -110,3 +110,34 @@ describe('membership schemas', () => {
     ).toBe(false);
   });
 });
+
+describe('posting schedule', () => {
+  it('keeps slots in week order without duplicates', () => {
+    const result = updateWorkspaceSchema.parse({
+      postingSlots: [
+        { weekday: 6, time: '09:00' },
+        { weekday: 0, time: '18:00' },
+        { weekday: 0, time: '08:30' },
+        { weekday: 6, time: '09:00' },
+      ],
+    });
+    expect(result.postingSlots).toEqual([
+      { weekday: 0, time: '08:30' },
+      { weekday: 0, time: '18:00' },
+      { weekday: 6, time: '09:00' },
+    ]);
+    expect(updateWorkspaceSchema.parse({ postingSlots: [] }).postingSlots).toEqual([]);
+  });
+
+  it('refuses impossible days and times', () => {
+    for (const slot of [
+      { weekday: -1, time: '10:00' },
+      { weekday: 1.5, time: '10:00' },
+      { weekday: 1, time: '10:60' },
+      { weekday: 1, time: '10:00:00' },
+      { weekday: 1 },
+    ]) {
+      expect(updateWorkspaceSchema.safeParse({ postingSlots: [slot] }).success).toBe(false);
+    }
+  });
+});

@@ -25,6 +25,22 @@ const workspaceSchema = new mongoose.Schema(
       default: WORKSPACE_PUBLISHING_MODES.SIMULATED,
     },
     publishingModeChangedAt: { type: Date },
+    /**
+     * Weekly posting times (workspace time zone), Monday = 0. Only a suggestion for people
+     * scheduling posts ("Next free posting time"): nothing is ever published because of it.
+     */
+    postingSlots: {
+      type: [
+        new mongoose.Schema(
+          {
+            weekday: { type: Number, required: true, min: 0, max: 6 },
+            time: { type: String, required: true, match: /^([01]\d|2[0-3]):[0-5]\d$/ },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
     publishingModeChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },
