@@ -54,6 +54,7 @@ import { KeywordEditor } from './components/text/KeywordEditor.jsx';
 import { useAccountPresets } from './hooks/useAccountPresets.js';
 import { useCaptionTemplates } from './hooks/useCaptionTemplates.js';
 import { useComposerDefaults } from './hooks/useComposerDefaults.js';
+import { useDraftParam } from './hooks/useDraftParam.js';
 import { usePlannedDate } from './hooks/usePlannedDate.js';
 import { useLocalAutosave } from './hooks/useLocalAutosave.js';
 import { useMediaManager } from './hooks/useMediaManager.js';
@@ -269,6 +270,7 @@ function Composer() {
   const [mediaAnnouncement, setMediaAnnouncement] = useState('');
   const [publishOpen, setPublishOpen] = useState(false);
   const { plannedDate, forget: forgetPlannedDate } = usePlannedDate();
+  const { draftId: requestedDraftId, forget: forgetRequestedDraft } = useDraftParam();
   /** "More options" (hashtags, first comment, keywords): null = follow the content. */
   const [moreChoice, setMoreChoice] = useState(null);
   /** The job created by the last Publish, shown with its live per-account status. */
@@ -313,6 +315,20 @@ function Composer() {
   useEffect(() => {
     if (savedDefaults && !linkedDraft) dispatch(composerActions.applyDefaults(savedDefaults));
   }, [savedDefaults, linkedDraft, state.revision, state.appliedDefaults]);
+  // `?draft=<id>` (a copy made by "Post again"): opened once the accounts have loaded.
+  const openDraft = server.open;
+  const serverAvailable = server.available;
+  useEffect(() => {
+    if (!requestedDraftId || !serverAvailable || !accountsReady) return;
+    forgetRequestedDraft();
+    openDraft(requestedDraftId).catch((err) =>
+      toast.error(
+        err?.message
+          ? `The draft could not be opened: ${err.message}`
+          : 'The draft could not be opened',
+      ),
+    );
+  }, [requestedDraftId, serverAvailable, accountsReady, openDraft, forgetRequestedDraft]);
   const canPublishRole = can(PERMISSIONS.CONTENT_PUBLISH);
   const publishingStatus = usePublishingStatus(workspace.id, {
     enabled: canPublishRole && server.available,

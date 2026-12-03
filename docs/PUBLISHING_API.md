@@ -140,6 +140,7 @@ All under `/api/v1/workspaces/:workspaceId`, with the usual error shape
 | GET    | `/publish-jobs?status=&order=&cursor=&limit=`             | `content:read`    | Newest first, or `order=scheduled`; `limit` ≤ 50 |
 | GET    | `/publish-jobs/:jobId`                                    | `content:read`    | One job with its destinations                    |
 | POST   | `/publish-jobs`                                           | `content:publish` | Create a job                                     |
+| POST   | `/publish-jobs/:jobId/copy`                               | `content:create`  | "Post again": copies the post into a new draft   |
 | PATCH  | `/publish-jobs/:jobId/schedule`                           | `content:publish` | Moves a scheduled job to another time            |
 | POST   | `/publish-jobs/:jobId/cancel`                             | `content:publish` | Cancels every destination that is still waiting  |
 | POST   | `/publish-jobs/:jobId/destinations/:destinationId/cancel` | `content:publish` | Cancels one waiting destination                  |
@@ -153,6 +154,14 @@ entry is one destination placed at `completedAt` (published, failed or cancelled
 account name, state, a 120-character caption preview, media count and, for real posts, the
 link. Hidden jobs are left out exactly as in the list; at most 500 entries (`truncated`). The
 Posts screen shows it under **Calendar**, in the workspace time zone.
+
+**Post again** (added 2026-12-03): `POST /publish-jobs/:jobId/copy` makes a new composer
+draft from a job the member can see: caption, per-platform captions, hashtags, first comment,
+files, the source draft's keywords and the accounts it went to. Files deleted since, and
+accounts that were removed or that the member cannot use, are left out and counted in
+`omitted: { media, accounts }`. Answers `201 { contentPackage, omitted }`. Nothing is published.
+The post details on the Posts screen offer it as **Post again**, which opens the copy in the
+composer (`/compose?draft=<id>`).
 
 The public `GET /api/v1/health` only says whether the API and its database are up.
 Server-wide queue counts and worker numbers are on `GET /api/v1/health/details`, which answers

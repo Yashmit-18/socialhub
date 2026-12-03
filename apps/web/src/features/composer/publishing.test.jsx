@@ -561,3 +561,36 @@ describe('planning a post for a day, and my best time', () => {
     expect(within(dialog).queryByRole('button', { name: /best time/ })).toBeNull();
   });
 });
+
+describe('opening a copy made by "Post again"', () => {
+  it('opens the draft named in the address, then forgets it', async () => {
+    const api = server();
+    setupComposerApi({
+      accounts: accounts(),
+      routes: {
+        ...api.routes,
+        [`GET ${PACKAGES}/${ID}`]: () =>
+          jsonResponse(200, {
+            contentPackage: {
+              id: ID,
+              status: 'DRAFT',
+              version: 1,
+              caption: 'Weekend sale',
+              platformCaptions: {},
+              hashtags: [],
+              hashtagPlacement: 'CAPTION',
+              keywords: [],
+              firstComment: '',
+              media: [],
+              targetAccountIds: [ACCOUNT],
+              updatedAt: new Date().toISOString(),
+            },
+          }),
+      },
+    });
+    const { router } = renderComposer(`/w/acme/compose?draft=${ID}`);
+    await waitFor(() => expect(captionBox()).toHaveValue('Weekend sale'));
+    expect(screen.getByRole('checkbox', { name: /Acme Store/ })).toBeChecked();
+    expect(router.state.location.search).toBe('');
+  });
+});

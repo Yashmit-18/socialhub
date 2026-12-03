@@ -98,6 +98,26 @@ export function mountPublishingRoutes(scoped, { sensitiveLimiter = passThrough }
     },
   );
 
+  // "Post again": copies a post into a new draft (nothing is published).
+  scoped.post(
+    '/publish-jobs/:jobId/copy',
+    requirePermission(PERMISSIONS.CONTENT_CREATE),
+    validate({ params: jobParams, body: noBody.optional() }),
+    async (req, res) => {
+      res
+        .status(201)
+        .json(
+          await publishing.copyJobToDraft(
+            req.workspace,
+            req.membership,
+            req.user,
+            req.valid.params.jobId,
+            clientContext(req),
+          ),
+        );
+    },
+  );
+
   scoped.get('/publish-jobs/:jobId', read, validate({ params: jobParams }), async (req, res) => {
     res.json(await publishing.getJob(req.workspace, req.membership, req.valid.params.jobId));
   });

@@ -5,6 +5,7 @@
 import { ACTIVE_JOB_STATUSES, PUBLISHING_API_ERRORS, PUBLISH_JOB_STATUS } from '@socialhub/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
+import { composerDraftsQueryKey } from '../composer/hooks/useServerDraft.js';
 
 /** How often lists refresh while something is being sent, or is about to be. */
 export const LIVE_INTERVAL_MS = 4_000;
@@ -252,6 +253,19 @@ export function useCancelJob(workspaceId) {
   return useMutation({
     mutationFn: ({ jobId }) => api.post(`${base(workspaceId)}/publish-jobs/${jobId}/cancel`),
     onSuccess: (data) => refresh(data.publishJob),
+  });
+}
+
+/**
+ * "Post again": `mutate({ jobId })` copies a post into a new team draft. Resolves to
+ * `{ contentPackage, omitted: { media, accounts } }`; nothing is published.
+ */
+export function useCopyJobToDraft(workspaceId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ jobId }) => api.post(`${base(workspaceId)}/publish-jobs/${jobId}/copy`),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: composerDraftsQueryKey(workspaceId) }),
   });
 }
 

@@ -20,6 +20,8 @@ import { isMonth } from './calendar.js';
 import { CalendarView } from './CalendarView.jsx';
 import { JobDetailsModal } from './JobDetailsModal.jsx';
 import { JobList } from './JobList.jsx';
+import { PostAgainButton } from './PostAgainButton.jsx';
+import { getComposerCapabilities } from '../composer/services/capabilities.js';
 import { PublishDraftDialog } from './PublishDraftDialog.jsx';
 import { RescheduleDialog } from './RescheduleDialog.jsx';
 import { Notice, StatusBanner } from './StatusBanner.jsx';
@@ -96,6 +98,12 @@ export default function PublishingPage() {
   const { workspace, can } = useWorkspace();
   const allowed = can(PERMISSIONS.CONTENT_READ);
   const canAct = can(PERMISSIONS.CONTENT_PUBLISH);
+  const composeHref = can(PERMISSIONS.CONTENT_CREATE) ? `/w/${workspace.slug}/compose` : null;
+  // "Post again" makes a team draft, so it needs team drafts on this site.
+  const postAgain = (job) =>
+    composeHref && getComposerCapabilities().serverDrafts ? (
+      <PostAgainButton workspaceId={workspace.id} composeHref={composeHref} job={job} />
+    ) : null;
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = tabFromParam(searchParams.get('tab'));
@@ -196,7 +204,7 @@ export default function PublishingPage() {
           month={month}
           onMonthChange={(next) => setParam('month', next)}
           onOpen={(entry) => setCalendarJobId(entry.jobId)}
-          composeHref={can(PERMISSIONS.CONTENT_CREATE) ? `/w/${workspace.slug}/compose` : null}
+          composeHref={composeHref}
         />
       ) : (
         <>
@@ -240,6 +248,7 @@ export default function PublishingPage() {
           workspaceId={workspace.id}
           jobId={calendarJobId}
           canAct={canAct}
+          footerExtra={postAgain({ id: calendarJobId })}
           timeZone={workspace.timezone}
           onReschedule={(job) => {
             setCalendarJobId(null);
@@ -254,6 +263,7 @@ export default function PublishingPage() {
           workspaceId={workspace.id}
           job={openJob}
           canAct={canAct}
+          footerExtra={postAgain(openJob)}
           timeZone={workspace.timezone}
           onReschedule={(job) => {
             setOpenJob(null);

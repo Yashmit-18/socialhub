@@ -19,6 +19,7 @@ import {
   UNCERTAIN_PUBLISH_ERROR_CODES,
   WORKSPACE_PUBLISHING_MODES,
   composeCaption,
+  contentPackageInputSchema,
   deriveJobStatus,
   emptyDestinationCounts,
   hasPermission,
@@ -54,6 +55,8 @@ import {
   restrictedAccountIds,
   targetsAreVisible,
 } from '../contentPackages/contentAccess.js';
+import { createDraft } from '../contentPackages/contentPackage.service.js';
+import { hiddenMediaIds } from '../media/media.service.js';
 import { accessibleAccountFilter } from '../socialAccounts/socialAccount.service.js';
 import { facebookPostActions } from './adapters/facebookPage.js';
 import { PublishError } from './publishError.js';
@@ -733,6 +736,83 @@ export async function listJobs(workspace, membership, { status, order, cursor, l
 
 export async function getJob(workspace, membership, jobId) {
   return { publishJob: await presentOne(workspace, membership, jobId) };
+}
+
+/**
+ * "Post again": a new composer draft with the content of a post the member can see (caption,
+ * per-platform captions, hashtags, first comment, files and the accounts it went to). Only what
+ * can still be used is copied: files that were deleted since, and accounts that were removed or
+ * that the member cannot use, are left out and counted in `omitted`. Nothing is published.
+ */
+export async function copyJobToDraft(workspace, membership, actor, jobId, context) {
+  const job = await loadJob(workspace, membership, jobId);
+  const content = job.content.toObject?.() ?? job.content;
+
+  const destinationAccounts = [
+    ...new Set(
+      (
+        await PublishDestination.find({ workspace: workspace._id, job: job._id }).select(
+          'socialAccount',
+        )
+      ).map((d) => String(d.socialAccount)),
+    ),
+  ];
+  const usableAccounts = destinationAccounts.length
+    ? new Set(
+        (
+          await SocialAccount.find({
+            $and: [accessibleAccountFilter(membership), { _id: { $in: destinationAccounts } }],
+          }).select('_id')
+        ).map((row) => String(row._id)),
+      )
+    : new Set();
+  const targetAccountIds = destinationAccounts.filter((id) => usableAccounts.has(id));
+
+  const mediaIds = content.media.map((m) => String(m.media));
+  let usableMedia = new Set();
+  if (mediaIds.length) {
+    const ready = (
+      await MediaAsset.find({
+        workspace: workspace._id,
+        _id: { $in: mediaIds },
+        status: { $in: [MEDIA_STATUS.READY, MEDIA_STATUS.PROCESSING] },
+      }).select('_id')
+    ).map((row) => String(row._id));
+    const hidden = new Set((await hiddenMediaIds(workspace, membership, actor, ready)).map(String));
+    usableMedia = new Set(ready.filter((id) => !hidden.has(id)));
+  }
+  const media = content.media
+    .filter((m) => usableMedia.has(String(m.media)))
+    .map((m) => ({ mediaId: String(m.media), altText: m.altText ?? '' }));
+
+  // Internal keywords live on the draft the post was made from, not on the post itself.
+  const original = await ContentPackage.findOne({
+    _id: job.contentPackage,
+    workspace: workspace._id,
+  }).select('keywords');
+
+  const platformCaptions = {};
+  for (const [platform, caption] of Object.entries(content.platformCaptions ?? {})) {
+    if (typeof caption === 'string') platformCaptions[platform] = caption;
+  }
+  const input = contentPackageInputSchema.parse({
+    caption: content.caption ?? '',
+    platformCaptions,
+    hashtags: content.hashtags ?? [],
+    ...(content.hashtagPlacement ? { hashtagPlacement: content.hashtagPlacement } : {}),
+    keywords: original?.keywords ?? [],
+    firstComment: content.firstComment ?? '',
+    media,
+    targetAccountIds,
+  });
+  const { contentPackage } = await createDraft(workspace, membership, actor, input, context);
+  return {
+    contentPackage,
+    omitted: {
+      media: content.media.length - media.length,
+      accounts: destinationAccounts.length - targetAccountIds.length,
+    },
+  };
 }
 
 export async function getSummary(

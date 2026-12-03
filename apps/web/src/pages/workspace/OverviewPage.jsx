@@ -2,6 +2,7 @@ import { PERMISSIONS, PUBLISH_JOB_STATUS } from '@socialhub/shared';
 import {
   BarChart3,
   CalendarClock,
+  CalendarPlus,
   CircleX,
   Megaphone,
   Plug,
@@ -19,12 +20,19 @@ import { QuickActions } from '../../features/home/QuickActions.jsx';
 import { RECENT_POSTS_LIMIT, RecentPosts } from '../../features/home/RecentPosts.jsx';
 import { YourPages } from '../../features/home/YourPages.jsx';
 import { useSharingTasks } from '../../features/groups/api.js';
-import { usePublishJobSummary } from '../../features/publishing/usePublishing.js';
+import { addDays, startOfDay, todayIn } from '../../features/publishing/calendar.js';
+import { defaultTimeZone } from '../../features/publishing/schedule.js';
+import {
+  usePublishCalendar,
+  usePublishJobSummary,
+} from '../../features/publishing/usePublishing.js';
 import { useAccountSummary, useSocialAccounts } from '../../lib/queries.js';
 import { firstName, greeting } from '../../lib/utils.js';
 
 /** How far back the home screen looks for posts that failed. */
 const RECENT_DAYS = 7;
+/** How far ahead the home screen looks for scheduled posts. */
+const AHEAD_DAYS = 7;
 
 /**
  * The workspace home: a greeting with one main button, big quick actions, the member's Pages,
@@ -60,6 +68,20 @@ export default function OverviewPage() {
     { sortBy: 'publishedAt', sortOrder: 'desc', limit: RECENT_POSTS_LIMIT },
     { enabled: canInsights },
   );
+
+  // Posts planned for the coming week (from the start of today, in the workspace time zone).
+  const timeZone = defaultTimeZone(workspace.timezone);
+  const today = todayIn(timeZone);
+  const upcoming = usePublishCalendar(workspace.id, {
+    from: startOfDay(today, timeZone),
+    to: startOfDay(addDays(today, AHEAD_DAYS + 1), timeZone),
+    enabled: canRead && canCreate,
+  });
+  const hasPages = (accounts.data ?? []).length > 0;
+  const nothingPlanned =
+    hasPages &&
+    upcoming.data &&
+    !upcoming.data.entries.some((entry) => entry.state === 'SCHEDULED');
 
   const counts = jobs.data?.counts;
   const scheduled = counts?.[PUBLISH_JOB_STATUS.SCHEDULED] ?? 0;
@@ -147,6 +169,15 @@ export default function OverviewPage() {
       tone: 'warning',
       text: 'Couldn’t check your posts for problems',
       onRetry: recentJobs.refetch,
+    },
+    nothingPlanned && {
+      key: 'plan',
+      icon: CalendarPlus,
+      tone: 'info',
+      text: `Nothing is scheduled for the next ${AHEAD_DAYS} days`,
+      note: 'Plan a few posts ahead so your Pages stay active, even on busy days.',
+      to: `${base}/publishing?view=calendar`,
+      linkLabel: 'Plan posts',
     },
     toShare > 0 && {
       key: 'groups',

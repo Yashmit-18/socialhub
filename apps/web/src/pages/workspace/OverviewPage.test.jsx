@@ -59,6 +59,9 @@ function setup({
   accountList,
   postList,
   jobSummary,
+  upcoming = [
+    { id: 'u1', state: 'SCHEDULED', at: new Date(Date.now() + 86_400_000).toISOString() },
+  ],
 } = {}) {
   const fb = accounts.filter((a) => a.platform === 'FACEBOOK_PAGE').length;
   return mockFetch({
@@ -106,6 +109,8 @@ function setup({
         pages: 1,
         counts: { open: tasks, done: 0, skipped: 0, total: tasks },
       }),
+    'GET /workspaces/w1/publish-jobs/calendar': () =>
+      jsonResponse(200, { entries: upcoming, truncated: false }),
     'GET /workspaces/w1/analytics/posts': postList ?? (() => jsonResponse(200, postsPage(posts))),
   });
 }
@@ -386,6 +391,29 @@ describe('Home: needs attention', () => {
       'href',
       '/w/acme/groups',
     );
+  });
+
+  it('suggests planning ahead when nothing is scheduled for the coming week', async () => {
+    const mock = setup({ upcoming: [] });
+    renderApp('/w/acme');
+
+    const plan = await screen.findByTestId('attention-plan');
+    expect(plan).toHaveTextContent('Nothing is scheduled for the next 7 days');
+    expect(within(plan).getByRole('link', { name: /Plan posts/ })).toHaveAttribute(
+      'href',
+      '/w/acme/publishing?view=calendar',
+    );
+    const call = mock.calls.find((c) => c.key === 'GET /workspaces/w1/publish-jobs/calendar');
+    const from = new Date(call.url.searchParams.get('from'));
+    const to = new Date(call.url.searchParams.get('to'));
+    expect((to - from) / 86_400_000).toBe(8);
+  });
+
+  it('does not suggest planning to a viewer, or without Pages', async () => {
+    setup({ role: 'VIEWER', upcoming: [] });
+    renderApp('/w/acme');
+    await screen.findAllByTestId('home-page-card');
+    expect(screen.queryByTestId('attention-plan')).toBeNull();
   });
 
   it('asks a viewer to contact an admin to reconnect', async () => {
