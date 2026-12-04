@@ -173,6 +173,33 @@ where none of the chosen accounts already has a post within 30 minutes. Failed a
 posts don't count, and the check uses the calendar endpoint. A slot only fills in the date and
 time: nothing is ever published because of one. Settings › Posting schedule edits them.
 
+**Bulk upload** (added 2026-12-04, website only): **Bulk upload** on the Posts screen
+schedules up to 50 text posts to Facebook Pages from one CSV file.
+
+- **File format:** the columns are `date`, `time` and `caption`, in any order and any case;
+  other columns are ignored.
+  - Dates can be `2026-12-24`, or day first as `24/12/2026`.
+  - Times can be `18:30` or `6:30 PM`, in the workspace time zone.
+  - Semicolon-separated files and Excel's byte-order mark are accepted.
+- **Checks first:** every row is checked and shown before anything is created. Rows with a
+  problem are skipped and the reason is shown.
+- **How each post is made:** each remaining row becomes a team draft (`POST /content-packages`)
+  and is then scheduled (`POST /publish-jobs`), to the Pages ticked in the dialog.
+- **Sending:** the posts are sent one after the other. Each has its own idempotency key and keeps
+  its draft, so trying again after a refusal never creates a post twice.
+- **Real workspaces:** a live workspace needs the same real-post confirmation as the composer.
+- **Instagram:** Instagram is not offered, because it needs a photo or video.
+
+**Moving a post on the calendar** (added 2026-12-04, website only): people with
+`content:publish` can drag a scheduled post to another day in the Calendar view.
+
+- **What moves:** the whole job moves (`PATCH /publish-jobs/:jobId/schedule`), keeping its time
+  of day in the workspace time zone. All accounts of that post move together, as with
+  **Change time**.
+- **Where it can go:** only future days accept a drop, and the server checks the new time again.
+- **Undo:** the confirmation offers **Undo**, which moves the post back to its old time.
+- **Keyboard:** keyboard users use **Change time** in the post's details.
+
 The public `GET /api/v1/health` only says whether the API and its database are up.
 Server-wide queue counts and worker numbers are on `GET /api/v1/health/details`, which answers
 only with `Authorization: Bearer <HEALTH_DETAILS_TOKEN>` (set in `apps/api/.env`; without it

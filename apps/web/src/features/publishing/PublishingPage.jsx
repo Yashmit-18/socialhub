@@ -1,5 +1,5 @@
 import { PERMISSIONS, PUBLISHING_MODES } from '@socialhub/shared';
-import { CalendarDays, List, Send } from 'lucide-react';
+import { CalendarDays, FileSpreadsheet, List, Send } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PageHeader } from '../../components/layout/AppShell.jsx';
@@ -22,6 +22,7 @@ import { JobDetailsModal } from './JobDetailsModal.jsx';
 import { JobList } from './JobList.jsx';
 import { PostAgainButton } from './PostAgainButton.jsx';
 import { getComposerCapabilities } from '../composer/services/capabilities.js';
+import { BulkUploadDialog } from './BulkUploadDialog.jsx';
 import { PublishDraftDialog } from './PublishDraftDialog.jsx';
 import { RescheduleDialog } from './RescheduleDialog.jsx';
 import { Notice, StatusBanner } from './StatusBanner.jsx';
@@ -114,6 +115,7 @@ export default function PublishingPage() {
   const [openJob, setOpenJob] = useState(null);
   const [rescheduling, setRescheduling] = useState(null);
   const [draftDialogOpen, setDraftDialogOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const status = usePublishingStatus(workspace.id, { enabled: allowed });
   const jobs = usePublishJobs(workspace.id, tab.statuses, {
@@ -162,10 +164,19 @@ export default function PublishingPage() {
         description="Everything you published or scheduled, and how it went on each account."
         actions={
           canPublishNow && (
-            <Button onClick={() => setDraftDialogOpen(true)}>
-              <Send className="h-4 w-4" aria-hidden="true" />
-              Publish a draft
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {/* Bulk upload saves each row as a team draft first. */}
+              {composeHref && getComposerCapabilities().serverDrafts && (
+                <Button variant="secondary" onClick={() => setBulkOpen(true)}>
+                  <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                  Bulk upload
+                </Button>
+              )}
+              <Button onClick={() => setDraftDialogOpen(true)}>
+                <Send className="h-4 w-4" aria-hidden="true" />
+                Publish a draft
+              </Button>
+            </div>
           )
         }
       />
@@ -205,6 +216,7 @@ export default function PublishingPage() {
           onMonthChange={(next) => setParam('month', next)}
           onOpen={(entry) => setCalendarJobId(entry.jobId)}
           composeHref={composeHref}
+          canReschedule={canAct}
         />
       ) : (
         <>
@@ -279,6 +291,14 @@ export default function PublishingPage() {
           job={rescheduling}
           workspaceTimeZone={workspace.timezone}
           onClose={() => setRescheduling(null)}
+        />
+      )}
+      {bulkOpen && (
+        <BulkUploadDialog
+          workspaceId={workspace.id}
+          workspaceTimeZone={workspace.timezone}
+          simulatedMode={simulatedMode}
+          onClose={() => setBulkOpen(false)}
         />
       )}
       {draftDialogOpen && (

@@ -1,15 +1,17 @@
 // The posts calendar: date helpers, and the Calendar view of the Posts page with the API
 // mocked by fetch. Nothing here talks to a real server or to Meta.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceProvider } from '../../context/WorkspaceContext.jsx';
 import { setAccessToken } from '../../lib/api.js';
 import { jsonResponse, mockFetch } from '../../test/fetchMock.js';
 import {
   addDays,
+  dayTitle,
   entriesByDay,
   gridRange,
   isMonth,
@@ -220,5 +222,116 @@ describe('the Calendar view of the Posts page', () => {
     // The first cell of the grid is always before today.
     await user.click(screen.getAllByRole('button', { name: /no posts$/ })[0]);
     expect(screen.queryByRole('link', { name: 'Plan a post for this day' })).toBeNull();
+  });
+});
+
+describe('moving a scheduled post by dragging it', () => {
+  // Next month, so both days are always in the future.
+  const nextMonth = shiftMonth(new Date().toISOString().slice(0, 7), 1);
+  const from = `${nextMonth}-10`;
+  const to = `${nextMonth}-12`;
+  const scheduled = entry({
+    id: 'd2',
+    jobId: 'j2',
+    state: 'SCHEDULED',
+    timeKind: 'scheduled',
+    at: `${from}T18:00:00.000Z`,
+    captionPreview: 'Weekend offer',
+  });
+
+  function renderMonth(entries, role = 'OWNER') {
+    const mock = mockFetch({
+      [`GET ${BASE}/publishing/status`]: () => jsonResponse(200, status()),
+      [`GET ${BASE}/publish-jobs/summary`]: () => jsonResponse(200, summary()),
+      [CALENDAR]: () => jsonResponse(200, { entries, truncated: false }),
+      [`PATCH ${BASE}/publish-jobs/j2/schedule`]: (req) =>
+        jsonResponse(200, {
+          publishJob: job({ id: 'j2', scheduledAt: JSON.parse(req.init.body).scheduledAt }),
+        }),
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/w/:slug/publishing',
+          element: (
+            <WorkspaceProvider workspace={workspace(role)}>
+              <PublishingPage />
+            </WorkspaceProvider>
+          ),
+        },
+      ],
+      { initialEntries: [`/w/acme/publishing?view=calendar&month=${nextMonth}`] },
+    );
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    return mock;
+  }
+
+  const cell = (day) =>
+    screen.getByRole('button', { name: new RegExp(`^${dayTitle(day)},`) }).parentElement;
+  const dataTransfer = () => {
+    const data = new Map();
+    return {
+      types: [],
+      setData(type, value) {
+        data.set(type, value);
+        this.types.push(type);
+      },
+      getData: (type) => data.get(type) ?? '',
+      effectAllowed: 'none',
+      dropEffect: 'none',
+    };
+  };
+
+  it('moves the post to the day it is dropped on, at the same time, with an undo', async () => {
+    const mock = renderMonth([scheduled]);
+    await screen.findByText(/1 post this month/);
+    const chip = within(cell(from)).getByTitle('Drag to another day to move this post');
+    const transfer = dataTransfer();
+    fireEvent.dragStart(chip, { dataTransfer: transfer });
+    fireEvent.dragOver(cell(to), { dataTransfer: transfer });
+    fireEvent.drop(cell(to), { dataTransfer: transfer });
+
+    await waitFor(() => expect(mock.count(`PATCH ${BASE}/publish-jobs/j2/schedule`)).toBe(1));
+    const sent = mock.calls.find((c) => c.key === `PATCH ${BASE}/publish-jobs/j2/schedule`);
+    expect(JSON.parse(sent.init.body)).toEqual({ scheduledAt: `${to}T18:00:00.000Z` });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [message, options] = toast.success.mock.calls.at(-1);
+    expect(message).toMatch(/^Moved to /);
+    expect(options.action.label).toBe('Undo');
+
+    // Undo puts it back at the old time.
+    options.action.onClick();
+    await waitFor(() => expect(mock.count(`PATCH ${BASE}/publish-jobs/j2/schedule`)).toBe(2));
+    expect(
+      JSON.parse(
+        mock.calls.filter((c) => c.key === `PATCH ${BASE}/publish-jobs/j2/schedule`)[1].init.body,
+      ),
+    ).toEqual({ scheduledAt: `${from}T18:00:00.000Z` });
+  });
+
+  it('does not move a post dropped on its own day, and only scheduled posts can be dragged', async () => {
+    const mock = renderMonth([scheduled, entry({ id: 'd9', at: `${from}T08:00:00.000Z` })]);
+    await screen.findByText(/2 posts this month/);
+    expect(within(cell(from)).getAllByTitle('Drag to another day to move this post')).toHaveLength(
+      1,
+    );
+    const transfer = dataTransfer();
+    fireEvent.dragStart(within(cell(from)).getByTitle('Drag to another day to move this post'), {
+      dataTransfer: transfer,
+    });
+    fireEvent.drop(cell(from), { dataTransfer: transfer });
+    expect(mock.count(`PATCH ${BASE}/publish-jobs/j2/schedule`)).toBe(0);
+  });
+
+  it('offers no dragging to people who cannot publish', async () => {
+    renderMonth([scheduled], 'VIEWER');
+    await screen.findByText(/1 post this month/);
+    expect(screen.queryByTitle('Drag to another day to move this post')).toBeNull();
+    expect(screen.queryByText('Drag a scheduled post to another day to move it.')).toBeNull();
   });
 });

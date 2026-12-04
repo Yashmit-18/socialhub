@@ -11,6 +11,9 @@ export function RealPostConfirmation({
   disabled,
   onChange,
   postCount = 1,
+  // How several posts are made, and when: video posts by default, bulk uploads say their own.
+  severalText = 'Each video is published as its own post',
+  scheduledText = ' at the time chosen above',
 }) {
   const several = postCount > 1;
   return (
@@ -21,9 +24,8 @@ export function RealPostConfirmation({
           : 'This creates a REAL public post.'}
       </p>
       <p className="mt-0.5">
-        {several ? 'Each video is published as its own post' : 'It is published'} on{' '}
-        {accountNames.join(', ')}
-        {scheduled ? ' at the time chosen above' : ' as soon as you confirm'}, and people can see{' '}
+        {several ? severalText : 'It is published'} on {accountNames.join(', ')}
+        {scheduled ? scheduledText : ' as soon as you confirm'}, and people can see{' '}
         {several ? 'them' : 'it'} there. SocialHub cannot delete {several ? 'them' : 'it'} for you
         afterwards.
       </p>
