@@ -13,6 +13,7 @@ import { api } from '../../lib/api.js';
 import { cn } from '../../lib/utils.js';
 import { composerActions } from '../composer/model/composerState.js';
 import { readyProvider } from './labels.js';
+import { PostIdeasDialog } from './PostIdeasDialog.jsx';
 import { useAiStatus } from './useAi.js';
 
 const GOALS = [
@@ -46,6 +47,7 @@ export function AiCaptionHelper({ state, dispatch, platform, pageName, className
   const { workspace, can } = useWorkspace();
   const status = useAiStatus(workspace.id);
   const [open, setOpen] = useState(false);
+  const [ideasOpen, setIdeasOpen] = useState(false);
   const [goal, setGoal] = useState(AI_ASSIST_GOALS.REACH);
   const improve = useMutation({
     mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/caption`, body),
@@ -100,6 +102,10 @@ export function AiCaptionHelper({ state, dispatch, platform, pageName, className
         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
         Improve with AI
       </Button>
+      <Button variant="ghost" size="sm" disabled={!provider} onClick={() => setIdeasOpen(true)}>
+        <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+        Get post ideas
+      </Button>
       {!provider ? (
         <span className="text-xs text-muted">
           {can(PERMISSIONS.AI_PROVIDERS_MANAGE)
@@ -107,9 +113,24 @@ export function AiCaptionHelper({ state, dispatch, platform, pageName, className
             : 'An owner or admin can switch this on in Settings › AI providers.'}
         </span>
       ) : (
-        !caption && <span className="text-xs text-muted">Write a caption first.</span>
+        !caption && (
+          <span className="text-xs text-muted">
+            Write a caption to improve it, or get ideas for a new post.
+          </span>
+        )
       )}
 
+      {ideasOpen && provider && (
+        <PostIdeasDialog
+          workspaceId={workspace.id}
+          provider={provider}
+          state={state}
+          dispatch={dispatch}
+          platform={platform}
+          pageName={pageName}
+          onClose={() => setIdeasOpen(false)}
+        />
+      )}
       {open && provider && (
         <Modal
           open

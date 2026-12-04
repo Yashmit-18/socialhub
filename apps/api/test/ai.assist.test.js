@@ -235,3 +235,73 @@ describe('a version for one Facebook Group', () => {
     expect(requests).toHaveLength(0);
   });
 });
+
+describe('post ideas', () => {
+  const ideas = (token, body = {}) => as(token).post(wsUrl('/ai/assist/ideas')).send(body);
+
+  it('returns ready-to-edit ideas with clean hashtags, and sends only the topic and context', async () => {
+    await geminiReady();
+    answerWith({
+      ideas: [
+        {
+          title: 'Behind the oven',
+          caption: 'Ever wondered when our bread is made? At [time] every morning! 🥖\n\n#bakery',
+          hashtags: ['#fresh bread', 'local'],
+          media: 'A short video of the baker at work',
+        },
+        { title: 'Empty', caption: '   ', hashtags: [], media: '' },
+        {
+          title: 'Ask followers',
+          caption: 'Sourdough or rye: which one is yours?',
+          hashtags: ['bread'],
+          media: 'Two loaves side by side',
+        },
+      ],
+    });
+    const res = await ideas(team.editor.token, {
+      topic: 'New sourdough this week',
+      goal: 'ENGAGEMENT',
+      pageName: 'Acme Bakery',
+      count: 3,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ provider: 'GEMINI', simulated: true });
+    // An idea without a caption is left out.
+    expect(res.body.ideas).toEqual([
+      {
+        title: 'Behind the oven',
+        caption: 'Ever wondered when our bread is made? At [time] every morning! 🥖',
+        hashtags: ['freshbread', 'local', 'bakery'],
+        media: 'A short video of the baker at work',
+      },
+      {
+        title: 'Ask followers',
+        caption: 'Sourdough or rye: which one is yours?',
+        hashtags: ['bread'],
+        media: 'Two loaves side by side',
+      },
+    ]);
+    const [request] = requests;
+    expect(request.prompt).toContain('Business or Page name: Acme Bakery');
+    expect(request.prompt).toContain('<topic>\nNew sourdough this week\n</topic>');
+    expect(request.prompt).toContain('Goal: get comments and conversation from followers');
+    expect(request.prompt).toContain('Number of ideas: 3');
+    expect(await AIExecution.countDocuments({ source: 'POST_IDEAS' })).toBe(1);
+  });
+
+  it('works without a topic, refuses bad counts and viewers, and says when nothing is usable', async () => {
+    await geminiReady();
+    answerWith({ ideas: [{ title: 'x', caption: 'A post', hashtags: [], media: '' }] });
+    const plain = await ideas(team.owner.token);
+    expect(plain.status).toBe(200);
+    expect(requests[0].prompt).toContain('No topic given');
+    expect((await ideas(team.owner.token, { count: 11 })).status).toBe(422);
+    expect((await ideas(team.owner.token, { count: 2 })).status).toBe(422);
+    expect((await ideas(team.viewer.token)).status).toBe(403);
+
+    answerWith({ ideas: [] });
+    const none = await ideas(team.owner.token);
+    expect(none.status).toBe(502);
+    expect(none.body.error.details.reason).toBe('UNUSABLE_ANSWER');
+  });
+});

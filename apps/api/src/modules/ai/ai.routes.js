@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   PERMISSIONS,
   aiCaptionAssistSchema,
+  aiPostIdeasSchema,
   aiExecutionQuerySchema,
   objectIdSchema,
   aiProviderFromSlug,
@@ -44,6 +45,16 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
     validate({ body: aiCaptionAssistSchema }),
     async (req, res) => {
       res.json(await assist.improveCaption(req.workspace, req.user, req.valid.body));
+    },
+  );
+
+  scoped.post(
+    '/ai/assist/ideas',
+    use,
+    requirePermission(PERMISSIONS.CONTENT_CREATE),
+    validate({ body: aiPostIdeasSchema }),
+    async (req, res) => {
+      res.json(await assist.suggestPostIdeas(req.workspace, req.user, req.valid.body));
     },
   );
 

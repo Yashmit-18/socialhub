@@ -48,6 +48,7 @@ import { ReadinessPanel } from './components/preview/ReadinessPanel.jsx';
 import { CaptionEditor } from './components/text/CaptionEditor.jsx';
 import { SavedCaptions } from './components/text/SavedCaptions.jsx';
 import { AiCaptionHelper } from '../ai/AiCaptionHelper.jsx';
+import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
 import { HashtagEditor } from './components/text/HashtagEditor.jsx';
@@ -685,6 +686,12 @@ function Composer() {
                 dispatch={dispatch}
                 {...aiContext(accounts, state.selectedAccountIds)}
                 className="mt-3"
+              />
+              <LinkTracking
+                state={state}
+                dispatch={dispatch}
+                campaign={workspace.slug}
+                className="mt-2"
               />
             </SubSection>
             <SubSection

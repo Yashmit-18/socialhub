@@ -95,6 +95,7 @@ connection test, with numbers only, never the text. The source is `CAPTION_ASSIS
 | Method | Path                                                       | Permission                          | Sends to the provider                                                   |
 | ------ | ---------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------- |
 | POST   | `/ai/assist/caption`                                       | `ai:use` + `content:create`         | the caption, the goal, the platform, the Page name, the chosen keywords |
+| POST   | `/ai/assist/ideas`                                         | `ai:use` + `content:create`         | the topic the person typed, the goal, the platform, the Page name       |
 | POST   | `/sharing-tasks/:taskId/ai-version` (workspace, not `/ai`) | `ai:use` + `sharing_tasks:complete` | the share's text, the group's name, category, topics and rules          |
 
 - **Improve with AI:** the body is `{ caption, goal: REACH|ENGAGEMENT|SALES, platform,
@@ -106,6 +107,12 @@ provider, model, simulated }`.
     and 3 tips.
   - The composer shows the suggestion, and the person picks what to use: the caption, the
     hashtags, the keywords, or all of them.
+- **Post ideas** (added 2026-12-04): **Get post ideas** in the composer. The body is
+  `{ topic?, goal, platform, pageName?, count: 3–10 }` and the answer is
+  `{ ideas: [{ title, caption, hashtags, media }] }`.
+  - Facts the business must fill in are written as `[placeholders]`.
+  - Ideas without a caption are dropped, and each idea has at most 5 hashtags.
+  - Picking an idea puts its caption and hashtags in the composer, with an Undo.
 - **Group version:** this works only for an open task that the person may work on. Assignment
   rules are the same as for completing the task.
   - It writes text for that group, following its rules, and saves it on the task as `message`

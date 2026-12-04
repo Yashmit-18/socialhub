@@ -46,6 +46,21 @@ afterEach(() => vi.unstubAllGlobals());
 function renderHelper({ role = 'EDITOR', aiStatus = status(), caption = 'we have bread' } = {}) {
   const mock = mockFetch({
     [`GET ${BASE}/ai/status`]: () => jsonResponse(200, aiStatus),
+    [`POST ${BASE}/ai/assist/ideas`]: () =>
+      jsonResponse(200, {
+        ideas: [
+          {
+            title: 'Behind the oven',
+            caption: 'Our bread is baked at [time] every morning.',
+            hashtags: ['bakery', 'bread'],
+            media: 'A short video of the baker',
+          },
+          { title: 'Ask followers', caption: 'Sourdough or rye?', hashtags: [], media: '' },
+        ],
+        provider: 'GEMINI',
+        model: 'gemini-3.5-flash',
+        simulated: false,
+      }),
     [`POST ${BASE}/ai/assist/caption`]: () =>
       jsonResponse(200, {
         suggestion,
@@ -60,7 +75,7 @@ function renderHelper({ role = 'EDITOR', aiStatus = status(), caption = 'we have
     <QueryClientProvider client={queryClient}>
       <WorkspaceProvider workspace={workspace(role)}>
         <AiCaptionHelper
-          state={{ caption, keywords: ['bread'] }}
+          state={{ caption, keywords: ['bread'], hashtags: ['bread'] }}
           dispatch={dispatch}
           platform="FACEBOOK_PAGE"
           pageName="Acme Bakery"
@@ -124,12 +139,55 @@ describe('Improve with AI', () => {
   it('needs a caption first', async () => {
     renderHelper({ caption: '  ' });
     expect(await screen.findByRole('button', { name: 'Improve with AI' })).toBeDisabled();
-    expect(screen.getByText('Write a caption first.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Write a caption to improve it, or get ideas for a new post.'),
+    ).toBeInTheDocument();
+    // Ideas need no caption.
+    expect(screen.getByRole('button', { name: 'Get post ideas' })).toBeEnabled();
   });
 
   it('is hidden while AI is off for the site, and for viewers', async () => {
     const { mock } = renderHelper({ aiStatus: status({ enabled: false, mode: 'DISABLED' }) });
     await waitFor(() => expect(mock.count(`GET ${BASE}/ai/status`)).toBe(1));
     expect(screen.queryByRole('button', { name: 'Improve with AI' })).toBeNull();
+  });
+
+  it('suggests post ideas and puts the chosen one in the post, with an undo', async () => {
+    const { toast } = await import('sonner');
+    const user = userEvent.setup();
+    const { mock, dispatch } = renderHelper({ caption: '' });
+    await user.click(await screen.findByRole('button', { name: 'Get post ideas' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Get post ideas' });
+    await user.type(
+      within(dialog).getByLabelText(/What's happening in your business/),
+      'New sourdough',
+    );
+    await user.click(within(dialog).getByRole('button', { name: /Suggest ideas/ }));
+    expect(await within(dialog).findByText('Behind the oven')).toBeInTheDocument();
+    expect(within(dialog).getByText('A short video of the baker')).toBeInTheDocument();
+    expect(
+      JSON.parse(mock.calls.find((c) => c.key === `POST ${BASE}/ai/assist/ideas`).init.body),
+    ).toEqual({
+      topic: 'New sourdough',
+      goal: 'REACH',
+      platform: 'FACEBOOK_PAGE',
+      pageName: 'Acme Bakery',
+      count: 6,
+    });
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Use the idea “Behind the oven”' }),
+    );
+    expect(dispatch).toHaveBeenCalledWith(
+      composerActions.setCaption('Our bread is baked at [time] every morning.'),
+    );
+    // "bread" is already in the post: only the new hashtag is added.
+    expect(dispatch).toHaveBeenCalledWith(composerActions.addHashtags(['bakery']));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const [, options] = toast.success.mock.calls.at(-1);
+    options.action.onClick();
+    expect(dispatch).toHaveBeenCalledWith(composerActions.setCaption(''));
+    expect(dispatch).toHaveBeenCalledWith(composerActions.removeHashtag('bakery'));
   });
 });

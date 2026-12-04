@@ -91,6 +91,8 @@ export const AI_EXECUTION_SOURCES = Object.freeze({
   CAPTION_ASSIST: 'CAPTION_ASSIST',
   /** A version of a post written for one Facebook Group (manual sharing task). */
   GROUP_VERSION: 'GROUP_VERSION',
+  /** "Get post ideas" in the composer: ready-to-edit post ideas for the business. */
+  POST_IDEAS: 'POST_IDEAS',
   STUDIO: 'STUDIO',
   WORKFLOW: 'WORKFLOW',
 });
@@ -192,6 +194,11 @@ export const AI_LIMITS = Object.freeze({
   ASSIST_HASHTAGS_MAX: 8,
   ASSIST_KEYWORDS_MAX: 8,
   ASSIST_TIPS_MAX: 3,
+  /** How many post ideas one request may ask for. */
+  ASSIST_IDEAS_MIN: 3,
+  ASSIST_IDEAS_MAX: 10,
+  /** Longest description of what the ideas should be about. */
+  ASSIST_TOPIC_MAX: 500,
   /** Longest page name or group detail passed along. */
   ASSIST_LABEL_MAX: 120,
 });
@@ -298,6 +305,22 @@ export const aiCaptionAssistSchema = z.strictObject({
   platform: z.enum(['FACEBOOK_PAGE', 'INSTAGRAM_ACCOUNT']).default('FACEBOOK_PAGE'),
   pageName: assistLabel,
   keywords: z.array(z.string().trim().min(1).max(60)).max(25).default([]),
+});
+
+/**
+ * POST /ai/assist/ideas: post ideas for the business. Only the topic the person typed, the
+ * goal, the platform and the Page name are sent to the provider.
+ */
+export const aiPostIdeasSchema = z.strictObject({
+  topic: z
+    .string()
+    .trim()
+    .max(L.ASSIST_TOPIC_MAX, { error: `Use at most ${L.ASSIST_TOPIC_MAX} characters` })
+    .default(''),
+  goal: z.enum(Object.values(AI_ASSIST_GOALS)).default(AI_ASSIST_GOALS.REACH),
+  platform: z.enum(['FACEBOOK_PAGE', 'INSTAGRAM_ACCOUNT']).default('FACEBOOK_PAGE'),
+  pageName: assistLabel,
+  count: z.int().min(L.ASSIST_IDEAS_MIN).max(L.ASSIST_IDEAS_MAX).default(6),
 });
 
 /** A usage month, `YYYY-MM` (UTC). */
