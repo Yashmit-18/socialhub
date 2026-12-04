@@ -173,6 +173,32 @@ function uploadStateOf(asset, mediaId) {
 }
 
 /**
+ * A composer media item for a file the media API already stores (`asset` is its API view,
+ * `mediaId` its id): from a saved draft, or an image created with AI.
+ */
+export function mediaItemFromAsset(asset, mediaId, altText = '') {
+  const kind = asset.kind === MEDIA_KINDS.VIDEO ? MEDIA_KINDS.VIDEO : MEDIA_KINDS.IMAGE;
+  const isVideo = kind === MEDIA_KINDS.VIDEO;
+  return {
+    ...createMediaItem({
+      id: `remote_${mediaId}`,
+      kind,
+      fileName: text(asset.fileName) || (isVideo ? 'Video' : 'Image'),
+      mimeType: text(asset.mimeType),
+      sizeBytes: Number.isFinite(asset.sizeBytes) ? asset.sizeBytes : 0,
+      previewUrl: resolveApiLink(isVideo ? asset.url : (asset.thumbnailUrl ?? asset.url)) ?? null,
+    }),
+    posterUrl: isVideo ? (resolveApiLink(asset.thumbnailUrl) ?? null) : null,
+    width: asset.width ?? null,
+    height: asset.height ?? null,
+    durationSec: asset.durationSec ?? null,
+    inspection: asset.width && asset.height ? INSPECTION_STATUS.DONE : INSPECTION_STATUS.FAILED,
+    altText: capCodePoints(altText, ALT_TEXT_MAX),
+    upload: uploadStateOf(asset, mediaId),
+  };
+}
+
+/**
  * Composer state from a ContentPackage returned by the API (media come back as server assets).
  * Videos keep their playable `url` as `previewUrl` and the still frame as `posterUrl`.
  */
@@ -186,29 +212,7 @@ export function fromContentPackage(contentPackage) {
       return true;
     })
     .slice(0, MEDIA_MAX_ITEMS)
-    .map((entry) => {
-      const asset = entry.media ?? {};
-      const kind = asset.kind === MEDIA_KINDS.VIDEO ? MEDIA_KINDS.VIDEO : MEDIA_KINDS.IMAGE;
-      const isVideo = kind === MEDIA_KINDS.VIDEO;
-      return {
-        ...createMediaItem({
-          id: `remote_${entry.mediaId}`,
-          kind,
-          fileName: text(asset.fileName) || (isVideo ? 'Video' : 'Image'),
-          mimeType: text(asset.mimeType),
-          sizeBytes: Number.isFinite(asset.sizeBytes) ? asset.sizeBytes : 0,
-          previewUrl:
-            resolveApiLink(isVideo ? asset.url : (asset.thumbnailUrl ?? asset.url)) ?? null,
-        }),
-        posterUrl: isVideo ? (resolveApiLink(asset.thumbnailUrl) ?? null) : null,
-        width: asset.width ?? null,
-        height: asset.height ?? null,
-        durationSec: asset.durationSec ?? null,
-        inspection: asset.width && asset.height ? INSPECTION_STATUS.DONE : INSPECTION_STATUS.FAILED,
-        altText: capCodePoints(entry.altText, ALT_TEXT_MAX),
-        upload: uploadStateOf(asset, entry.mediaId),
-      };
-    });
+    .map((entry) => mediaItemFromAsset(entry.media ?? {}, entry.mediaId, entry.altText));
   return {
     ...base,
     caption: text(contentPackage?.caption),

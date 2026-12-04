@@ -48,6 +48,7 @@ import { ReadinessPanel } from './components/preview/ReadinessPanel.jsx';
 import { CaptionEditor } from './components/text/CaptionEditor.jsx';
 import { SavedCaptions } from './components/text/SavedCaptions.jsx';
 import { AiCaptionHelper } from '../ai/AiCaptionHelper.jsx';
+import { AiImageButton } from '../ai/AiImageButton.jsx';
 import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
@@ -716,6 +717,12 @@ function Composer() {
                 <p role="status" aria-live="polite" className="sr-only">
                   {mediaAnnouncement}
                 </p>
+                <AiImageButton
+                  state={state}
+                  dispatch={dispatch}
+                  pageName={aiContext(accounts, state.selectedAccountIds).pageName}
+                  mediaMax={MEDIA_MAX_ITEMS}
+                />
                 <MediaDropzone
                   onFiles={addFiles}
                   count={state.media.length}

@@ -14,10 +14,12 @@ import {
   hasPermission,
 } from '@socialhub/shared';
 import mongoose from 'mongoose';
-import { AiProviderError, aiGenerate } from '../../integrations/ai/index.js';
+import { AiProviderError, aiGenerate, aiGenerateImage } from '../../integrations/ai/index.js';
 import { aiSettings } from '../../integrations/ai/settings.js';
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js';
-import { AIProviderConfig, SharingTask } from '../../models/index.js';
+import { AIExecution, AIProviderConfig, SharingTask } from '../../models/index.js';
+import { requireStorage } from '../../storage/index.js';
+import { createMediaFromBytes, mediaView } from '../media/media.service.js';
 import { TASK_POPULATE, taskView } from '../groups/sharing.service.js';
 import { assertAiOn, keyOf, providerFailure, recordExecution } from './ai.service.js';
 
@@ -445,4 +447,122 @@ export async function writeGroupVersion(workspace, membership, actor, taskId) {
     throw conflict('Someone else changed this task a moment ago. Reload to see the latest.');
   }
   return { task: taskView(updated), simulated: answer.simulated, provider: answer.provider };
+}
+
+/* ------------------------------------------------------------------ images */
+
+const IMAGE_EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png' };
+
+/** Start of the current UTC day: the daily image limit counts from here. */
+const startOfUtcDay = (now = new Date()) =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+
+function imagePrompt({ description, caption, pageName }) {
+  return [
+    'Create one high-quality image for a social media post of a small business.',
+    'Show only what the description asks for. Do not add any words, letters, logos or watermarks to the image unless the description asks for text.',
+    'Make it look natural and appealing, well lit and well composed, suitable for Facebook and Instagram.',
+    pageName ? `The business is called: ${pageName}.` : null,
+    caption ? `The post will say (context only, do not write it in the image): ${caption}` : null,
+    `Description of the image: ${description}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * POST /ai/assist/image: creates one image with the workspace's Google Gemini key and saves it
+ * as one of the person's files (READY, like a checked upload), for them to add to a post.
+ * Nothing is published. Limited to AI_IMAGES_PER_DAY images per workspace per UTC day, and
+ * refused before Google is asked when no storage is configured (an image that cannot be kept
+ * must not be paid for).
+ */
+export async function createImage(workspace, actor, input, context) {
+  assertAiOn();
+  const settings = aiSettings();
+  const now = new Date();
+  const made = await AIExecution.countDocuments({
+    workspace: workspace._id,
+    source: AI_EXECUTION_SOURCES.IMAGE_CREATE,
+    status: 'SUCCEEDED',
+    startedAt: { $gte: startOfUtcDay(now) },
+  });
+  if (made >= settings.imagesPerDay) {
+    throw new AppError(
+      429,
+      'RATE_LIMITED',
+      settings.imagesPerDay === 0
+        ? 'Creating images with AI is switched off on this server.'
+        : `This workspace created ${settings.imagesPerDay} images with AI today, the most allowed per day. Try again tomorrow.`,
+      { reason: AI_CONFLICT_REASONS.DAILY_IMAGE_LIMIT, limit: settings.imagesPerDay },
+    );
+  }
+  requireStorage();
+  const config = await AIProviderConfig.findOne({
+    workspace: workspace._id,
+    provider: AI_PROVIDERS.GEMINI,
+  }).select('+apiKey');
+  if (!config || config.enabled === false) {
+    throw new AppError(
+      409,
+      'CONFLICT',
+      'Creating images needs a Google Gemini key that is switched on. An owner or admin adds it in Settings › AI providers.',
+      { reason: AI_CONFLICT_REASONS.NO_IMAGE_PROVIDER },
+    );
+  }
+  const simulated = settings.mode === AI_MODES.SIMULATED;
+  const apiKey = simulated ? undefined : keyOf(config);
+  const model = settings.imageModel;
+  const provider = AI_PROVIDERS.GEMINI;
+  const startedAt = new Date();
+  let answer = null;
+  let error = null;
+  try {
+    answer = await aiGenerateImage({
+      provider,
+      apiKey,
+      model,
+      prompt: imagePrompt(input),
+      aspectRatio: input.aspectRatio,
+    });
+  } catch (err) {
+    if (!(err instanceof AiProviderError)) throw err;
+    error = err;
+  }
+  if (error?.preflight !== true) {
+    await recordExecution({
+      workspace,
+      actor,
+      provider,
+      model,
+      simulated,
+      // An image has no output cap of its own: its size is fixed by the format asked for.
+      maxOutputTokens: 0,
+      startedAt,
+      result: answer,
+      error,
+      source: AI_EXECUTION_SOURCES.IMAGE_CREATE,
+    });
+  }
+  if (error) throw providerFailure(error, provider);
+  const { bytes, mimeType } = answer.result;
+  const extension = IMAGE_EXTENSIONS[mimeType] ?? 'jpg';
+  const asset = await createMediaFromBytes(
+    workspace,
+    actor,
+    {
+      bytes,
+      mimeType,
+      fileName: `ai-image-${startedAt.toISOString().slice(0, 10)}.${extension}`,
+      aiGenerated: { provider, model: answer.result.model ?? model, simulated },
+    },
+    context,
+  );
+  return {
+    media: mediaView(asset),
+    provider,
+    model: answer.result.model ?? model,
+    simulated,
+    remainingToday: Math.max(0, settings.imagesPerDay - made - 1),
+  };
 }

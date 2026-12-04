@@ -2196,6 +2196,7 @@ describe('AI adapter registry', () => {
       'AiProviderError',
       'aiAdapterFor',
       'aiGenerate',
+      'aiGenerateImage',
       'aiListModels',
       'estimateCostMicros',
       'priceFor',

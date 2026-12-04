@@ -123,6 +123,15 @@ export function createS3Storage({
       return true;
     },
 
+    /**
+     * Saves bytes the API made itself (an image created with AI) at a key no upload link was
+     * issued for. The Content-Type is signed, so storage serves the file with it.
+     */
+    async write(key, body, contentType) {
+      const res = await call('PUT', key, { signed: { 'Content-Type': contentType }, body });
+      if (!res.ok) throw unavailable(`Media storage could not save the file (${res.status}).`);
+    },
+
     /** The upload object is no longer needed once its content has been copied. */
     async retireUpload(key) {
       await this.remove(key);

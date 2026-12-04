@@ -38,6 +38,14 @@ const mediaAssetSchema = new mongoose.Schema(
     storageDriver: { type: String, required: true },
     failureReason: { type: String },
     uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    /** Set for an image created with AI writing help instead of uploaded (who drew it). */
+    aiGenerated: {
+      type: new mongoose.Schema(
+        { provider: String, model: String, simulated: Boolean },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     /** When the upload slot stops accepting the file. */
     uploadExpiresAt: { type: Date, required: true },
     completedAt: { type: Date },

@@ -1,6 +1,15 @@
 import { createHmac } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { copyFile, mkdir, open, rename, rm, stat as fsStat, truncate } from 'node:fs/promises';
+import {
+  copyFile,
+  mkdir,
+  open,
+  rename,
+  rm,
+  stat as fsStat,
+  truncate,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { Router } from 'express';
 import { ERROR_CODES } from '@socialhub/shared';
@@ -161,6 +170,16 @@ export function createLocalStorage({ directory, baseUrl, secret }) {
         if (err?.code === 'ENOENT') return false;
         throw err;
       }
+    },
+
+    /**
+     * Saves bytes the API made itself (an image created with AI) at a key no upload link was
+     * issued for. The media service verifies them before they are used.
+     */
+    async write(key, body) {
+      const target = filePath(key);
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, body);
     },
 
     /**

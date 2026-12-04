@@ -221,6 +221,58 @@ const structuredOutput = (schema) => ({
   responseJsonSchema: schema,
 });
 
+/**
+ * Image creation goes through Google's Interactions API (ai.google.dev, image-generation and
+ * api-reference/interactions-api, read 2026-12-04): POST /v1beta/interactions with the image
+ * model, the text input and an image response format. The answer carries the image as base64
+ * in `steps[].content[]` (`{ type: 'image', data, mime_type }`). `store: false` asks Google not
+ * to keep the interaction for later retrieval.
+ */
+const INTERACTIONS_PATH = '/v1beta/interactions';
+const INTERACTIONS_REVISION = '2026-05-20';
+
+function imageFrom(res, { apiKey, model }) {
+  const { body } = res;
+  if (body?.error !== null && typeof body?.error === 'object') {
+    throw failure(res, { apiKey, model, generating: true });
+  }
+  const usage = body?.usage ?? {};
+  const thoughts = tokenCount(usage.total_thought_tokens);
+  const reportedUsage = aiUsage({
+    inputTokens: tokenCount(usage.total_input_tokens) ?? 0,
+    outputTokens: (tokenCount(usage.total_output_tokens) ?? 0) + (thoughts ?? 0),
+    reasoningTokens: thoughts ?? undefined,
+  });
+  const requestId = providerToken(body?.id, [apiKey]);
+  const steps = Array.isArray(body?.steps) ? body.steps : [];
+  const blocks = steps.flatMap((step) => (Array.isArray(step?.content) ? step.content : []));
+  const image = blocks.find(
+    (block) => block?.type === 'image' && typeof block.data === 'string' && block.data,
+  );
+  if (!image) {
+    // A finished interaction without an image: the model declined the description.
+    throw new AiProviderError({
+      kind: body?.status === 'failed' ? K.UNKNOWN : K.CONTENT_BLOCKED,
+      provider: PROVIDER,
+      model,
+      httpStatus: res.status,
+      providerType: body?.status === 'failed' ? 'failed' : 'blocked',
+      detail: 'no image was created for this description',
+      requestId,
+      usage: reportedUsage,
+      secrets: [apiKey],
+    });
+  }
+  return {
+    bytes: Buffer.from(image.data, 'base64'),
+    mimeType: typeof image.mime_type === 'string' ? image.mime_type : 'image/png',
+    usage: reportedUsage,
+    finishReason: F.STOP,
+    model: providerToken(bareId(body?.model), [apiKey]) ?? model,
+    requestId,
+  };
+}
+
 export const geminiAdapter = Object.freeze({
   provider: PROVIDER,
   name: 'gemini',
@@ -268,6 +320,45 @@ export const geminiAdapter = Object.freeze({
     });
     if (!res.ok) throw failure(res, { apiKey, model, generating: true });
     return resultFrom(res, { apiKey, model, jsonSchema });
+  },
+
+  /** One image for `prompt`, as JPEG, in the given aspect ratio (1K). */
+  async generateImage({ apiKey, model, prompt, aspectRatio, signal }) {
+    const id = bareId(model);
+    const usable =
+      typeof id === 'string' &&
+      id.length <= AI_LIMITS.MODEL_ID_MAX &&
+      PATH_SAFE_MODEL.test(id) &&
+      !id.includes(apiKey);
+    if (!usable) {
+      throw new AiProviderError({
+        kind: K.MODEL_NOT_FOUND,
+        provider: PROVIDER,
+        model,
+        preflight: true,
+        secrets: [apiKey],
+      });
+    }
+    const res = await aiHttp({
+      provider: PROVIDER,
+      method: 'POST',
+      path: INTERACTIONS_PATH,
+      headers: { ...aiAuthHeader(PROVIDER, apiKey), 'api-revision': INTERACTIONS_REVISION },
+      json: {
+        model: id,
+        input: [{ type: 'text', text: prompt }],
+        response_format: {
+          type: 'image',
+          mime_type: 'image/jpeg',
+          aspect_ratio: aspectRatio,
+          image_size: '1K',
+        },
+        store: false,
+      },
+      signal,
+    });
+    if (!res.ok) throw failure(res, { apiKey, model, generating: true });
+    return imageFrom(res, { apiKey, model });
   },
 
   /**

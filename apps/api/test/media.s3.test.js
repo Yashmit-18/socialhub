@@ -349,3 +349,18 @@ describe('S3 uploads (simulated provider): isolation and clean-up', () => {
     expect(JSON.stringify(read.body)).not.toContain('verifyingAt');
   });
 });
+
+describe('S3: files the API makes itself (images created with AI)', () => {
+  it('saves the bytes with a signed request and can read them back', async () => {
+    const storage = createS3Storage({
+      ...s3.settings,
+      publicBaseUrl: 'https://cdn.example.test',
+      fetchImpl: s3.fetch,
+    });
+    const bytes = jpegBytes(64, 64);
+    await storage.write('workspaces/w/media/m/ai.jpg', bytes, 'image/jpeg');
+    expect(await storage.stat('workspaces/w/media/m/ai.jpg')).toEqual({ sizeBytes: bytes.length });
+    const head = await storage.read('workspaces/w/media/m/ai.jpg', 0, 3);
+    expect([...head]).toEqual([0xff, 0xd8, 0xff]);
+  });
+});

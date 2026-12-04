@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
 import { AI_ERROR_KINDS, AI_FINISH_REASONS, AI_PROVIDER_LABELS } from '@socialhub/shared';
 import { config } from '../../config/env.js';
 import { AiProviderError } from './aiError.js';
@@ -163,6 +164,61 @@ function answer(request) {
   });
 }
 
+/* ------------------------------------------------------------------ simulated images */
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = (buffer) => {
+  let c = 0xffffffff;
+  for (const byte of buffer) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+function pngChunk(type, data) {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, crc]);
+}
+
+/** A plain PNG gradient of `width` × `height`, coloured from `seed`: clearly not a real image. */
+export function simulatedPng(width, height, seed = '') {
+  const digest = createHash('sha256').update(seed).digest();
+  const rows = [];
+  for (let y = 0; y < height; y += 1) {
+    const row = Buffer.alloc(1 + width * 3);
+    for (let x = 0; x < width; x += 1) {
+      row[1 + x * 3] = (digest[0] + (x * 255) / width) & 0xff;
+      row[2 + x * 3] = (digest[1] + (y * 255) / height) & 0xff;
+      row[3 + x * 3] = digest[2];
+    }
+    rows.push(row);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8; // bit depth
+  header[9] = 2; // colour type: RGB
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(Buffer.concat(rows))),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** Small sizes with the asked shape: enough to show the flow, cheap to store. */
+const SIMULATED_SIZES = {
+  '1:1': [320, 320],
+  '4:5': [320, 400],
+  '16:9': [480, 270],
+  '9:16': [270, 480],
+};
+
 export const simulatedAdapter = Object.freeze({
   /** It stands in for every provider; the registry says which one each call is for. */
   provider: null,
@@ -187,6 +243,22 @@ export const simulatedAdapter = Object.freeze({
     }
     const scripted = behaviour ? await behaviour(request) : rehearse(request);
     return scripted ?? answer(request);
+  },
+
+  /** A made-up gradient PNG; nothing is contacted. Rehearsed failures work as for text. */
+  async generateImage(request) {
+    await sleep(DELAY_MS);
+    const scripted = behaviour ? await behaviour({ ...request, image: true }) : rehearse(request);
+    if (scripted) return scripted;
+    const [width, height] = SIMULATED_SIZES[request.aspectRatio] ?? SIMULATED_SIZES['1:1'];
+    return {
+      bytes: simulatedPng(width, height, String(request.prompt ?? '')),
+      mimeType: 'image/png',
+      usage: aiUsage({ inputTokens: inputTokensOf(request), outputTokens: 1290 }),
+      finishReason: AI_FINISH_REASONS.STOP,
+      model: request.model,
+      requestId: `sim-image-${createHash('sha256').update(String(request.prompt)).digest('hex').slice(0, 12)}`,
+    };
   },
 
   async listModels() {

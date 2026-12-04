@@ -126,6 +126,39 @@ provider, model, simulated }`.
 The privacy policy names the AI providers as recipients. That sentence was approved by the
 operator on 2026-12-04.
 
+### Images (added 2026-12-04)
+
+`POST /ai/assist/image` (`ai:use` + `content:create`) takes `{ description, aspectRatio:
+1:1|4:5|16:9|9:16, caption?, pageName? }` and answers `201 { media, provider, model, simulated,
+remainingToday }`. **Create image with AI** sits in the composer's photos section.
+
+**How the image is made:**
+
+- Only Google Gemini creates images. The workspace needs a Gemini key that is switched on; the
+  default model does not matter here. The image model is `AI_IMAGE_MODEL`, which defaults to
+  `gemini-3.1-flash-lite-image`.
+- The request goes through Google's **Interactions API**: `POST /v1beta/interactions`, with the
+  header `Api-Revision: 2026-05-20`, `response_format { type: image, mime_type: image/jpeg,
+aspect_ratio, image_size: 1K }` and `store: false`. This follows Google's image-generation
+  page and API reference, read 2026-12-04.
+- The image comes back as base64 in `steps[].content[]`. An answer without an image (Google
+  declined the description) is `CONTENT_BLOCKED`.
+- **Billing:** image models are **not in Google's free tier**. Billing must be on, at about
+  $0.034 per 1K image.
+
+**How it is saved:**
+
+- The image is checked like an upload (real type, dimensions, size). It is saved as a READY
+  MediaAsset of the person, with `aiGenerated { provider, model, simulated }`. The activity
+  entry is `media.uploaded` with `ai: true`.
+- The image goes into a post only when the person clicks **Add to post**.
+
+**Limits:**
+
+- At most `AI_IMAGES_PER_DAY` successful images per workspace per UTC day; the default is 30,
+  and 0 switches image creation off. The limit answers `429` with reason `DAILY_IMAGE_LIMIT`.
+- Without storage the answer is `503`, and Google is not asked.
+
 ## 7. Before switching `AI_MODE=live` on a public server
 
 - Check each provider once with a real key of your own: save it, choose a model, test.

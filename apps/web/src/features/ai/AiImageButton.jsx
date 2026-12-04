@@ -1,0 +1,211 @@
+import { AI_IMAGE_ASPECT_RATIOS, AI_LIMITS, PERMISSIONS } from '@socialhub/shared';
+import { useMutation } from '@tanstack/react-query';
+import { ImagePlus, RefreshCw, Wand2 } from 'lucide-react';
+import { useId, useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '../../components/ui/Button.jsx';
+import { Callout } from '../../components/ui/Callout.jsx';
+import { FormError, Textarea } from '../../components/ui/Field.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
+import { useWorkspace } from '../../context/WorkspaceContext.jsx';
+import { api, resolveApiLink } from '../../lib/api.js';
+import { cn } from '../../lib/utils.js';
+import { composerActions } from '../composer/model/composerState.js';
+import { mediaItemFromAsset } from '../composer/model/serialize.js';
+import { useAiStatus } from './useAi.js';
+
+const SHAPES = {
+  '1:1': { label: 'Square', hint: 'Facebook and Instagram feed' },
+  '4:5': { label: 'Portrait', hint: 'Takes the most space in the feed' },
+  '16:9': { label: 'Landscape', hint: 'Wide, like a banner' },
+  '9:16': { label: 'Story', hint: 'Full screen on a phone' },
+};
+
+function ShapePicker({ value, onChange, disabled }) {
+  const name = useId();
+  return (
+    <fieldset disabled={disabled}>
+      <legend className="mb-1.5 text-sm font-medium text-slate-900 dark:text-white">Shape</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {AI_IMAGE_ASPECT_RATIOS.map((ratio) => (
+          <label
+            key={ratio}
+            className={cn(
+              'flex cursor-pointer flex-col rounded-xl border p-2.5 text-sm transition',
+              value === ratio
+                ? 'border-brand-500 bg-brand-50/60 dark:border-brand-400 dark:bg-brand-500/10'
+                : 'border-slate-200 hover:border-slate-300 dark:border-white/10',
+            )}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={ratio}
+              checked={value === ratio}
+              onChange={() => onChange(ratio)}
+              className="sr-only"
+            />
+            <span className="font-medium text-slate-900 dark:text-white">
+              {SHAPES[ratio].label} <span className="text-xs font-normal text-muted">{ratio}</span>
+            </span>
+            <span className="mt-0.5 text-xs text-muted">{SHAPES[ratio].hint}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * "Create image with AI" in the composer's photos section: the person describes a picture and
+ * picks its shape; Google Gemini (the workspace's key) creates one image, which SocialHub keeps
+ * as one of their files. It is shown first and only goes into the post when they choose "Add to
+ * post". Every image is billed by Google (image models have no free tier), so nothing is
+ * created without a click.
+ */
+export function AiImageButton({ state, dispatch, pageName, mediaMax, className }) {
+  const { workspace, can } = useWorkspace();
+  const status = useAiStatus(workspace.id);
+  const [open, setOpen] = useState(false);
+  const [description, setDescription] = useState('');
+  const [shape, setShape] = useState('1:1');
+  const create = useMutation({
+    mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/image`, body),
+  });
+
+  if (!can(PERMISSIONS.AI_USE) || !status.data?.enabled) return null;
+  const gemini = (status.data.providers ?? []).find(
+    (p) => p.provider === 'GEMINI' && p.configured && p.enabled,
+  );
+  const full = state.media.length >= mediaMax;
+  const result = create.data;
+  const close = () => {
+    setOpen(false);
+    create.reset();
+  };
+  const ask = () =>
+    create.mutate({
+      description: description.trim(),
+      aspectRatio: shape,
+      caption: state.caption.trim().slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
+      ...(pageName ? { pageName } : {}),
+    });
+  const add = () => {
+    dispatch(composerActions.addMedia([mediaItemFromAsset(result.media, result.media.id)]));
+    toast.success('The image is in your post', {
+      description: 'Check it in the preview before you publish.',
+    });
+    close();
+    setDescription('');
+  };
+
+  return (
+    <div className={cn('flex flex-wrap items-center gap-2', className)}>
+      <Button variant="tonal" size="sm" disabled={!gemini || full} onClick={() => setOpen(true)}>
+        <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+        Create image with AI
+      </Button>
+      {!gemini && (
+        <span className="text-xs text-muted">
+          {can(PERMISSIONS.AI_PROVIDERS_MANAGE)
+            ? 'Needs a Google Gemini key in Settings › AI providers.'
+            : 'An owner or admin can switch this on in Settings › AI providers.'}
+        </span>
+      )}
+      {gemini && full && (
+        <span className="text-xs text-muted">This post already has the most files allowed.</span>
+      )}
+
+      {open && gemini && (
+        <Modal
+          open
+          onClose={create.isPending ? undefined : close}
+          dismissible={!create.isPending}
+          size="lg"
+          title="Create image with AI"
+          description="Describe the picture you want. Google Gemini creates it, and you decide whether it goes into your post."
+          footer={
+            result ? (
+              <>
+                <Button variant="secondary" onClick={close}>
+                  Close
+                </Button>
+                <Button variant="secondary" loading={create.isPending} onClick={ask}>
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Create another
+                </Button>
+                <Button onClick={add}>
+                  <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                  Add to post
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="secondary" onClick={close} disabled={create.isPending}>
+                  Close
+                </Button>
+                <Button
+                  loading={create.isPending}
+                  disabled={description.trim().length < 3}
+                  onClick={ask}
+                >
+                  <Wand2 className="h-4 w-4" aria-hidden="true" />
+                  {create.isPending ? 'Creating… (up to 30 s)' : 'Create image'}
+                </Button>
+              </>
+            )
+          }
+        >
+          <div className="space-y-4">
+            <Textarea
+              label="Describe the picture"
+              rows={3}
+              maxLength={AI_LIMITS.IMAGE_DESCRIPTION_MAX}
+              placeholder="For example: a warm bakery counter with fresh croissants in the morning light"
+              value={description}
+              disabled={create.isPending}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+            {state.caption.trim() && !description.trim() && (
+              <button
+                type="button"
+                className="-mt-2 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300"
+                onClick={() => setDescription(state.caption.trim().slice(0, 300))}
+              >
+                Use my caption as the idea
+              </button>
+            )}
+            <ShapePicker value={shape} onChange={setShape} disabled={create.isPending} />
+            <p className="text-xs text-muted">
+              Sent to Google Gemini: your description
+              {state.caption.trim() ? ', your caption (as context)' : ''}
+              {pageName ? ` and the Page name (${pageName})` : ''}. Each image costs about ₹3 on
+              your Google bill. Facebook may label AI images as “AI info”.
+            </p>
+            {create.error && <FormError message={create.error.message} />}
+            {result && (
+              <section aria-label="Created image" className="space-y-2">
+                {result.simulated && (
+                  <Callout tone="violet" size="sm">
+                    Simulated image: no AI provider was contacted.
+                  </Callout>
+                )}
+                <img
+                  src={resolveApiLink(result.media.url) ?? result.media.url}
+                  alt={`Created with AI: ${description.trim()}`}
+                  className="mx-auto max-h-80 rounded-xl border border-slate-200 object-contain dark:border-white/10"
+                />
+                <p className="text-center text-xs text-muted">
+                  {result.media.width} × {result.media.height}
+                  {Number.isFinite(result.remainingToday)
+                    ? ` · ${result.remainingToday} more AI images allowed today`
+                    : ''}
+                </p>
+              </section>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

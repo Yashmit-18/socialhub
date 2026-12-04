@@ -105,6 +105,10 @@ export const AI_PRICES = Object.freeze([
   gemini('gemini-3.1-pro-preview', [2, 12, 0.2], { above: 200_000, long: [4, 18, 0.4] }),
   gemini('gemini-3-flash-preview', [0.5, 3, 0.05]),
   gemini('gemini-2.5-flash-lite', [0.1, 0.4, 0.01]),
+  // Image model ("Create image with AI"): output is priced as image tokens ($30 / 1M, about
+  // $0.034 per 1K image). Its text and thinking output costs less ($1.50 / 1M), so this
+  // estimate can be slightly high, never low.
+  gemini('gemini-3.1-flash-lite-image', [0.25, 30, 0.025]),
   // The page gives these four a new price from a stated day on. The price of gemini-4-carbon
   // and gemini-4-argon before 2026-12-01 ended on the day the page was read and is not listed.
   gemini('gemini-4-carbon', [4, 20, 0.2], { effectiveFrom: '2026-12-01' }),

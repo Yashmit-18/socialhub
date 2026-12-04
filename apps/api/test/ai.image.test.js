@@ -1,0 +1,237 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { aiGenerateImage } from '../src/integrations/ai/index.js';
+import { setAiTransportForTests } from '../src/integrations/ai/http.js';
+import { setAiSettingsForTests } from '../src/integrations/ai/settings.js';
+import { simulatedPng } from '../src/integrations/ai/simulated.js';
+import {
+  ActivityLog,
+  AIExecution,
+  AIProviderConfig,
+  AutomationUsage,
+  MediaAsset,
+} from '../src/models/index.js';
+import { setStorageForTests } from '../src/storage/index.js';
+import { AI_TEST_KEYS } from './fakeAi.js';
+import { DEFAULT_PASSWORD, as, seedTeam } from './helpers.js';
+import { createMemoryStorage } from './mediaFixtures.js';
+
+/**
+ * "Create image with AI" (docs/AI_PROVIDERS.md, "Images"). The route runs in SIMULATED mode
+ * (a made-up gradient, nobody contacted) with in-memory storage; the Google request itself is
+ * checked in LIVE mode against a TEST-ONLY transport. No real provider is contacted.
+ */
+const wsUrl = (suffix) => `/api/v1/workspaces/${ws}${suffix}`;
+let team;
+let ws;
+let storage;
+
+async function saveGemini() {
+  const saved = await as(team.owner.token).put(wsUrl('/ai/providers/gemini')).send({
+    apiKey: AI_TEST_KEYS.GEMINI,
+    password: DEFAULT_PASSWORD,
+    acknowledgeDataSharing: true,
+  });
+  expect(saved.status).toBe(200);
+}
+const create = (token, body) => as(token).post(wsUrl('/ai/assist/image')).send(body);
+
+beforeAll(async () => {
+  await Promise.all([AIProviderConfig, AIExecution, AutomationUsage].map((M) => M.init()));
+});
+beforeEach(async () => {
+  team = await seedTeam();
+  ws = team.workspace.id;
+  storage = createMemoryStorage();
+  setStorageForTests(storage);
+  setAiSettingsForTests({ mode: 'SIMULATED', imagesPerDay: 30 });
+});
+afterEach(() => {
+  setAiSettingsForTests(undefined);
+  setStorageForTests(undefined);
+  setAiTransportForTests();
+});
+
+describe('creating an image for a post', () => {
+  it('saves a checked image of the asked shape as the person’s file, and records the call', async () => {
+    await saveGemini();
+    const res = await create(team.editor.token, {
+      description: 'Fresh sourdough loaves on a wooden table',
+      aspectRatio: '4:5',
+      caption: 'New bread today',
+      pageName: 'Acme Bakery',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      provider: 'GEMINI',
+      simulated: true,
+      remainingToday: 29,
+      media: {
+        kind: 'IMAGE',
+        status: 'READY',
+        mimeType: 'image/png',
+        width: 320,
+        height: 400,
+        aiGenerated: { provider: 'GEMINI', simulated: true },
+      },
+    });
+    expect(res.body.media.url).toBeTruthy();
+    const asset = await MediaAsset.findById(res.body.media.id);
+    expect(String(asset.uploadedBy)).toBe(team.editor.user.id);
+    expect(storage.objects.get(asset.storageKey).subarray(1, 4).toString()).toBe('PNG');
+    expect(asset.storageKey).toMatch(new RegExp(`^workspaces/${ws}/media/`));
+
+    const execution = await AIExecution.findOne({ source: 'IMAGE_CREATE' }).lean();
+    expect(execution).toMatchObject({ status: 'SUCCEEDED', provider: 'GEMINI', simulated: true });
+    expect(JSON.stringify(execution)).not.toContain('sourdough');
+    expect(
+      await ActivityLog.countDocuments({ action: 'media.uploaded', 'metadata.ai': true }),
+    ).toBe(1);
+  });
+
+  it('stops at the daily limit, and can be switched off', async () => {
+    await saveGemini();
+    setAiSettingsForTests({ mode: 'SIMULATED', imagesPerDay: 1 });
+    expect((await create(team.owner.token, { description: 'A cake' })).status).toBe(201);
+    const second = await create(team.owner.token, { description: 'Another cake' });
+    expect(second.status).toBe(429);
+    expect(second.body.error.details).toMatchObject({ reason: 'DAILY_IMAGE_LIMIT', limit: 1 });
+
+    setAiSettingsForTests({ mode: 'SIMULATED', imagesPerDay: 0 });
+    const off = await create(team.owner.token, { description: 'A cake' });
+    expect(off.status).toBe(429);
+    expect(off.body.error.message).toBe('Creating images with AI is switched off on this server.');
+  });
+
+  it('needs a Gemini key, storage, the right role and a description', async () => {
+    const none = await create(team.owner.token, { description: 'A cake' });
+    expect(none.status).toBe(409);
+    expect(none.body.error.details.reason).toBe('NO_IMAGE_PROVIDER');
+
+    await saveGemini();
+    expect((await create(team.viewer.token, { description: 'A cake' })).status).toBe(403);
+    expect((await create(team.owner.token, { description: 'x' })).status).toBe(422);
+    expect(
+      (await create(team.owner.token, { description: 'A cake', aspectRatio: '3:1' })).status,
+    ).toBe(422);
+
+    // Without storage nothing is asked of Google: an image that cannot be kept is not paid for.
+    setStorageForTests(null);
+    const noStorage = await create(team.owner.token, { description: 'A cake' });
+    expect(noStorage.status).toBe(503);
+    expect(await AIExecution.countDocuments({ source: 'IMAGE_CREATE' })).toBe(0);
+  });
+
+  it('reports a provider failure and keeps no file', async () => {
+    await saveGemini();
+    setAiSettingsForTests({ mode: 'SIMULATED', imageModel: 'sim-fail-quota' });
+    const res = await create(team.owner.token, { description: 'A cake' });
+    expect(res.status).toBe(502);
+    expect(res.body.error.details).toMatchObject({ kind: 'QUOTA_EXHAUSTED', provider: 'GEMINI' });
+    expect(await MediaAsset.countDocuments()).toBe(0);
+    expect(await AIExecution.countDocuments({ status: 'FAILED' })).toBe(1);
+  });
+});
+
+describe('the Google request (LIVE mode, test-only transport)', () => {
+  it('asks the Interactions API for one JPEG and reads the image from the answer', async () => {
+    setAiSettingsForTests({ mode: 'LIVE' });
+    const image = simulatedPng(4, 4, 'x');
+    let sent;
+    setAiTransportForTests(async (url, init) => {
+      sent = { url, init, body: JSON.parse(init.body) };
+      return new Response(
+        JSON.stringify({
+          id: 'v1_abc',
+          model: 'gemini-3.1-flash-lite-image',
+          status: 'completed',
+          steps: [
+            {
+              type: 'model_output',
+              content: [
+                { type: 'text', text: 'Here is your image.' },
+                { type: 'image', data: image.toString('base64'), mime_type: 'image/png' },
+              ],
+            },
+          ],
+          usage: { total_input_tokens: 40, total_output_tokens: 1290, total_thought_tokens: 10 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    const { result, simulated } = await aiGenerateImage({
+      provider: 'GEMINI',
+      apiKey: AI_TEST_KEYS.GEMINI,
+      model: 'gemini-3.1-flash-lite-image',
+      prompt: 'A cake',
+      aspectRatio: '16:9',
+    });
+    expect(simulated).toBe(false);
+    expect(sent.url).toBe('https://generativelanguage.googleapis.com/v1beta/interactions');
+    expect(sent.init.method).toBe('POST');
+    expect(sent.init.headers['x-goog-api-key']).toBe(AI_TEST_KEYS.GEMINI);
+    expect(sent.init.headers['api-revision']).toBe('2026-05-20');
+    expect(sent.body).toEqual({
+      model: 'gemini-3.1-flash-lite-image',
+      input: [{ type: 'text', text: 'A cake' }],
+      response_format: {
+        type: 'image',
+        mime_type: 'image/jpeg',
+        aspect_ratio: '16:9',
+        image_size: '1K',
+      },
+      store: false,
+    });
+    expect(Buffer.compare(result.bytes, image)).toBe(0);
+    expect(result.mimeType).toBe('image/png');
+    expect(result.usage).toMatchObject({ inputTokens: 40, outputTokens: 1300 });
+    expect(result.requestId).toBe('v1_abc');
+  });
+
+  it('says when Google declined the description, and passes Google’s errors on', async () => {
+    setAiSettingsForTests({ mode: 'LIVE' });
+    setAiTransportForTests(
+      async () =>
+        new Response(
+          JSON.stringify({
+            id: 'v1_x',
+            status: 'completed',
+            steps: [{ type: 'model_output', content: [{ type: 'text', text: 'I cannot.' }] }],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+    const call = () =>
+      aiGenerateImage({
+        provider: 'GEMINI',
+        apiKey: AI_TEST_KEYS.GEMINI,
+        model: 'gemini-3.1-flash-lite-image',
+        prompt: 'Something',
+        aspectRatio: '1:1',
+      });
+    await expect(call()).rejects.toMatchObject({ kind: 'CONTENT_BLOCKED' });
+
+    setAiTransportForTests(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: { code: 400, message: 'Billing is required', status: 'FAILED_PRECONDITION' },
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+    await expect(call()).rejects.toMatchObject({ provider: 'GEMINI' });
+  });
+
+  it('is refused for providers that cannot create images', async () => {
+    setAiSettingsForTests({ mode: 'LIVE' });
+    await expect(
+      aiGenerateImage({
+        provider: 'ANTHROPIC',
+        apiKey: AI_TEST_KEYS.ANTHROPIC,
+        model: 'claude-x',
+        prompt: 'A cake',
+        aspectRatio: '1:1',
+      }),
+    ).rejects.toMatchObject({ preflight: true });
+  });
+});

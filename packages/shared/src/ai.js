@@ -93,6 +93,8 @@ export const AI_EXECUTION_SOURCES = Object.freeze({
   GROUP_VERSION: 'GROUP_VERSION',
   /** "Get post ideas" in the composer: ready-to-edit post ideas for the business. */
   POST_IDEAS: 'POST_IDEAS',
+  /** "Create image with AI" in the composer: one image for a post. */
+  IMAGE_CREATE: 'IMAGE_CREATE',
   STUDIO: 'STUDIO',
   WORKFLOW: 'WORKFLOW',
 });
@@ -165,6 +167,10 @@ export const AI_CONFLICT_REASONS = Object.freeze({
   UNUSABLE_ANSWER: 'UNUSABLE_ANSWER',
   /** A group version is only written for a task that is still to be shared. */
   TASK_NOT_OPEN: 'TASK_NOT_OPEN',
+  /** The workspace created as many images today as this server allows (AI_IMAGES_PER_DAY). */
+  DAILY_IMAGE_LIMIT: 'DAILY_IMAGE_LIMIT',
+  /** Creating images needs a Google Gemini key (no other provider creates images here). */
+  NO_IMAGE_PROVIDER: 'NO_IMAGE_PROVIDER',
 });
 
 export const AI_ACTIVITY_ACTIONS = Object.freeze({
@@ -199,6 +205,8 @@ export const AI_LIMITS = Object.freeze({
   ASSIST_IDEAS_MAX: 10,
   /** Longest description of what the ideas should be about. */
   ASSIST_TOPIC_MAX: 500,
+  /** Longest description of an image to create. */
+  IMAGE_DESCRIPTION_MAX: 1000,
   /** Longest page name or group detail passed along. */
   ASSIST_LABEL_MAX: 120,
 });
@@ -321,6 +329,24 @@ export const aiPostIdeasSchema = z.strictObject({
   platform: z.enum(['FACEBOOK_PAGE', 'INSTAGRAM_ACCOUNT']).default('FACEBOOK_PAGE'),
   pageName: assistLabel,
   count: z.int().min(L.ASSIST_IDEAS_MIN).max(L.ASSIST_IDEAS_MAX).default(6),
+});
+
+/** Shapes an AI image can have: square, portrait (feed), landscape and story. */
+export const AI_IMAGE_ASPECT_RATIOS = Object.freeze(['1:1', '4:5', '16:9', '9:16']);
+
+/**
+ * POST /ai/assist/image: one image for a post. Only the description, the caption (optional,
+ * as context) and the Page name are sent to Google.
+ */
+export const aiImageSchema = z.strictObject({
+  description: z
+    .string()
+    .trim()
+    .min(3, { error: 'Describe the image in a few words' })
+    .max(L.IMAGE_DESCRIPTION_MAX, { error: `Use at most ${L.IMAGE_DESCRIPTION_MAX} characters` }),
+  aspectRatio: z.enum(AI_IMAGE_ASPECT_RATIOS).default('1:1'),
+  caption: z.string().trim().max(L.ASSIST_TEXT_MAX).default(''),
+  pageName: assistLabel,
 });
 
 /** A usage month, `YYYY-MM` (UTC). */

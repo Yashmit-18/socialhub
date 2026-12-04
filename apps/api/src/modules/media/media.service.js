@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import {
   ACTIVE_JOB_STATUSES,
   ACTIVITY_ACTIONS,
+  AI_API_ERRORS,
   COMPOSER_LIMITS,
   ERROR_CODES,
   MEDIA_KINDS,
@@ -71,6 +72,9 @@ export function mediaView(asset, storage = getStorage()) {
     // No thumbnails are generated yet: images are their own thumbnail, videos have none.
     thumbnailUrl: asset.kind === MEDIA_KINDS.IMAGE ? url : null,
     failureReason: asset.failureReason ?? null,
+    aiGenerated: asset.aiGenerated?.provider
+      ? { provider: asset.aiGenerated.provider, simulated: Boolean(asset.aiGenerated.simulated) }
+      : null,
     createdAt: asset.createdAt,
   };
 }
@@ -278,6 +282,76 @@ export async function completeUpload(workspace, actor, mediaId, context) {
     context,
   });
   return { media: mediaView(ready, storage) };
+}
+
+/**
+ * Saves an image the API made itself (created with AI) as a READY asset of `actor`, checked
+ * exactly like an upload: the real type must be the declared one, it must have dimensions and
+ * must not be too large. Throws 502 (reason UNUSABLE_ANSWER) when the bytes are not a usable
+ * image; nothing is kept in that case.
+ */
+export async function createMediaFromBytes(
+  workspace,
+  actor,
+  { bytes, mimeType, fileName, aiGenerated },
+  context,
+) {
+  const storage = requireStorage();
+  const extension = EXTENSIONS[mimeType];
+  const unusable = (reason) =>
+    new AppError(502, AI_API_ERRORS.AI_PROVIDER_ERROR, reason, { reason: 'UNUSABLE_ANSWER' });
+  if (!extension || !mimeType.startsWith('image/')) {
+    throw unusable('The image came back in a format SocialHub cannot use. Please try again.');
+  }
+  if (bytes.length === 0 || bytes.length > COMPOSER_LIMITS.IMAGE_MAX_BYTES) {
+    throw unusable('The image came back empty or too large. Please try again.');
+  }
+  const id = new mongoose.Types.ObjectId();
+  const storageKey = `workspaces/${workspace._id}/media/${id}/${randomToken(18)}.${extension}`;
+  await storage.write(storageKey, bytes, mimeType);
+  const draft = { kind: MEDIA_KINDS.IMAGE, mimeType, sizeBytes: bytes.length };
+  let outcome;
+  try {
+    outcome = await inspect(draft, storage, storageKey);
+  } catch (err) {
+    await storage.remove(storageKey).catch(() => {});
+    throw err;
+  }
+  if (outcome.reason) {
+    await storage.remove(storageKey).catch(() => {});
+    throw unusable(`The created image could not be used: ${outcome.reason}`);
+  }
+  const now = new Date();
+  const asset = await MediaAsset.create({
+    _id: id,
+    workspace: workspace._id,
+    kind: MEDIA_KINDS.IMAGE,
+    fileName,
+    mimeType,
+    sizeBytes: bytes.length,
+    storageKey,
+    storageDriver: storage.name,
+    uploadedBy: actor._id,
+    uploadExpiresAt: now,
+    status: MEDIA_STATUS.READY,
+    completedAt: now,
+    width: outcome.probe.width,
+    height: outcome.probe.height,
+    ...(aiGenerated ? { aiGenerated } : {}),
+  });
+  await recordActivity({
+    workspace,
+    actor,
+    action: ACTIVITY_ACTIONS.MEDIA_UPLOADED,
+    target: { type: 'media', id: asset._id, label: asset.fileName },
+    metadata: {
+      kind: asset.kind,
+      sizeBytes: asset.sizeBytes,
+      ...(aiGenerated ? { ai: true } : {}),
+    },
+    context,
+  });
+  return asset;
 }
 
 /**

@@ -138,6 +138,10 @@ export function createMemoryStorage({ name = 'memory' } = {}) {
       objects.set(toKey, Buffer.from(objects.get(fromKey)));
       return true;
     },
+    async write(key, body) {
+      guard();
+      objects.set(key, Buffer.from(body));
+    },
     async retireUpload(key) {
       guard();
       objects.delete(key);

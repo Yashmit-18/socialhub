@@ -78,6 +78,8 @@ describe('AI is never on by default', () => {
       mode: 'DISABLED',
       requestTimeoutMs: 60_000,
       maxOutputTokens: 2048,
+      imageModel: 'gemini-3.1-flash-lite-image',
+      imagesPerDay: 30,
     });
     expect(JSON.stringify(withKeys)).not.toContain(KEY);
     expect(Object.isFrozen(withKeys.ai)).toBe(true);
@@ -146,6 +148,8 @@ describe('AI is never on by default', () => {
       mode: 'DISABLED',
       requestTimeoutMs: 60_000,
       maxOutputTokens: 2048,
+      imageModel: 'gemini-3.1-flash-lite-image',
+      imagesPerDay: 30,
     });
     expect(aiSettings()).toBe(config.ai);
     expect(isAiEnabled()).toBe(false);
@@ -156,7 +160,13 @@ describe('AI is never on by default', () => {
     // In tests the override applies on top of config.ai, a second one replaces the first, and
     // passing nothing puts config.ai back.
     setAiSettingsForTests({ mode: 'LIVE', maxOutputTokens: 512 });
-    expect(aiSettings()).toEqual({ mode: 'LIVE', requestTimeoutMs: 60_000, maxOutputTokens: 512 });
+    expect(aiSettings()).toEqual({
+      mode: 'LIVE',
+      requestTimeoutMs: 60_000,
+      maxOutputTokens: 512,
+      imageModel: 'gemini-3.1-flash-lite-image',
+      imagesPerDay: 30,
+    });
     expect(isAiEnabled()).toBe(true);
     expect(isAiSimulated()).toBe(false);
     setAiSettingsForTests({ mode: 'SIMULATED' });

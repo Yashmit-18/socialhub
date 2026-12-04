@@ -198,6 +198,17 @@ const envSchema = z.object({
    * test is not clamped below its own cap.
    */
   AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).max(32_000).default(2048),
+  /**
+   * Google model that creates images ("Create image with AI"). Image models are not in
+   * Google's free tier. Change it here when Google retires the model.
+   */
+  AI_IMAGE_MODEL: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
+    .default('gemini-3.1-flash-lite-image'),
+  /** Most images one workspace may create with AI per day (UTC), to keep bills predictable. */
+  AI_IMAGES_PER_DAY: z.coerce.number().int().min(0).max(1000).default(30),
 
   META_OAUTH_STATE_TTL_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
   META_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
@@ -428,6 +439,8 @@ export function loadConfig(source = process.env) {
       mode: { simulated: 'SIMULATED', live: 'LIVE' }[env.AI_MODE] ?? 'DISABLED',
       requestTimeoutMs: env.AI_REQUEST_TIMEOUT_MS,
       maxOutputTokens: env.AI_MAX_OUTPUT_TOKENS,
+      imageModel: env.AI_IMAGE_MODEL,
+      imagesPerDay: env.AI_IMAGES_PER_DAY,
     }),
     meta: {
       graphVersion: env.META_GRAPH_API_VERSION,

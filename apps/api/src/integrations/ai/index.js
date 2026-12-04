@@ -117,6 +117,45 @@ export async function aiGenerate({
   return { result: value, attempts, simulated: adapter.simulated };
 }
 
+/**
+ * One image in the server's AI mode (only Google Gemini creates images in SocialHub).
+ *
+ *   → { result: { bytes, mimeType, usage, finishReason, model, requestId }, attempts, simulated }
+ *
+ * Throws like aiGenerate; a provider without image creation is refused before anything is
+ * sent (`preflight: true`).
+ */
+export async function aiGenerateImage({
+  provider,
+  apiKey,
+  model,
+  prompt,
+  aspectRatio,
+  timeoutMs,
+} = {}) {
+  const adapter = adapterOrThrow(provider);
+  if (typeof adapter.generateImage !== 'function') {
+    throw refused(provider, 'this provider cannot create images in SocialHub');
+  }
+  const id = aiModelIdSchema.safeParse(model);
+  if (!id.success || id.data !== model) {
+    throw refused(provider, 'the model id is missing or not valid');
+  }
+  if (typeof prompt !== 'string' || !prompt.trim()) throw refused(provider, 'the prompt is empty');
+  const request = {
+    provider,
+    apiKey: adapter.simulated ? undefined : apiKey,
+    model,
+    prompt,
+    aspectRatio,
+  };
+  const { value, attempts } = await withAiRetries(
+    (attempt, signal) => adapter.generateImage({ ...request, signal, attempt }),
+    { timeoutMs: timeoutMs ?? aiSettings().requestTimeoutMs, maxRetries: AI_MAX_RETRIES },
+  );
+  return { result: value, attempts, simulated: adapter.simulated };
+}
+
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**

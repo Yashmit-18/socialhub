@@ -430,9 +430,12 @@ describe('simulated AI', () => {
     for (const adapter of [simulatedAdapter, ...Object.values(real)]) {
       expect(Object.isFrozen(adapter), adapter.name).toBe(true);
       expect(Object.isFrozen(adapter.capabilities), adapter.name).toBe(true);
+      // Only the simulated and the Gemini adapters create images.
+      const createsImages = adapter === simulatedAdapter || adapter.provider === 'GEMINI';
       expect(Object.keys(adapter).sort(), adapter.name).toEqual([
         'capabilities',
         'generate',
+        ...(createsImages ? ['generateImage'] : []),
         'listModels',
         'name',
         'provider',
