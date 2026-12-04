@@ -47,7 +47,7 @@ export const PRIVACY_POLICY = {
         {
           list: [
             '**Account details:** your name, email address and password. Your password is never stored as you typed it; SocialHub keeps only a one-way bcrypt hash.',
-            '**Workspace content:** workspace names; invitations (the invited person’s email address); members’ roles and account access; post drafts and saved captions, including captions, hashtags, first comments and image descriptions; media files you upload; labels and notes you add to accounts; and Facebook Group directory entries and sharing tasks your team creates.',
+            '**Workspace content:** workspace names; invitations (the invited person’s email address); members’ roles and account access; post drafts and saved captions, including captions, hashtags, first comments and image descriptions; media files you upload or create with AI; labels and notes you add to accounts; and Facebook Group directory entries and sharing tasks your team creates.',
           ],
         },
       ],
@@ -172,7 +172,7 @@ export const PRIVACY_POLICY = {
             '**When the law requires it:** we may disclose information if we are legally required to.',
           ],
         },
-        'Media files you upload are stored by SocialHub and are served only through signed links that expire. Links shown inside SocialHub work for a few hours. When a post is published for real, Meta receives a link that works for about two hours, long enough to download the file; after that the published post is public on Facebook or Instagram.',
+        'Media files you upload or create with AI are stored by SocialHub. Depending on how SocialHub’s storage is set up, they are served either through signed links that expire, or through long random links that only work for someone who already has the exact link. When a post is published for real, Meta receives a link to download the file; after that the published post is public on Facebook or Instagram.',
       ],
     },
     {
