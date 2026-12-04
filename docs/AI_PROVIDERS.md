@@ -159,6 +159,40 @@ aspect_ratio, image_size: 1K }` and `store: false`. This follows Google's image-
   and 0 switches image creation off. The limit answers `429` with reason `DAILY_IMAGE_LIMIT`.
 - Without storage the answer is `503`, and Google is not asked.
 
+### Free images with Cloudflare Workers AI (added 2026-12-04)
+
+When the server has `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN`, and `AI_IMAGE_PROVIDER`
+is `auto` (the default) or `cloudflare`, images are created by Cloudflare Workers AI instead of
+Gemini. This needs no Google billing.
+
+**The request:**
+
+- Model `@cf/black-forest-labs/flux-1-schnell` with 4 steps. The workspace needs no AI key, only
+  `AI_MODE` switched on.
+- `POST https://api.cloudflare.com/client/v4/accounts/{id}/ai/run/@cf/black-forest-labs/flux-1-schnell`
+  with `Authorization: Bearer <token>` and the body `{ prompt, steps }`.
+- The answer is `{ result: { image: <base64 JPEG> } }`.
+- This follows Cloudflare's model page and pricing page, read 2026-12-04.
+
+**Cost and limits:**
+
+- The Workers Free plan includes 10,000 Neurons a day. One image uses about 58, so about 150
+  images a day are free.
+- Images are **square only** (1024 × 1024). Other shapes answer 422.
+- Cloudflare lists the model with zero data retention.
+
+**Credentials:** the token is the server operator's. It is never stored in the database, shown
+or logged.
+
+**Errors:** a refused token answers 502 with `kind: AUTH`; a used-up daily allowance answers 502
+with `kind: RATE_LIMITED`.
+
+**Settings and the daily limit:**
+
+- `GET /ai/status` includes `images: { available, provider, free, aspectRatios }`, so the
+  composer offers only what the server can make.
+- The daily limit (`AI_IMAGES_PER_DAY`) counts the images created today with any service.
+
 ## 7. Before switching `AI_MODE=live` on a public server
 
 - Check each provider once with a real key of your own: save it, choose a model, test.

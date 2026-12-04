@@ -93,6 +93,14 @@ async function findAsset(workspace, mediaId) {
 
 export async function createUpload(workspace, actor, { fileName, mimeType, sizeBytes, kind }) {
   const storage = requireStorage();
+  // A driver with little space (the database) takes smaller files than the composer allows.
+  if (storage.maxFileBytes && sizeBytes > storage.maxFileBytes) {
+    throw new AppError(
+      413,
+      ERROR_CODES.PAYLOAD_TOO_LARGE,
+      `This server keeps files up to ${Math.floor(storage.maxFileBytes / 1_000_000)} MB. Choose a smaller file or shorten the video.`,
+    );
+  }
   const now = new Date();
   const ttl = config.storage.uploadTtlSeconds;
   const id = new mongoose.Types.ObjectId();

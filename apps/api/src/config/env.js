@@ -102,7 +102,14 @@ const envSchema = z.object({
     .optional(),
 
   /* --- Media storage for the composer. Unset = uploads disabled. --- */
-  STORAGE_DRIVER: z.enum(['s3', 'local']).optional(),
+  /**
+   * s3: S3-compatible object storage. local: a folder on this server. database: inside
+   * SocialHub's own MongoDB (GridFS), free and kept across deploys (for hosts whose disk is
+   * wiped, such as Render's free plan).
+   */
+  STORAGE_DRIVER: z.enum(['s3', 'local', 'database']).optional(),
+  /** Largest file STORAGE_DRIVER=database accepts, in MB (the database's space is limited). */
+  STORAGE_DATABASE_MAX_FILE_MB: z.coerce.number().int().min(1).max(100).default(25),
   STORAGE_S3_BUCKET: z.string().min(1).optional(),
   STORAGE_S3_REGION: z.string().min(1).default('us-east-1'),
   /** Custom endpoint for S3-compatible providers (Cloudflare R2, MinIO, …). */
@@ -209,6 +216,20 @@ const envSchema = z.object({
     .default('gemini-3.1-flash-lite-image'),
   /** Most images one workspace may create with AI per day (UTC), to keep bills predictable. */
   AI_IMAGES_PER_DAY: z.coerce.number().int().min(0).max(1000).default(30),
+  /**
+   * Who creates images: `cloudflare` (free, Workers AI, needs the two CLOUDFLARE_* values),
+   * `gemini` (the workspace's Google key, billed by Google) or `auto` (Cloudflare when it is
+   * set up, otherwise Gemini).
+   */
+  AI_IMAGE_PROVIDER: z.enum(['auto', 'cloudflare', 'gemini']).default('auto'),
+  /** Cloudflare account id (32 hex characters) for free image creation with Workers AI. */
+  CLOUDFLARE_ACCOUNT_ID: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-f]{32}$/i, { error: 'CLOUDFLARE_ACCOUNT_ID is the 32-character account id' })
+    .optional(),
+  /** Cloudflare API token with the "Workers AI" permission. Never shown or logged. */
+  CLOUDFLARE_AI_TOKEN: z.string().trim().min(20).optional(),
 
   META_OAUTH_STATE_TTL_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
   META_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
@@ -395,6 +416,7 @@ export function loadConfig(source = process.env) {
       driver: env.STORAGE_DRIVER ?? null,
       uploadTtlSeconds: env.STORAGE_UPLOAD_TTL_SECONDS,
       local: { directory: env.STORAGE_LOCAL_DIR },
+      database: { maxFileBytes: env.STORAGE_DATABASE_MAX_FILE_MB * 1000 * 1000 },
       s3:
         env.STORAGE_DRIVER === 's3'
           ? {
@@ -441,7 +463,14 @@ export function loadConfig(source = process.env) {
       maxOutputTokens: env.AI_MAX_OUTPUT_TOKENS,
       imageModel: env.AI_IMAGE_MODEL,
       imagesPerDay: env.AI_IMAGES_PER_DAY,
+      imageProvider: env.AI_IMAGE_PROVIDER,
     }),
+    // The server operator's free Cloudflare Workers AI access (integrations/ai/cloudflare.js):
+    // only when both values are set. Kept out of `ai`, which is compared and shown in tests.
+    cloudflareAi:
+      env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_AI_TOKEN
+        ? Object.freeze({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_AI_TOKEN })
+        : null,
     meta: {
       graphVersion: env.META_GRAPH_API_VERSION,
       stateTtlMinutes: env.META_OAUTH_STATE_TTL_MINUTES,

@@ -608,7 +608,7 @@ Set on the API (`apps/api/.env`); nothing here reaches the browser.
 
 | Variable                                                   | Meaning                                                                          |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `STORAGE_DRIVER`                                           | `s3`, `local`, or empty (uploads disabled)                                       |
+| `STORAGE_DRIVER`                                           | `s3`, `local`, `database` (inside MongoDB, free) or empty (uploads disabled)     |
 | `STORAGE_S3_BUCKET`, `STORAGE_S3_REGION`                   | Bucket and region (default `us-east-1`)                                          |
 | `STORAGE_S3_ENDPOINT`                                      | Only for non-AWS providers (Cloudflare R2, MinIO)                                |
 | `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` | Credentials with put, get, head and delete on the bucket                         |
@@ -621,6 +621,17 @@ Set on the API (`apps/api/.env`); nothing here reaches the browser.
   and the exact content length. The bucket needs a CORS rule allowing `PUT` with the
   `Content-Type` header from the web app's origin. The API adds the bucket origin to the
   Content-Security-Policy `connect-src`, and no other origin.
+- **`database`** (added 2026-12-04) stores files inside SocialHub's own MongoDB with GridFS,
+  in the `media.files` and `media.chunks` collections. Files are kept across deploys and
+  restarts, which suits Render's free plan, whose disk is wiped. It works like `local`:
+  - uploads go through this API with a one-time signed link, and files are served only through
+    signed, expiring links, with byte ranges for video;
+  - Meta downloads them through `API_PUBLIC_URL`.
+
+  Files larger than `STORAGE_DATABASE_MAX_FILE_MB` (default 25) are refused before the upload
+  starts, with `413`. MongoDB Atlas's free cluster has 512 MB in total, shared with all other
+  data.
+
 - **`local`** stores files on the API server and serves them from
   `/api/v1/storage/objects/…`, only with a link signed for that exact file that has not
   expired (`?expires=…&signature=…`). Links for the browser are same-origin paths valid for

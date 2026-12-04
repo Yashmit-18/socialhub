@@ -3,6 +3,7 @@ import {
   AI_ASSIST_GOALS,
   AI_CONFLICT_REASONS,
   AI_EXECUTION_SOURCES,
+  AI_IMAGE_ASPECT_RATIOS,
   AI_LIMITS,
   AI_MODES,
   AI_PROVIDERS,
@@ -16,8 +17,13 @@ import {
 import mongoose from 'mongoose';
 import { AiProviderError, aiGenerate, aiGenerateImage } from '../../integrations/ai/index.js';
 import { aiSettings } from '../../integrations/ai/settings.js';
-import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js';
-import { AIExecution, AIProviderConfig, SharingTask } from '../../models/index.js';
+import { AppError, conflict, forbidden, notFound, validationError } from '../../lib/errors.js';
+import { AIProviderConfig, MediaAsset, SharingTask } from '../../models/index.js';
+import {
+  CLOUDFLARE_IMAGE_MODEL,
+  cloudflareAiSettings,
+  cloudflareImage,
+} from '../../integrations/ai/cloudflare.js';
 import { requireStorage } from '../../storage/index.js';
 import { createMediaFromBytes, mediaView } from '../media/media.service.js';
 import { TASK_POPULATE, taskView } from '../groups/sharing.service.js';
@@ -470,22 +476,67 @@ function imagePrompt({ description, caption, pageName }) {
     .join('\n');
 }
 
+/** Which service creates images on this server: 'CLOUDFLARE' (free), 'GEMINI' or null. */
+export function imageService() {
+  const choice = aiSettings().imageProvider ?? 'auto';
+  const cloudflare = Boolean(cloudflareAiSettings());
+  if (choice === 'gemini') return AI_PROVIDERS.GEMINI;
+  if (choice === 'cloudflare') return cloudflare ? 'CLOUDFLARE' : null;
+  return cloudflare ? 'CLOUDFLARE' : AI_PROVIDERS.GEMINI;
+}
+
 /**
- * POST /ai/assist/image: creates one image with the workspace's Google Gemini key and saves it
- * as one of the person's files (READY, like a checked upload), for them to add to a post.
- * Nothing is published. Limited to AI_IMAGES_PER_DAY images per workspace per UTC day, and
- * refused before Google is asked when no storage is configured (an image that cannot be kept
- * must not be paid for).
+ * What the composer needs to offer "Create image with AI" (part of GET /ai/status): whether it
+ * can be used in this workspace, by which service, whether it is free, and the shapes it makes.
+ */
+export async function imageOptions(workspace) {
+  const settings = aiSettings();
+  if (settings.mode === AI_MODES.DISABLED || settings.imagesPerDay === 0) return null;
+  const service = imageService();
+  if (service === 'CLOUDFLARE') {
+    return { available: true, provider: 'CLOUDFLARE', free: true, aspectRatios: ['1:1'] };
+  }
+  if (service === AI_PROVIDERS.GEMINI) {
+    const gemini = await AIProviderConfig.exists({
+      workspace: workspace._id,
+      provider: AI_PROVIDERS.GEMINI,
+      enabled: { $ne: false },
+    });
+    return {
+      available: Boolean(gemini),
+      provider: AI_PROVIDERS.GEMINI,
+      free: false,
+      aspectRatios: [...AI_IMAGE_ASPECT_RATIOS],
+    };
+  }
+  return { available: false, provider: null, free: true, aspectRatios: ['1:1'] };
+}
+
+/** The real type of image bytes (the provider's own label is not trusted). */
+function sniffImageType(bytes) {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (bytes.length > 8 && bytes.subarray(1, 4).toString('latin1') === 'PNG') return 'image/png';
+  return null;
+}
+
+/**
+ * POST /ai/assist/image: creates one image and saves it as one of the person's files (READY,
+ * like a checked upload), for them to add to a post. Nothing is published.
+ *  - Cloudflare Workers AI (free, the server's token) when it is set up, square only;
+ *  - otherwise Google Gemini with the workspace's key (billed by Google).
+ * Limited to AI_IMAGES_PER_DAY images per workspace per UTC day, and refused before anything is
+ * asked when no storage is configured (an image that cannot be kept must not be made).
  */
 export async function createImage(workspace, actor, input, context) {
   assertAiOn();
   const settings = aiSettings();
   const now = new Date();
-  const made = await AIExecution.countDocuments({
+  const made = await MediaAsset.countDocuments({
     workspace: workspace._id,
-    source: AI_EXECUTION_SOURCES.IMAGE_CREATE,
-    status: 'SUCCEEDED',
-    startedAt: { $gte: startOfUtcDay(now) },
+    'aiGenerated.provider': { $exists: true },
+    createdAt: { $gte: startOfUtcDay(now) },
   });
   if (made >= settings.imagesPerDay) {
     throw new AppError(
@@ -498,71 +549,107 @@ export async function createImage(workspace, actor, input, context) {
     );
   }
   requireStorage();
-  const config = await AIProviderConfig.findOne({
-    workspace: workspace._id,
-    provider: AI_PROVIDERS.GEMINI,
-  }).select('+apiKey');
-  if (!config || config.enabled === false) {
-    throw new AppError(
-      409,
-      'CONFLICT',
-      'Creating images needs a Google Gemini key that is switched on. An owner or admin adds it in Settings › AI providers.',
-      { reason: AI_CONFLICT_REASONS.NO_IMAGE_PROVIDER },
-    );
-  }
   const simulated = settings.mode === AI_MODES.SIMULATED;
-  const apiKey = simulated ? undefined : keyOf(config);
-  const model = settings.imageModel;
-  const provider = AI_PROVIDERS.GEMINI;
-  const startedAt = new Date();
-  let answer = null;
-  let error = null;
-  try {
-    answer = await aiGenerateImage({
-      provider,
-      apiKey,
-      model,
-      prompt: imagePrompt(input),
-      aspectRatio: input.aspectRatio,
+  const service = imageService();
+  const prompt = imagePrompt(input);
+
+  let image;
+  let provider;
+  let model;
+  if (service === 'CLOUDFLARE') {
+    provider = 'CLOUDFLARE';
+    if (input.aspectRatio !== '1:1') {
+      throw validationError({
+        fields: { aspectRatio: 'The free image service makes square images only.' },
+      });
+    }
+    if (simulated) {
+      const { result } = await aiGenerateImage({
+        provider: AI_PROVIDERS.GEMINI,
+        model: 'sim-image',
+        prompt,
+        aspectRatio: '1:1',
+      });
+      image = result;
+      model = CLOUDFLARE_IMAGE_MODEL;
+    } else {
+      image = await cloudflareImage({ prompt, timeoutMs: settings.requestTimeoutMs });
+      model = image.model;
+    }
+  } else if (service === AI_PROVIDERS.GEMINI) {
+    provider = AI_PROVIDERS.GEMINI;
+    const config = await AIProviderConfig.findOne({
+      workspace: workspace._id,
+      provider: AI_PROVIDERS.GEMINI,
+    }).select('+apiKey');
+    if (!config || config.enabled === false) {
+      throw new AppError(
+        409,
+        'CONFLICT',
+        'Creating images needs a Google Gemini key that is switched on. An owner or admin adds it in Settings › AI providers.',
+        { reason: AI_CONFLICT_REASONS.NO_IMAGE_PROVIDER },
+      );
+    }
+    const apiKey = simulated ? undefined : keyOf(config);
+    model = settings.imageModel;
+    const startedAt = new Date();
+    let answer = null;
+    let error = null;
+    try {
+      answer = await aiGenerateImage({
+        provider,
+        apiKey,
+        model,
+        prompt,
+        aspectRatio: input.aspectRatio,
+      });
+    } catch (err) {
+      if (!(err instanceof AiProviderError)) throw err;
+      error = err;
+    }
+    if (error?.preflight !== true) {
+      await recordExecution({
+        workspace,
+        actor,
+        provider,
+        model,
+        simulated,
+        // An image has no output cap of its own: its size is fixed by the format asked for.
+        maxOutputTokens: 0,
+        startedAt,
+        result: answer,
+        error,
+        source: AI_EXECUTION_SOURCES.IMAGE_CREATE,
+      });
+    }
+    if (error) throw providerFailure(error, provider);
+    image = answer.result;
+    model = answer.result.model ?? model;
+  } else {
+    throw new AppError(409, 'CONFLICT', 'Image creation is not set up on this server.', {
+      reason: AI_CONFLICT_REASONS.NO_IMAGE_PROVIDER,
     });
-  } catch (err) {
-    if (!(err instanceof AiProviderError)) throw err;
-    error = err;
   }
-  if (error?.preflight !== true) {
-    await recordExecution({
-      workspace,
-      actor,
-      provider,
-      model,
-      simulated,
-      // An image has no output cap of its own: its size is fixed by the format asked for.
-      maxOutputTokens: 0,
-      startedAt,
-      result: answer,
-      error,
-      source: AI_EXECUTION_SOURCES.IMAGE_CREATE,
-    });
-  }
-  if (error) throw providerFailure(error, provider);
-  const { bytes, mimeType } = answer.result;
+
+  const mimeType = sniffImageType(image.bytes) ?? image.mimeType;
   const extension = IMAGE_EXTENSIONS[mimeType] ?? 'jpg';
   const asset = await createMediaFromBytes(
     workspace,
     actor,
     {
-      bytes,
+      bytes: image.bytes,
       mimeType,
-      fileName: `ai-image-${startedAt.toISOString().slice(0, 10)}.${extension}`,
-      aiGenerated: { provider, model: answer.result.model ?? model, simulated },
+      fileName: `ai-image-${now.toISOString().slice(0, 10)}.${extension}`,
+      aiGenerated: { provider, model, simulated },
     },
     context,
   );
   return {
     media: mediaView(asset),
     provider,
-    model: answer.result.model ?? model,
+    model,
     simulated,
+    free: provider === 'CLOUDFLARE',
     remainingToday: Math.max(0, settings.imagesPerDay - made - 1),
   };
 }

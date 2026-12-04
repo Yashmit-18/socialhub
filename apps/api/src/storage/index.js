@@ -6,6 +6,7 @@ import { ERROR_CODES } from '@socialhub/shared';
 import { config } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { AppError } from '../lib/errors.js';
+import { createDatabaseStorage } from './databaseStorage.js';
 import { createLocalStorage } from './localStorage.js';
 import { createS3Storage } from './s3Storage.js';
 
@@ -13,6 +14,7 @@ import { createS3Storage } from './s3Storage.js';
  * Media storage abstraction. One driver is active per process, chosen by STORAGE_DRIVER:
  *   s3     S3-compatible object storage (production)
  *   local  files on this server's disk (development and tests)
+ *   database  files inside SocialHub's MongoDB (GridFS): free, kept across deploys
  *   unset  no storage: media endpoints answer 503 STORAGE_NOT_CONFIGURED
  *
  * Every driver offers: createUpload, stat, read, remove, publicUrl, `publicUrls` (whether
@@ -24,6 +26,15 @@ const apiDir = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.
 export function buildStorage(settings = config.storage) {
   if (!settings?.driver) return null;
   if (settings.driver === 's3') return createS3Storage(settings.s3);
+  // Same derived secret as the local driver: upload and download links are signed alike.
+  const secret = createHmac('sha256', config.auth.accessSecret).update('storage-upload').digest();
+  if (settings.driver === 'database') {
+    return createDatabaseStorage({
+      baseUrl: `${config.publicApiUrl}/api/v1`,
+      secret,
+      maxFileBytes: settings.database?.maxFileBytes,
+    });
+  }
   if (config.isProduction) {
     logger.warn(
       'STORAGE_DRIVER=local in production: media is kept on this server only, is lost if its disk is, and Instagram can fetch it only if this API is public over HTTPS. Use STORAGE_DRIVER=s3.',
@@ -47,7 +58,7 @@ export function buildStorage(settings = config.storage) {
     directory,
     baseUrl: `${config.publicApiUrl}/api/v1`,
     // Derived, so upload links can't be forged with any other secret this server holds.
-    secret: createHmac('sha256', config.auth.accessSecret).update('storage-upload').digest(),
+    secret,
   });
 }
 

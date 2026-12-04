@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   PERMISSIONS,
+  hasPermission,
   aiCaptionAssistSchema,
   aiImageSchema,
   aiPostIdeasSchema,
@@ -91,7 +92,12 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
   );
 
   scoped.get('/ai/status', async (req, res) => {
-    res.json(await ai.getStatus(req.workspace, req.membership));
+    const status = await ai.getStatus(req.workspace, req.membership);
+    // "Create image with AI": which service, whether it is free and the shapes it makes.
+    const images = hasPermission(req.membership.role, PERMISSIONS.AI_USE)
+      ? await assist.imageOptions(req.workspace)
+      : null;
+    res.json({ ...status, images });
   });
 
   scoped.get('/ai/providers', manage, async (req, res) => {

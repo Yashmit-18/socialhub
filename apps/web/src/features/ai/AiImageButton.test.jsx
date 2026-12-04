@@ -23,7 +23,13 @@ const gemini = {
   status: 'VALID',
   defaultModel: 'gemini-3.5-flash',
 };
-const status = (providers = [gemini]) => ({
+const GEMINI_IMAGES = {
+  available: true,
+  provider: 'GEMINI',
+  free: false,
+  aspectRatios: ['1:1', '4:5', '16:9', '9:16'],
+};
+const status = (providers = [gemini], images = GEMINI_IMAGES) => ({
   mode: 'LIVE',
   enabled: true,
   simulated: false,
@@ -31,14 +37,15 @@ const status = (providers = [gemini]) => ({
   message: null,
   limits: { maxOutputTokens: 8192 },
   providers,
+  images,
 });
 
 beforeEach(() => setAccessToken('test-token'));
 afterEach(() => vi.unstubAllGlobals());
 
-function renderButton({ providers, media = [], role = 'EDITOR' } = {}) {
+function renderButton({ providers, images, media = [], role = 'EDITOR' } = {}) {
   const mock = mockFetch({
-    [`GET ${BASE}/ai/status`]: () => jsonResponse(200, status(providers)),
+    [`GET ${BASE}/ai/status`]: () => jsonResponse(200, status(providers, images)),
     [`POST ${BASE}/ai/assist/image`]: () =>
       jsonResponse(201, {
         media: {
@@ -121,7 +128,11 @@ describe('Create image with AI', () => {
   });
 
   it('explains that a Gemini key is needed, and is off when the post is full', async () => {
-    renderButton({ providers: [{ ...gemini, configured: false }], role: 'OWNER' });
+    renderButton({
+      providers: [{ ...gemini, configured: false }],
+      images: { ...GEMINI_IMAGES, available: false },
+      role: 'OWNER',
+    });
     expect(await screen.findByRole('button', { name: 'Create image with AI' })).toBeDisabled();
     expect(
       screen.getByText('Needs a Google Gemini key in Settings › AI providers.'),
@@ -132,5 +143,24 @@ describe('Create image with AI', () => {
     renderButton({ media: Array.from({ length: 20 }, (_, i) => ({ id: `m${i}` })) });
     expect(await screen.findByRole('button', { name: 'Create image with AI' })).toBeDisabled();
     expect(screen.getByText('This post already has the most files allowed.')).toBeInTheDocument();
+  });
+
+  it('with the free service: square only, said to be free, no shape choice', async () => {
+    const user = userEvent.setup();
+    const { mock } = renderButton({
+      images: { available: true, provider: 'CLOUDFLARE', free: true, aspectRatios: ['1:1'] },
+    });
+    expect(await screen.findByText('Free, square images.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Create image with AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    expect(dialog).toHaveTextContent('Cloudflare Workers AI creates it');
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    await user.type(within(dialog).getByLabelText('Describe the picture'), 'A cake on a table');
+    await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
+    await within(dialog).findByRole('img', { name: /Created with AI/ });
+    expect(
+      JSON.parse(mock.calls.find((c) => c.key === `POST ${BASE}/ai/assist/image`).init.body)
+        .aspectRatio,
+    ).toBe('1:1');
   });
 });

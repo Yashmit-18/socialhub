@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cloudflareImage, setCloudflareAiForTests } from '../src/integrations/ai/cloudflare.js';
 import { aiGenerateImage } from '../src/integrations/ai/index.js';
 import { setAiTransportForTests } from '../src/integrations/ai/http.js';
 import { setAiSettingsForTests } from '../src/integrations/ai/settings.js';
@@ -233,5 +234,90 @@ describe('the Google request (LIVE mode, test-only transport)', () => {
         aspectRatio: '1:1',
       }),
     ).rejects.toMatchObject({ preflight: true });
+  });
+});
+
+describe('free images with Cloudflare Workers AI', () => {
+  const CF = { accountId: 'a'.repeat(32), token: 'cf-test-token-0123456789abcdef' };
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+  afterEach(() => setCloudflareAiForTests(undefined));
+
+  it('is used when set up: square only, free, and offered without a Gemini key', async () => {
+    setCloudflareAiForTests(CF);
+    const status = await as(team.editor.token).get(wsUrl('/ai/status'));
+    expect(status.body.images).toEqual({
+      available: true,
+      provider: 'CLOUDFLARE',
+      free: true,
+      aspectRatios: ['1:1'],
+    });
+    const res = await create(team.editor.token, { description: 'A cake', aspectRatio: '1:1' });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ provider: 'CLOUDFLARE', free: true, simulated: true });
+    expect(res.body.media).toMatchObject({
+      status: 'READY',
+      width: 320,
+      height: 320,
+      aiGenerated: { provider: 'CLOUDFLARE', simulated: true },
+    });
+    const portrait = await create(team.editor.token, { description: 'A cake', aspectRatio: '4:5' });
+    expect(portrait.status).toBe(422);
+  });
+
+  it('sends Cloudflare the documented request and reads the image (LIVE, test-only transport)', async () => {
+    let sent;
+    setCloudflareAiForTests(CF);
+    setAiSettingsForTests({ mode: 'LIVE' });
+    setAiTransportForTests(async (url, init) => {
+      sent = { url, init, body: JSON.parse(init.body) };
+      return new Response(
+        JSON.stringify({ result: { image: jpeg.toString('base64') }, success: true, errors: [] }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    const image = await cloudflareImage({ prompt: 'A cake' });
+    expect(sent.url).toBe(
+      `https://api.cloudflare.com/client/v4/accounts/${CF.accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+    );
+    expect(sent.init.method).toBe('POST');
+    expect(sent.init.headers.authorization).toBe(`Bearer ${CF.token}`);
+    expect(sent.body).toEqual({ prompt: 'A cake', steps: 4 });
+    expect(Buffer.compare(image.bytes, jpeg)).toBe(0);
+  });
+
+  it('explains a refused token and a used-up daily allowance, without the token', async () => {
+    setCloudflareAiForTests(CF);
+    setAiSettingsForTests({ mode: 'LIVE' });
+    const answer = (status, errors) =>
+      setAiTransportForTests(
+        async () =>
+          new Response(JSON.stringify({ success: false, errors }), {
+            status,
+            headers: { 'content-type': 'application/json' },
+          }),
+      );
+    answer(401, [{ code: 10000, message: 'Authentication error' }]);
+    const auth = await cloudflareImage({ prompt: 'A cake' }).catch((err) => err);
+    expect(auth.status).toBe(502);
+    expect(auth.message).toMatch(/refused the token \(401\)/);
+    expect(JSON.stringify(auth)).not.toContain(CF.token);
+
+    answer(429, [{ code: 3036, message: 'daily free allocation exceeded' }]);
+    const used = await cloudflareImage({ prompt: 'A cake' }).catch((err) => err);
+    expect(used.details).toMatchObject({ kind: 'RATE_LIMITED', provider: 'CLOUDFLARE' });
+
+    answer(400, [{ code: 5006, message: 'prompt too long' }]);
+    const bad = await cloudflareImage({ prompt: 'A cake' }).catch((err) => err);
+    expect(bad.message).toBe('Cloudflare could not create the image: prompt too long.');
+  });
+
+  it('falls back to Gemini when Cloudflare is not set up', async () => {
+    setCloudflareAiForTests(null);
+    const status = await as(team.editor.token).get(wsUrl('/ai/status'));
+    expect(status.body.images).toMatchObject({ provider: 'GEMINI', available: false, free: false });
+    await saveGemini();
+    const after = await as(team.editor.token).get(wsUrl('/ai/status'));
+    expect(after.body.images).toMatchObject({ provider: 'GEMINI', available: true });
+    expect(after.body.images.aspectRatios).toEqual(['1:1', '4:5', '16:9', '9:16']);
   });
 });

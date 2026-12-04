@@ -1,4 +1,4 @@
-import { AI_IMAGE_ASPECT_RATIOS, AI_LIMITS, PERMISSIONS } from '@socialhub/shared';
+import { AI_LIMITS, PERMISSIONS } from '@socialhub/shared';
 import { useMutation } from '@tanstack/react-query';
 import { ImagePlus, RefreshCw, Wand2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -21,13 +21,13 @@ const SHAPES = {
   '9:16': { label: 'Story', hint: 'Full screen on a phone' },
 };
 
-function ShapePicker({ value, onChange, disabled }) {
+function ShapePicker({ ratios, value, onChange, disabled }) {
   const name = useId();
   return (
     <fieldset disabled={disabled}>
       <legend className="mb-1.5 text-sm font-medium text-slate-900 dark:text-white">Shape</legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {AI_IMAGE_ASPECT_RATIOS.map((ratio) => (
+        {ratios.map((ratio) => (
           <label
             key={ratio}
             className={cn(
@@ -58,10 +58,10 @@ function ShapePicker({ value, onChange, disabled }) {
 
 /**
  * "Create image with AI" in the composer's photos section: the person describes a picture and
- * picks its shape; Google Gemini (the workspace's key) creates one image, which SocialHub keeps
- * as one of their files. It is shown first and only goes into the post when they choose "Add to
- * post". Every image is billed by Google (image models have no free tier), so nothing is
- * created without a click.
+ * picks its shape; the server's image service creates one image (Cloudflare Workers AI, free and
+ * square only, or the workspace's Google Gemini key, billed by Google), which SocialHub keeps as
+ * one of their files. It is shown first and only goes into the post when they choose "Add to
+ * post". Nothing is created without a click.
  */
 export function AiImageButton({ state, dispatch, pageName, mediaMax, className }) {
   const { workspace, can } = useWorkspace();
@@ -74,9 +74,13 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
   });
 
   if (!can(PERMISSIONS.AI_USE) || !status.data?.enabled) return null;
-  const gemini = (status.data.providers ?? []).find(
-    (p) => p.provider === 'GEMINI' && p.configured && p.enabled,
-  );
+  // What the server offers (GET /ai/status → images): service, cost and shapes.
+  const images = status.data.images;
+  if (!images) return null;
+  const ready = images.available;
+  const ratios = images.aspectRatios?.length ? images.aspectRatios : ['1:1'];
+  const service = images.provider === 'CLOUDFLARE' ? 'Cloudflare Workers AI' : 'Google Gemini';
+  const chosenShape = ratios.includes(shape) ? shape : ratios[0];
   const full = state.media.length >= mediaMax;
   const result = create.data;
   const close = () => {
@@ -86,7 +90,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
   const ask = () =>
     create.mutate({
       description: description.trim(),
-      aspectRatio: shape,
+      aspectRatio: chosenShape,
       caption: state.caption.trim().slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
       ...(pageName ? { pageName } : {}),
     });
@@ -101,29 +105,32 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
 
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
-      <Button variant="tonal" size="sm" disabled={!gemini || full} onClick={() => setOpen(true)}>
+      <Button variant="tonal" size="sm" disabled={!ready || full} onClick={() => setOpen(true)}>
         <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
         Create image with AI
       </Button>
-      {!gemini && (
+      {!ready && (
         <span className="text-xs text-muted">
           {can(PERMISSIONS.AI_PROVIDERS_MANAGE)
             ? 'Needs a Google Gemini key in Settings › AI providers.'
             : 'An owner or admin can switch this on in Settings › AI providers.'}
         </span>
       )}
-      {gemini && full && (
+      {ready && images.free && !full && (
+        <span className="text-xs text-muted">Free, square images.</span>
+      )}
+      {ready && full && (
         <span className="text-xs text-muted">This post already has the most files allowed.</span>
       )}
 
-      {open && gemini && (
+      {open && ready && (
         <Modal
           open
           onClose={create.isPending ? undefined : close}
           dismissible={!create.isPending}
           size="lg"
           title="Create image with AI"
-          description="Describe the picture you want. Google Gemini creates it, and you decide whether it goes into your post."
+          description={`Describe the picture you want. ${service} creates it, and you decide whether it goes into your post.`}
           footer={
             result ? (
               <>
@@ -175,12 +182,22 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
                 Use my caption as the idea
               </button>
             )}
-            <ShapePicker value={shape} onChange={setShape} disabled={create.isPending} />
+            {ratios.length > 1 && (
+              <ShapePicker
+                ratios={ratios}
+                value={chosenShape}
+                onChange={setShape}
+                disabled={create.isPending}
+              />
+            )}
             <p className="text-xs text-muted">
-              Sent to Google Gemini: your description
+              Sent to {service}: your description
               {state.caption.trim() ? ', your caption (as context)' : ''}
-              {pageName ? ` and the Page name (${pageName})` : ''}. Each image costs about ₹3 on
-              your Google bill. Facebook may label AI images as “AI info”.
+              {pageName ? ` and the Page name (${pageName})` : ''}.{' '}
+              {images.free
+                ? 'Free, square images.'
+                : 'Each image costs about ₹3 on your Google bill.'}{' '}
+              Facebook may label AI images as “AI info”.
             </p>
             {create.error && <FormError message={create.error.message} />}
             {result && (

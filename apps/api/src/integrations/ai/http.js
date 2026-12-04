@@ -70,6 +70,20 @@ export function setAiTransportForTests(fn) {
   transport = fn ?? defaultTransport;
 }
 
+/**
+ * Network access for AI services that are not one of the three provider adapters (free image
+ * creation with Cloudflare Workers AI). Only in LIVE mode, and through the same transport tests
+ * replace, so this file stays the only way out.
+ */
+export function aiFetch(url, init) {
+  if (aiSettings().mode !== AI_MODES.LIVE) {
+    throw Object.assign(new Error('AI provider calls are only made when AI_MODE is live'), {
+      code: 'AI_NOT_LIVE',
+    });
+  }
+  return transport(url, init);
+}
+
 /** Refused here, before any request: there is no key that could be sent. */
 const unusableKey = (provider) =>
   new AiProviderError({
