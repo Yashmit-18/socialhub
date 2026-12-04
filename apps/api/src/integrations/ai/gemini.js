@@ -16,8 +16,8 @@
  * |                    | contents[0] = { role: 'user', parts: [{ text }] }                      |
  * | Output cap         | generationConfig.maxOutputTokens (thoughts are spent from it too)      |
  * | Extra fixed fields | none                                                                   |
- * | JSON schema        | generationConfig.responseFormat.text =                                 |
- * |                    |   { mimeType: 'APPLICATION_JSON', schema }                             |
+ * | JSON schema        | generationConfig.responseMimeType = 'application/json' and             |
+ * |                    |   generationConfig.responseJsonSchema = schema (checked 2026-12-04)    |
  * | Text               | candidates[0].content.parts[] with a string text and no thought: true, |
  * |                    | joined; candidates, content and parts can each be missing              |
  * | Finish             | STOP → STOP; MAX_TOKENS, CONTINUATION → LENGTH; SAFETY,                |
@@ -211,7 +211,15 @@ function resultFrom(res, { apiKey, model, jsonSchema }) {
 }
 
 /** The one place that says how a JSON schema is asked for (Google documents two forms). */
-const structuredOutput = (schema) => ({ text: { mimeType: 'APPLICATION_JSON', schema } });
+/**
+ * How generateContent is asked for JSON (ai.google.dev, generate-content/structured-output,
+ * read 2026-12-04). `responseFormat` belongs to Google's separate Interactions API and is not
+ * a generateContent field.
+ */
+const structuredOutput = (schema) => ({
+  responseMimeType: 'application/json',
+  responseJsonSchema: schema,
+});
 
 export const geminiAdapter = Object.freeze({
   provider: PROVIDER,
@@ -247,7 +255,7 @@ export const geminiAdapter = Object.freeze({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
         maxOutputTokens: aiOutputCap(PROVIDER, maxOutputTokens),
-        ...(jsonSchema ? { responseFormat: structuredOutput(jsonSchema) } : {}),
+        ...(jsonSchema ? structuredOutput(jsonSchema) : {}),
       },
     };
     const res = await aiHttp({

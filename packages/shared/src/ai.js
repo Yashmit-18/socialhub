@@ -188,7 +188,7 @@ export const AI_LIMITS = Object.freeze({
   /** Longest text sent for "Improve with AI" or a group version (characters). */
   ASSIST_TEXT_MAX: 5000,
   /** Output cap of one writing-help answer. Generous: some models think before answering. */
-  ASSIST_MAX_OUTPUT_TOKENS: 4096,
+  ASSIST_MAX_OUTPUT_TOKENS: 8192,
   ASSIST_HASHTAGS_MAX: 8,
   ASSIST_KEYWORDS_MAX: 8,
   ASSIST_TIPS_MAX: 3,

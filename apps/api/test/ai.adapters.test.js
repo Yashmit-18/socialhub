@@ -492,7 +492,7 @@ const CASES = [
       contents: [{ role: 'user', parts: [{ text: PROMPT }] }],
       generationConfig: {
         maxOutputTokens: 256,
-        ...(schema ? { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } } } : {}),
+        ...(schema ? { responseMimeType: 'application/json', responseJsonSchema: schema } : {}),
       },
     }),
     // An invalid key is a 400 here, and used-up credit a 402.
