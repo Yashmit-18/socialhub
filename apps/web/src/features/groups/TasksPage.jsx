@@ -8,6 +8,8 @@ import {
   RotateCcw,
   ShieldAlert,
   SkipForward,
+  Sparkles,
+  Undo2,
   UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -29,7 +31,9 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { copyText } from '../../lib/accountOrganization.js';
 import { cn, formatDate, timeAgo } from '../../lib/utils.js';
-import { useSharingTasks, useUpdateTask } from './api.js';
+import { useSharingTasks, useUpdateTask, useWriteGroupVersion } from './api.js';
+import { useAiStatus } from '../ai/useAi.js';
+import { readyProvider } from '../ai/labels.js';
 import { taskText } from './helpers.js';
 
 const PAGE_SIZE = 20;
@@ -169,6 +173,68 @@ function FinishDialog({ task, mode, onClose }) {
   );
 }
 
+/**
+ * AI writing help on a task: writes this group's own version of the text (following the
+ * group's topics and rules), or goes back to the original text. Shown while AI is on for the
+ * site and the person may use it; nothing is posted, the person still shares by hand.
+ */
+function GroupVersionActions({ task, canWork }) {
+  const { workspace, can } = useWorkspace();
+  const status = useAiStatus(workspace.id);
+  const write = useWriteGroupVersion(workspace.id);
+  const update = useUpdateTask(workspace.id);
+  if (!canWork || !can(PERMISSIONS.AI_USE) || !status.data?.enabled) return null;
+  const ready = Boolean(readyProvider(status.data));
+  const hasText = Boolean(task.share?.message?.trim());
+  if (!hasText) return null;
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        className={PHONE_PAIR}
+        disabled={!ready}
+        title={ready ? undefined : 'An owner or admin sets up AI in Settings › AI providers'}
+        loading={write.isPending}
+        onClick={() =>
+          write.mutate(task.id, {
+            onSuccess: (data) =>
+              toast.success(`A version for ${task.group?.name ?? 'this group'} is ready`, {
+                description: data.simulated
+                  ? 'Simulated answer: no AI provider was contacted.'
+                  : 'Copy text now copies this version. Check it before you post.',
+              }),
+            onError: (error) => toast.error(error?.message ?? 'No version could be written.'),
+          })
+        }
+      >
+        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+        {task.message ? 'Write another version' : 'Write a version for this group'}
+      </Button>
+      {task.message && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className={PHONE_PAIR}
+          loading={update.isPending}
+          onClick={() =>
+            update.mutate(
+              { taskId: task.id, message: null },
+              {
+                onSuccess: () => toast.success('Back to the original text'),
+                onError: (error) => toast.error(error?.message ?? 'The task could not be updated.'),
+              },
+            )
+          }
+        >
+          <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Use the original text
+        </Button>
+      )}
+    </>
+  );
+}
+
 function TaskCard({ task, me, canComplete, canManage }) {
   const { workspace } = useWorkspace();
   const update = useUpdateTask(workspace.id);
@@ -259,9 +325,17 @@ function TaskCard({ task, me, canComplete, canManage }) {
 
         {task.status === OPEN && (share.message || share.link || postUrl) && (
           <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
-            {share.message && (
+            {task.message && (
+              <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-300">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {task.messageByAi
+                  ? `Version for this group, written with AI${task.messageByAi.simulated ? ' (simulated)' : ''}`
+                  : 'Version for this group'}
+              </p>
+            )}
+            {(task.message || share.message) && (
               <p className="max-h-40 overflow-y-auto text-sm whitespace-pre-wrap break-words text-slate-800 dark:text-slate-100">
-                {share.message}
+                {task.message || share.message}
               </p>
             )}
             {share.link && (
@@ -308,6 +382,7 @@ function TaskCard({ task, me, canComplete, canManage }) {
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Copy text
               </Button>
             )}
+            {task.status === OPEN && <GroupVersionActions task={task} canWork={canWork} />}
             {task.status === OPEN && group && (
               <a
                 href={group.url}

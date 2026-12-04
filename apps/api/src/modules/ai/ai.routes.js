@@ -1,6 +1,9 @@
+import { z } from 'zod';
 import {
   PERMISSIONS,
+  aiCaptionAssistSchema,
   aiExecutionQuerySchema,
+  objectIdSchema,
   aiProviderFromSlug,
   aiProviderParamsSchema,
   aiUsageQuerySchema,
@@ -13,6 +16,9 @@ import { clientContext } from '../../middleware/requestContext.js';
 import { validate } from '../../middleware/validate.js';
 import { requirePermission } from '../../middleware/workspaceAccess.js';
 import * as ai from './ai.service.js';
+import * as assist from './assist.service.js';
+
+const taskParams = z.object({ taskId: objectIdSchema });
 
 const passThrough = (_req, _res, next) => next();
 
@@ -28,6 +34,35 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
   const usage = requirePermission(PERMISSIONS.AI_USAGE_READ);
   const params = validate({ params: aiProviderParamsSchema });
   const provider = (req) => aiProviderFromSlug(req.valid.params.provider);
+
+  // Writing help: sends the text the person asks about to the workspace's AI provider, when they
+  // press the button. Nothing is published or shared by these routes.
+  scoped.post(
+    '/ai/assist/caption',
+    use,
+    requirePermission(PERMISSIONS.CONTENT_CREATE),
+    validate({ body: aiCaptionAssistSchema }),
+    async (req, res) => {
+      res.json(await assist.improveCaption(req.workspace, req.user, req.valid.body));
+    },
+  );
+
+  scoped.post(
+    '/sharing-tasks/:taskId/ai-version',
+    use,
+    requirePermission(PERMISSIONS.SHARING_TASKS_COMPLETE),
+    validate({ params: taskParams }),
+    async (req, res) => {
+      res.json(
+        await assist.writeGroupVersion(
+          req.workspace,
+          req.membership,
+          req.user,
+          req.valid.params.taskId,
+        ),
+      );
+    },
+  );
 
   scoped.get('/ai/status', async (req, res) => {
     res.json(await ai.getStatus(req.workspace, req.membership));

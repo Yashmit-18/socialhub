@@ -28,11 +28,18 @@ export const shareText = (share) =>
   [share.message, share.link].filter((part) => part?.trim()).join('\n\n');
 
 /**
- * What a task's "Copy text" copies: the share's text and link, then the link to the live Page
- * post (Facebook shows a preview of it, with its photo, in the group).
+ * What a task's "Copy text" copies: this group's own version of the text (when one was
+ * written) or the share's text, its link, then the link to the live Page post (Facebook shows a
+ * preview of it, with its photo, in the group).
  */
 export const taskText = (task) =>
-  [shareText(task.share ?? { message: '' }), task.pagePost?.url]
+  [
+    shareText({
+      ...(task.share ?? { message: '' }),
+      message: task.message || task.share?.message || '',
+    }),
+    task.pagePost?.url,
+  ]
     .filter((part) => part?.trim())
     .join('\n\n');
 

@@ -321,6 +321,8 @@ export const sharingTaskUpdateSchema = z
       .nullable()
       .optional(),
     note: optionalText(GROUP_LIMITS.TASK_NOTE_MAX).nullable().optional(),
+    /** This group's own version of the text (null: share the original text). */
+    message: optionalText(GROUP_LIMITS.MESSAGE_MAX).nullable().optional(),
     assigneeId: assigneeSchema,
   })
   .refine((value) => Object.keys(value).length > 0, { error: 'Change at least one field' });

@@ -4,8 +4,9 @@
  *
  * A workspace brings its own API key for Anthropic, OpenAI or Google Gemini, and that provider
  * bills the owner of the key. SocialHub stores the key encrypted and afterwards shows only its
- * last four characters. So far SocialHub saves keys, tests the connection, lists models and
- * counts usage; nothing a workspace wrote is sent to a provider yet.
+ * last four characters. SocialHub saves keys, tests the connection, lists models and counts
+ * usage. Writing help ("Improve with AI", group versions) sends the text a person asks it to
+ * work on, and only when they press the button.
  *
  * Every exported name says AI (`AI_…`, `ai…` or `…Ai…`), so nothing here can collide with the
  * other modules that index.js re-exports.
@@ -86,6 +87,10 @@ export const AI_EXECUTION_STATUS = Object.freeze({
  */
 export const AI_EXECUTION_SOURCES = Object.freeze({
   CONNECTION_TEST: 'CONNECTION_TEST',
+  /** "Improve with AI" in the composer: a better caption, hashtags and keywords. */
+  CAPTION_ASSIST: 'CAPTION_ASSIST',
+  /** A version of a post written for one Facebook Group (manual sharing task). */
+  GROUP_VERSION: 'GROUP_VERSION',
   STUDIO: 'STUDIO',
   WORKFLOW: 'WORKFLOW',
 });
@@ -152,6 +157,12 @@ export const AI_CONFLICT_REASONS = Object.freeze({
   PROVIDER_DISABLED: 'PROVIDER_DISABLED',
   /** The stored key can no longer be decrypted. It has to be saved again. */
   KEY_UNREADABLE: 'KEY_UNREADABLE',
+  /** No provider with a key, switched on and with a default model: nothing can write. */
+  NO_PROVIDER_READY: 'NO_PROVIDER_READY',
+  /** The provider answered, but not with what was asked for. */
+  UNUSABLE_ANSWER: 'UNUSABLE_ANSWER',
+  /** A group version is only written for a task that is still to be shared. */
+  TASK_NOT_OPEN: 'TASK_NOT_OPEN',
 });
 
 export const AI_ACTIVITY_ACTIONS = Object.freeze({
@@ -174,6 +185,15 @@ export const AI_LIMITS = Object.freeze({
   ERROR_MESSAGE_MAX: 240,
   /** Output cap of the one generation a connection test makes. */
   CONNECTION_TEST_MAX_OUTPUT_TOKENS: 256,
+  /** Longest text sent for "Improve with AI" or a group version (characters). */
+  ASSIST_TEXT_MAX: 5000,
+  /** Output cap of one writing-help answer. Generous: some models think before answering. */
+  ASSIST_MAX_OUTPUT_TOKENS: 4096,
+  ASSIST_HASHTAGS_MAX: 8,
+  ASSIST_KEYWORDS_MAX: 8,
+  ASSIST_TIPS_MAX: 3,
+  /** Longest page name or group detail passed along. */
+  ASSIST_LABEL_MAX: 120,
 });
 
 const L = AI_LIMITS;
@@ -252,6 +272,32 @@ export const removeAiProviderKeySchema = z.strictObject({
 /** POST /ai/providers/:provider/test. Without `model`, the provider's default model is tested. */
 export const testAiProviderSchema = z.strictObject({
   model: aiModelIdSchema.optional(),
+});
+
+/** What "Improve with AI" aims for. */
+export const AI_ASSIST_GOALS = Object.freeze({
+  REACH: 'REACH',
+  ENGAGEMENT: 'ENGAGEMENT',
+  SALES: 'SALES',
+});
+
+const assistLabel = z.string().trim().max(L.ASSIST_LABEL_MAX).optional();
+
+/**
+ * POST /ai/assist/caption: the caption to improve, what it should achieve, and the context
+ * that helps (the platform, the Page's name, keywords the person already chose). Only this is
+ * sent to the provider.
+ */
+export const aiCaptionAssistSchema = z.strictObject({
+  caption: z
+    .string()
+    .trim()
+    .min(1, { error: 'Write a caption first' })
+    .max(L.ASSIST_TEXT_MAX, { error: `Use at most ${L.ASSIST_TEXT_MAX} characters` }),
+  goal: z.enum(Object.values(AI_ASSIST_GOALS)).default(AI_ASSIST_GOALS.REACH),
+  platform: z.enum(['FACEBOOK_PAGE', 'INSTAGRAM_ACCOUNT']).default('FACEBOOK_PAGE'),
+  pageName: assistLabel,
+  keywords: z.array(z.string().trim().min(1).max(60)).max(25).default([]),
 });
 
 /** A usage month, `YYYY-MM` (UTC). */

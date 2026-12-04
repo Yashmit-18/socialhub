@@ -25,8 +25,8 @@ const ROWS =
 /**
  * Settings card: the API keys this workspace uses for AI features (Anthropic, OpenAI, Google
  * Gemini). Each provider bills the owner of its key. This version saves keys, reads a
- * provider's model list when someone chooses a model, tests the connection and counts usage;
- * nothing a workspace wrote is sent to a provider yet, and the card says so.
+ * provider's model list when someone chooses a model, tests the connection and counts usage.
+ * Writing help (composer, group versions) uses the key when someone presses its button.
  *
  * What a member sees follows what the API lets them do:
  *  - owners and admins add, test, replace, switch off and remove keys, and see the usage;

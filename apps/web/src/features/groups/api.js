@@ -93,6 +93,10 @@ function useGroupMutation(ws, mutationFn) {
   });
 }
 
+/** AI writing help: this group's own version of the text, saved on the task. */
+export const useWriteGroupVersion = (ws) =>
+  useGroupMutation(ws, (taskId) => api.post(`${base(ws)}/sharing-tasks/${taskId}/ai-version`, {}));
+
 export const useCreateCategory = (ws) =>
   useGroupMutation(ws, (name) => api.post(`${base(ws)}/group-categories`, { name }));
 export const useRenameCategory = (ws) =>

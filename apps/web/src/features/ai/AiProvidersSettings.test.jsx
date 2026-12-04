@@ -43,7 +43,7 @@ const KEY = 'sk-test-SECRET-0123456789abcdefABCDEF';
 const PASSWORD = 'Secret-pass-123';
 
 const SCOPE_NOTE =
-  "This version stores keys, reads a provider's model list when you choose a model, and tests the connection. Nothing from this workspace is sent to a provider yet.";
+  'The key is used for AI writing help: “Improve with AI” in the composer and a version of a post for each Facebook Group. They send only the text you ask them to work on, and only when someone presses the button.';
 const MANAGERS_ONLY = 'Only owners and admins can manage AI providers.';
 const USAGE_HEADING = 'Usage this month (2026-11, UTC)';
 const REJECTED = 'Anthropic did not accept this API key.';
@@ -278,7 +278,7 @@ describe('AI providers card', () => {
     expect(mock.count(PROVIDERS)).toBe(0);
   });
 
-  it('says that nothing from the workspace is sent to a provider yet', async () => {
+  it('says what writing help sends, and when', async () => {
     setup();
     expect(await screen.findByText(SCOPE_NOTE)).toBeInTheDocument();
     expect(screen.getByText('On')).toBeInTheDocument();
@@ -417,7 +417,7 @@ describe('AI providers card', () => {
     expect(points(anthropic)).toEqual([
       'Saving the key sends nothing to Anthropic.',
       "Choosing a default model reads Anthropic's list of models with this key, and a connection test sends one fixed sentence. Neither sends anything from this workspace.",
-      "When AI features that use this key are added, the text they work on is sent to Anthropic under that provider's terms, and Anthropic bills the owner of the key.",
+      "AI writing help (“Improve with AI” and group versions) sends the text someone asks it to work on to Anthropic, only when they press the button, under that provider's terms. Anthropic bills the owner of the key.",
       'The key stays in this workspace if you leave it. Remove it first, or revoke it at Anthropic.',
       'Use a key that is scoped to one workspace at Anthropic. Other keys are refused.',
     ]);
@@ -433,7 +433,7 @@ describe('AI providers card', () => {
     expect(points(gemini)).toEqual([
       'Saving the key sends nothing to Google Gemini.',
       "Choosing a default model reads Google Gemini's list of models with this key, and a connection test sends one fixed sentence. Neither sends anything from this workspace.",
-      "When AI features that use this key are added, the text they work on is sent to Google Gemini under that provider's terms, and Google Gemini bills the owner of the key.",
+      "AI writing help (“Improve with AI” and group versions) sends the text someone asks it to work on to Google Gemini, only when they press the button, under that provider's terms. Google Gemini bills the owner of the key.",
       'The key stays in this workspace if you leave it. Remove it first, or revoke it at Google Gemini.',
     ]);
   });

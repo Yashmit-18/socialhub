@@ -56,7 +56,7 @@ const can = (membership, permission) => hasPermission(membership.role, permissio
 
 /* ------------------------------------------------------------------ guards */
 
-function assertAiOn() {
+export function assertAiOn() {
   if (aiSettings().mode === AI_MODES.DISABLED) {
     throw new AppError(
       503,
@@ -81,7 +81,7 @@ async function configOrThrow(workspace, provider, { withKey = false } = {}) {
 }
 
 /** The saved key in plain text, only in this process and only for the call that needs it. */
-function keyOf(config) {
+export function keyOf(config) {
   let key;
   try {
     key = config.getSecret('apiKey');
@@ -319,7 +319,7 @@ export async function removeKey(workspace, actor, provider, { password }, contex
 
 /* ------------------------------------------------------------------ provider calls */
 
-const providerFailure = (err, provider) =>
+export const providerFailure = (err, provider) =>
   new AppError(502, AI_API_ERRORS.AI_PROVIDER_ERROR, err.message, {
     kind: err.kind,
     provider,
@@ -364,7 +364,7 @@ const capAttempts = (n) => Math.min(3, Math.max(1, Number.isInteger(n) ? n : 1))
  * Records one call that reached a provider (or the simulated one) and adds it to the month's
  * usage. Numbers and outcomes only: never the prompt, the answer or the key.
  */
-async function recordExecution({
+export async function recordExecution({
   workspace,
   actor,
   provider,
@@ -374,6 +374,7 @@ async function recordExecution({
   startedAt,
   result,
   error,
+  source = AI_EXECUTION_SOURCES.CONNECTION_TEST,
 }) {
   const usage = result?.result?.usage ?? error?.usage ?? {};
   const tokens = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
@@ -395,7 +396,7 @@ async function recordExecution({
     ...(result?.result?.model && result.result.model !== model
       ? { reportedModel: String(result.result.model).slice(0, AI_LIMITS.MODEL_ID_MAX) }
       : {}),
-    source: AI_EXECUTION_SOURCES.CONNECTION_TEST,
+    source,
     simulated,
     status: ok ? AI_EXECUTION_STATUS.SUCCEEDED : AI_EXECUTION_STATUS.FAILED,
     requestedBy: actor._id,

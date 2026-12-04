@@ -25,6 +25,19 @@ const sharingTaskSchema = new mongoose.Schema(
     /** Link to the post in the group, when the person who shared it added one. */
     postUrl: { type: String, default: null },
     note: { type: String, default: null },
+    /**
+     * This group's own version of the share's text (written by hand or with AI writing help).
+     * Null: the share's text is used. Copying the task copies this version.
+     */
+    message: { type: String, default: null },
+    /** When the version was written with AI writing help, and with which provider. */
+    messageByAi: {
+      type: new mongoose.Schema(
+        { provider: String, model: String, simulated: Boolean, at: Date },
+        { _id: false },
+      ),
+      default: null,
+    },
     /** Auto share: the Facebook Page to share as (a member of the group) and its live post. */
     page: { type: mongoose.Schema.Types.ObjectId, ref: 'SocialAccount', default: null },
     publishDestination: {

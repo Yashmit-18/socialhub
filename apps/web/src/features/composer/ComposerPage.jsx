@@ -47,6 +47,7 @@ import { PublishingPreview } from './components/preview/PublishingPreview.jsx';
 import { ReadinessPanel } from './components/preview/ReadinessPanel.jsx';
 import { CaptionEditor } from './components/text/CaptionEditor.jsx';
 import { SavedCaptions } from './components/text/SavedCaptions.jsx';
+import { AiCaptionHelper } from '../ai/AiCaptionHelper.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
 import { HashtagEditor } from './components/text/HashtagEditor.jsx';
@@ -108,6 +109,17 @@ function NoPermission({ role }) {
       />
     </>
   );
+}
+
+/** What "Improve with AI" is told about the post: the platform and the first chosen account. */
+function aiContext(accounts, selectedIds) {
+  const chosen = (accounts ?? []).filter((account) => selectedIds.includes(account.id));
+  const onlyInstagram =
+    chosen.length > 0 && chosen.every((account) => account.platform === 'INSTAGRAM_ACCOUNT');
+  return {
+    platform: onlyInstagram ? 'INSTAGRAM_ACCOUNT' : 'FACEBOOK_PAGE',
+    pageName: chosen[0]?.name ?? null,
+  };
 }
 
 /** Delay between the last edit and the automatic save of an existing team draft. */
@@ -666,6 +678,12 @@ function Composer() {
                 state={state}
                 dispatch={dispatch}
                 captions={captions}
+                className="mt-3"
+              />
+              <AiCaptionHelper
+                state={state}
+                dispatch={dispatch}
+                {...aiContext(accounts, state.selectedAccountIds)}
                 className="mt-3"
               />
             </SubSection>

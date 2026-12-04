@@ -598,3 +598,124 @@ describe('Pages in groups and auto share', () => {
     );
   });
 });
+
+describe('a version of the post for each group, written with AI', () => {
+  const aiStatus = (providers) =>
+    jsonResponse(200, {
+      mode: 'LIVE',
+      enabled: true,
+      simulated: false,
+      reason: null,
+      message: null,
+      limits: { maxOutputTokens: 4096 },
+      providers,
+    });
+  const gemini = {
+    provider: 'GEMINI',
+    slug: 'gemini',
+    name: 'Google Gemini',
+    configured: true,
+    enabled: true,
+    status: 'VALID',
+    defaultModel: 'gemini-2.5-flash',
+  };
+
+  it('writes a version for one group, shows it, and can go back to the original text', async () => {
+    const written = task({
+      message: 'Hello London bakers! Our autumn menu has arrived.',
+      messageByAi: { provider: 'GEMINI', simulated: false, at: '2026-12-04T09:00:00.000Z' },
+    });
+    const mock = setup(
+      'EDITOR',
+      {
+        'GET /workspaces/w1/ai/status': () => aiStatus([gemini]),
+        [`POST /workspaces/w1/sharing-tasks/${T1}/ai-version`]: () =>
+          jsonResponse(200, { task: written, simulated: false, provider: 'GEMINI' }),
+        [`PATCH /workspaces/w1/sharing-tasks/${T1}`]: () => jsonResponse(200, { task: task() }),
+      },
+      EDITOR,
+    );
+    const ue = userEvent.setup();
+    renderApp('/w/acme/groups');
+    const card = (await screen.findByRole('link', { name: /London Bakers/ })).closest('li');
+    await ue.click(
+      await within(card).findByRole('button', { name: 'Write a version for this group' }),
+    );
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('A version for London Bakers is ready', {
+        description: 'Copy text now copies this version. Check it before you post.',
+      }),
+    );
+    expect(mock.count(`POST /workspaces/w1/sharing-tasks/${T1}/ai-version`)).toBe(1);
+    // A task assigned to someone else gets no AI button.
+    const other = screen.getByRole('link', { name: /Vegan Eats/ }).closest('li');
+    expect(
+      within(other).queryByRole('button', { name: /Write a version/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows a saved version, copies it, and offers the original text again', async () => {
+    const written = task({
+      message: 'Hello London bakers! Our autumn menu has arrived.',
+      messageByAi: { provider: 'GEMINI', simulated: false, at: '2026-12-04T09:00:00.000Z' },
+    });
+    const mock = setup(
+      'EDITOR',
+      {
+        'GET /workspaces/w1/ai/status': () => aiStatus([gemini]),
+        'GET /workspaces/w1/sharing-tasks': () =>
+          jsonResponse(
+            200,
+            page([written], { counts: { open: 1, done: 0, skipped: 0, total: 1 } }),
+          ),
+        [`PATCH /workspaces/w1/sharing-tasks/${T1}`]: () => jsonResponse(200, { task: task() }),
+      },
+      EDITOR,
+    );
+    const ue = userEvent.setup();
+    renderApp('/w/acme/groups');
+    const card = (await screen.findByRole('link', { name: /London Bakers/ })).closest('li');
+    expect(within(card).getByText('Version for this group, written with AI')).toBeInTheDocument();
+    expect(
+      within(card).getByText('Hello London bakers! Our autumn menu has arrived.'),
+    ).toBeInTheDocument();
+    expect(within(card).queryByText('Our autumn menu is here')).not.toBeInTheDocument();
+
+    await ue.click(within(card).getByRole('button', { name: /Copy text/ }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Text copied'));
+    // The group's own version is copied, with the share's link.
+    expect(await navigator.clipboard.readText()).toBe(
+      ['Hello London bakers! Our autumn menu has arrived.', 'https://acme.example/menu'].join(
+        String.fromCharCode(10, 10),
+      ),
+    );
+
+    await ue.click(await within(card).findByRole('button', { name: 'Use the original text' }));
+    await waitFor(() =>
+      expect(bodyOf(mock, `PATCH /workspaces/w1/sharing-tasks/${T1}`)).toEqual({ message: null }),
+    );
+  });
+
+  it('offers nothing while AI is switched off for the site', async () => {
+    setup(
+      'EDITOR',
+      {
+        'GET /workspaces/w1/ai/status': () =>
+          jsonResponse(200, {
+            mode: 'DISABLED',
+            enabled: false,
+            simulated: false,
+            reason: 'AI_DISABLED',
+            message: 'AI features are not switched on for this site.',
+            limits: { maxOutputTokens: 4096 },
+            providers: [gemini],
+          }),
+      },
+      EDITOR,
+    );
+    renderApp('/w/acme/groups');
+    const card = (await screen.findByRole('link', { name: /London Bakers/ })).closest('li');
+    await within(card).findByRole('button', { name: /Copy text/ });
+    expect(within(card).queryByRole('button', { name: /Write a version/ })).not.toBeInTheDocument();
+  });
+});

@@ -23,7 +23,7 @@ export const LEGAL_CONTACT = {
   email: 'workwithyashmit@gmail.com',
 };
 
-export const LAST_UPDATED = '2 December 2026';
+export const LAST_UPDATED = '4 December 2026';
 
 const privacy = legalLink('privacy');
 const terms = legalLink('terms');
@@ -165,6 +165,7 @@ export const PRIVACY_POLICY = {
         {
           list: [
             '**Meta Platforms:** sign-in, token and account requests go to Facebook and Instagram when you connect or check an account, and a post’s text and media files go to them when a member publishes it for real.',
+            '**AI providers (Anthropic, OpenAI or Google):** If your workspace uses AI writing help, the text you ask it to work on (your caption, keywords and the group or Page name) is sent to the AI provider your workspace chose (Anthropic, OpenAI or Google), only when you press an AI button. No Facebook messages, follower lists or passwords are sent. The provider handles that text under its own terms.',
             '**Members of your workspace:** the people in a workspace see its connected accounts, drafts and activity according to their role.',
             '**The operator of SocialHub:** {{operator}}, and anyone they give operator access to, can see each account’s name, email address and status (active or suspended) and when it signed up, last signed in, was last active and last changed its password, and each workspace’s name, its members and counts such as how many connected accounts and posts it has. This view never shows workspace content (drafts, captions, media files, notes or the Facebook Group directory), the details of connected Facebook Pages and Instagram accounts, tokens, IP addresses or browsers.',
             '**Service providers that run SocialHub for us:** MongoDB Atlas, which hosts SocialHub’s database; Cloudflare, which carries traffic between your browser and SocialHub; and, when email delivery is turned on, an email delivery provider. They process data only to provide their service.',

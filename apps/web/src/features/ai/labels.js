@@ -28,7 +28,7 @@ export const AI_TEXT = Object.freeze({
     'This server runs AI in simulation. No AI provider is contacted, saved keys are not used, and every result and figure below is made up.',
   /** What this version does with a key, shown whenever AI is switched on. */
   scope:
-    "This version stores keys, reads a provider's model list when you choose a model, and tests the connection. Nothing from this workspace is sent to a provider yet.",
+    'The key is used for AI writing help: “Improve with AI” in the composer and a version of a post for each Facebook Group. They send only the text you ask them to work on, and only when someone presses the button.',
   managersOnly: 'Only owners and admins can manage AI providers.',
 
   noKey: 'No key saved',
@@ -268,8 +268,8 @@ export function replaceKeyTitle(name) {
 
 /**
  * What saving a key does, what is and is not sent to the provider, and what happens to the key
- * later, said before the person confirms. The first two points are exact on purpose: the
- * server uses a key to call a provider only when someone asks for a model list or a test.
+ * later, said before the person confirms. The points are exact on purpose: the server uses a
+ * key only for a model list, a connection test, or writing help someone asked for.
  * `provider` is an entry of GET /ai/providers (`{ provider, name }`).
  */
 export function keyDialogPoints(provider, replacing) {
@@ -277,7 +277,7 @@ export function keyDialogPoints(provider, replacing) {
   return [
     `Saving the key sends nothing to ${name}.`,
     `Choosing a default model reads ${name}'s list of models with this key, and a connection test sends one fixed sentence. Neither sends anything from this workspace.`,
-    `When AI features that use this key are added, the text they work on is sent to ${name} under that provider's terms, and ${name} bills the owner of the key.`,
+    `AI writing help (“Improve with AI” and group versions) sends the text someone asks it to work on to ${name}, only when they press the button, under that provider's terms. ${name} bills the owner of the key.`,
     `The key stays in this workspace if you leave it. Remove it first, or revoke it at ${name}.`,
     // SocialHub sends no workspace id to Anthropic, so only a key bound to one works there.
     ...(provider.provider === AI_PROVIDERS.ANTHROPIC ? [AI_TEXT.keyDialogAnthropicScope] : []),
@@ -336,4 +336,14 @@ const USD = new Intl.NumberFormat('en-US', {
  */
 export function formatUsdMicros(micros) {
   return isCount(micros) ? USD.format(micros / 1e6) : null;
+}
+
+/** The provider that will write, as the server picks it: Gemini first, switched on, with a model. */
+const ORDER = ['GEMINI', 'ANTHROPIC', 'OPENAI'];
+export function readyProvider(status) {
+  return (
+    (status?.providers ?? [])
+      .filter((p) => p.configured && p.enabled && p.defaultModel)
+      .sort((a, b) => ORDER.indexOf(a.provider) - ORDER.indexOf(b.provider))[0] ?? null
+  );
 }

@@ -110,7 +110,7 @@ function pagePostView(destination) {
   return { state: destination.state, url: live ? (destination.externalUrl ?? null) : null };
 }
 
-function taskView(task, { now = new Date() } = {}) {
+export function taskView(task, { now = new Date() } = {}) {
   const group = task.group?._id ? task.group : null;
   const share = task.share?._id ? task.share : null;
   return {
@@ -144,12 +144,22 @@ function taskView(task, { now = new Date() } = {}) {
     completedAt: task.completedAt,
     postUrl: task.postUrl,
     note: task.note,
+    // This group's own version of the text, when someone wrote one (else the share's text).
+    message: task.message ?? null,
+    messageByAi:
+      task.message && task.messageByAi?.at
+        ? {
+            provider: task.messageByAi.provider,
+            simulated: Boolean(task.messageByAi.simulated),
+            at: task.messageByAi.at,
+          }
+        : null,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   };
 }
 
-const TASK_POPULATE = [
+export const TASK_POPULATE = [
   { path: 'share', select: 'title message link publishJob' },
   { path: 'page', select: 'name' },
   { path: 'publishDestination', select: 'state simulated externalUrl' },
@@ -484,6 +494,14 @@ export async function updateTask(workspace, membership, actor, taskId, body, con
     set.postUrl = body.postUrl || null;
   }
   if (body.note !== undefined) set.note = body.note || null;
+  if (body.message !== undefined) {
+    if ((set.status ?? task.status) !== OPEN) {
+      throw conflict('The text can only be changed while the task is still to be shared.');
+    }
+    // Written by hand (or cleared): it is no longer the AI's version.
+    set.message = body.message || null;
+    set.messageByAi = null;
+  }
   if (Object.keys(set).length === 0) {
     return { task: taskView(await task.populate(TASK_POPULATE)) };
   }

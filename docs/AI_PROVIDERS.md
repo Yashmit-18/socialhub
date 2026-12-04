@@ -2,8 +2,9 @@
 
 How a workspace connects its own AI provider key (Anthropic, OpenAI or Google Gemini), what
 SocialHub does with it, and the API behind **Settings › AI providers**. This is Phase 1 of the
-AI automation work: keys, a connection test, model lists and usage. No AI feature writes or
-reads posts yet.
+AI automation work: keys, a connection test, model lists and usage. Since 2026-12-04 the keys
+are also used for **writing help** (section 6): "Improve with AI" in the composer and a version
+of a post for one Facebook Group.
 
 > **Status (2026-12-02).** Implemented and covered by automated tests, against the built-in
 > simulated provider and a test-only fake of each provider's API. **Never run against a real
@@ -78,8 +79,48 @@ All under `/api/v1/workspaces/:workspaceId/ai`, standard error shape.
 permissions; editors have `ai:use`; viewers none. Saving, replacing and removing keys, and
 changes to the default model or the switch, are in the activity log (never with the key).
 
-## 6. Before switching `AI_MODE=live` on a public server
+## 6. Writing help (added 2026-12-04)
 
-- Check each provider once with a real key of your own (save it, choose a model, test).
-- Phase 1 sends nothing from a workspace to a provider. When AI features that send content
-  are added, the privacy policy must name the AI providers as recipients first.
+Two features that write text. Each runs only when a member presses its button.
+
+**Which key is used:** the workspace's key for the first provider that is switched on and has a
+default model, tried in this order: Gemini, Anthropic, OpenAI. Without one, the answer is
+`409 NO_PROVIDER_READY`.
+
+**What is sent:** only the text named below. The answer is never published or shared
+automatically. The person reads it and decides what to use. Each call is recorded like a
+connection test, with numbers only, never the text. The source is `CAPTION_ASSIST` or
+`GROUP_VERSION`.
+
+| Method | Path                                                       | Permission                          | Sends to the provider                                                   |
+| ------ | ---------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------- |
+| POST   | `/ai/assist/caption`                                       | `ai:use` + `content:create`         | the caption, the goal, the platform, the Page name, the chosen keywords |
+| POST   | `/sharing-tasks/:taskId/ai-version` (workspace, not `/ai`) | `ai:use` + `sharing_tasks:complete` | the share's text, the group's name, category, topics and rules          |
+
+- **Improve with AI:** the body is `{ caption, goal: REACH|ENGAGEMENT|SALES, platform,
+pageName?, keywords? }`. It answers `{ suggestion: { caption, hashtags, keywords, tips },
+provider, model, simulated }`.
+  - The caption keeps every fact, uses no engagement bait, and puts no hashtags in the text.
+    Hashtags left at the end of the caption are moved to the list.
+  - Hashtags are checked against the composer's rules. There are at most 8 hashtags, 8 keywords
+    and 3 tips.
+  - The composer shows the suggestion, and the person picks what to use: the caption, the
+    hashtags, the keywords, or all of them.
+- **Group version:** this works only for an open task that the person may work on. Assignment
+  rules are the same as for completing the task.
+  - It writes text for that group, following its rules, and saves it on the task as `message`
+    with `messageByAi`.
+  - **Copy text** then copies this version. `PATCH /sharing-tasks/:id { message }` edits it, and
+    `{ message: null }` goes back to the original text.
+  - Nothing is posted: Facebook Groups have no API, and sharing stays manual.
+- **Bad answers:** an answer that is not the requested JSON, or has no text, is
+  `502 AI_PROVIDER_ERROR` with `reason: UNUSABLE_ANSWER`.
+
+The privacy policy names the AI providers as recipients. That sentence was approved by the
+operator on 2026-12-04.
+
+## 7. Before switching `AI_MODE=live` on a public server
+
+- Check each provider once with a real key of your own: save it, choose a model, test.
+- Then try **Improve with AI** once on a test post, and check that the answer reads well.
+- The privacy policy already names the AI providers (section 6).
