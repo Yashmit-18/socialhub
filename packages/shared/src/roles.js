@@ -123,6 +123,30 @@ export function hasPermission(role, permission) {
   return permissionsForRole(role).includes(permission);
 }
 
+/**
+ * Approval: a workspace can require that editors' posts are reviewed. Editors then send drafts
+ * for review instead of publishing, and an owner or admin (who always may publish) reviews and
+ * publishes them. `workspace` is the workspace document or its JSON (`approvalRequired`).
+ */
+export function needsApproval(role, workspace) {
+  return Boolean(workspace?.approvalRequired) && role === ROLES.EDITOR;
+}
+
+/**
+ * What a member may do in this workspace: the role's permissions, without publishing while the
+ * workspace requires approval for the member's role. Use this rather than `hasPermission`
+ * wherever the workspace is known.
+ */
+export function memberCan(role, permission, workspace) {
+  if (permission === PERMISSIONS.CONTENT_PUBLISH && needsApproval(role, workspace)) return false;
+  return hasPermission(role, permission);
+}
+
+/** `memberCan` for every permission of the role. */
+export function memberPermissions(role, workspace) {
+  return permissionsForRole(role).filter((permission) => memberCan(role, permission, workspace));
+}
+
 /** True when `role` is strictly more privileged than `otherRole`. */
 export function outranks(role, otherRole) {
   return (ROLE_RANK[role] ?? 0) > (ROLE_RANK[otherRole] ?? 0);

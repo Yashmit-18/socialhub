@@ -47,6 +47,7 @@ import { api } from '../../lib/api.js';
 import { keys, useInvitations, useMembers, useSocialAccounts } from '../../lib/queries.js';
 import { formatDate, timeAgo } from '../../lib/utils.js';
 import { AccessSummary, MemberAccessDialog } from '../../components/accounts/MemberAccess.jsx';
+import { ApprovalSetting } from '../../features/review/ApprovalSetting.jsx';
 
 const ROLE_ORDER = { OWNER: 0, ADMIN: 1, EDITOR: 2, VIEWER: 3 };
 
@@ -587,6 +588,8 @@ export default function TeamPage() {
         )}
 
         {can(PERMISSIONS.MEMBERS_INVITE) && <PendingInvitations onLink={setLinkResult} />}
+
+        <ApprovalSetting />
       </div>
 
       <InviteModal

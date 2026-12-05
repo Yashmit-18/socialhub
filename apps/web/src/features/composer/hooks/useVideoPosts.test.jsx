@@ -135,6 +135,31 @@ describe('useVideoPosts', () => {
     ]);
   });
 
+  it('with allFiles, makes one copy per uploaded file, photos included', async () => {
+    const { result } = render(
+      composer({
+        media: [
+          file('p', MEDIA_KINDS.IMAGE),
+          file('q', MEDIA_KINDS.IMAGE),
+          file('r', MEDIA_KINDS.IMAGE, { uploaded: false }),
+        ],
+      }),
+    );
+    expect(result.current.pending).toBe(0);
+    expect(result.current.pendingFiles).toBe(2);
+    let posts;
+    await act(async () => {
+      posts = await result.current.prepare({ allFiles: true });
+    });
+    expect(posts.map((post) => post.contentPackageId)).toEqual(['copy-1', 'copy-2']);
+    expect(vi.mocked(createDraft).mock.calls.map(([, input]) => input.media)).toEqual([
+      [{ mediaId: 'media-p', altText: '' }],
+      [{ mediaId: 'media-q', altText: '' }],
+    ]);
+    act(() => result.current.markSent(posts[0].key));
+    expect(result.current.pendingFiles).toBe(1);
+  });
+
   it('leaves out photos and files that are not uploaded', () => {
     const { result } = render(
       composer({

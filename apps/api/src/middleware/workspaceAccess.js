@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { hasPermission } from '@socialhub/shared';
+import { memberCan } from '@socialhub/shared';
 import { forbidden, notFound } from '../lib/errors.js';
 import { Membership, SocialAccount, Workspace } from '../models/index.js';
 import { accessibleAccountFilter } from '../modules/socialAccounts/socialAccount.service.js';
@@ -40,9 +40,12 @@ export async function loadSocialAccount(req, _res, next) {
   next();
 }
 
+/** The member's role allows `permission` in this workspace (memberCan: approval included). */
 export function requirePermission(permission) {
   return (req, _res, next) => {
-    if (!req.membership || !hasPermission(req.membership.role, permission)) throw forbidden();
+    if (!req.membership || !memberCan(req.membership.role, permission, req.workspace)) {
+      throw forbidden();
+    }
     next();
   };
 }

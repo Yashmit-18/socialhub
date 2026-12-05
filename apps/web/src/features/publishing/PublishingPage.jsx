@@ -1,6 +1,6 @@
 import { PERMISSIONS, PUBLISHING_MODES } from '@socialhub/shared';
 import { CalendarDays, FileSpreadsheet, List, Send } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PageHeader } from '../../components/layout/AppShell.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -15,6 +15,7 @@ import { PostsArt } from '../../components/ui/illustrations.jsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx';
 import { TabButtons } from '../../components/ui/Tabs.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
+import { useSocialAccounts } from '../../lib/queries.js';
 import { cn } from '../../lib/utils.js';
 import { isMonth } from './calendar.js';
 import { CalendarView } from './CalendarView.jsx';
@@ -23,7 +24,10 @@ import { JobList } from './JobList.jsx';
 import { PostAgainButton } from './PostAgainButton.jsx';
 import { getComposerCapabilities } from '../composer/services/capabilities.js';
 import { BulkUploadDialog } from './BulkUploadDialog.jsx';
+import { BulkActionsBar, BulkCancelDialog, BulkMoveDialog } from './BulkScheduledActions.jsx';
+import { PostFilters } from './PostFilters.jsx';
 import { PublishDraftDialog } from './PublishDraftDialog.jsx';
+import { RepeatDialog } from './RepeatDialog.jsx';
 import { RescheduleDialog } from './RescheduleDialog.jsx';
 import { Notice, StatusBanner } from './StatusBanner.jsx';
 import { DEFAULT_TAB, EMPTY_TEXT, TABS, statusNotices, tabCount, tabFromParam } from './labels.js';
@@ -116,11 +120,18 @@ export default function PublishingPage() {
   const [rescheduling, setRescheduling] = useState(null);
   const [draftDialogOpen, setDraftDialogOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [filters, setFilters] = useState({});
+  const [picked, setPicked] = useState(() => new Set());
+  const [bulkAction, setBulkAction] = useState(null);
+  const [repeating, setRepeating] = useState(null);
+  const changeFilters = useCallback((next) => setFilters(next), []);
 
   const status = usePublishingStatus(workspace.id, { enabled: allowed });
+  const accounts = useSocialAccounts(workspace.id, { enabled: allowed });
   const jobs = usePublishJobs(workspace.id, tab.statuses, {
     enabled: allowed && view === 'list',
     order: tab.order,
+    filters,
   });
   const summary = usePublishJobSummary(workspace.id, {
     enabled: allowed,
@@ -154,8 +165,35 @@ export default function PublishingPage() {
 
   const simulatedMode = status.data?.mode === PUBLISHING_MODES.SIMULATED;
   const canPublishNow = canAct && status.data?.canPublish === true;
+  // Repeats are made from copies of the post (team drafts), and need publishing available.
+  const onRepeat =
+    canPublishNow && composeHref && getComposerCapabilities().serverDrafts
+      ? (job) => {
+          setOpenJob(null);
+          setCalendarJobId(null);
+          setRepeating(job);
+        }
+      : undefined;
   const showsSimulatedJobs = !simulatedMode && jobs.items.some((job) => job.simulated);
-  const empty = EMPTY_TEXT[tab.key];
+  const filtered = Boolean(filters.q?.trim() || filters.accountId);
+  const empty = filtered
+    ? {
+        title: 'No posts match',
+        description: 'Try other words, another account, or clear the search.',
+      }
+    : EMPTY_TEXT[tab.key];
+  // Several scheduled posts can be moved or cancelled together.
+  const selectableJobs =
+    canAct && tab.key === 'scheduled' ? jobs.items.filter((job) => job.canReschedule) : [];
+  const selected = new Set(selectableJobs.filter((job) => picked.has(job.id)).map((j) => j.id));
+  const selectedJobs = selectableJobs.filter((job) => selected.has(job.id));
+  const toggle = (jobId) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(jobId)) next.delete(jobId);
+      else next.add(jobId);
+      return next;
+    });
 
   return (
     <>
@@ -222,20 +260,44 @@ export default function PublishingPage() {
         <>
           <Tabs active={tab} summary={summary.data} onSelect={selectTab} />
 
+          <PostFilters value={filters} onChange={changeFilters} accounts={accounts.data ?? []} />
+
           <Card>
             {jobs.isPending ? (
               <JobsSkeleton />
             ) : jobs.error ? (
               <ErrorState error={jobs.error} onRetry={jobs.refetch} />
             ) : jobs.items.length === 0 ? (
-              <EmptyState art={PostsArt} title={empty.title} description={empty.description} />
+              <EmptyState
+                art={PostsArt}
+                title={empty.title}
+                description={empty.description}
+                action={
+                  filtered ? (
+                    <Button variant="secondary" onClick={() => setFilters({})}>
+                      Clear search
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               <>
+                {selectableJobs.length > 0 && (
+                  <BulkActionsBar
+                    jobs={selectableJobs}
+                    selected={selected}
+                    onSelect={setPicked}
+                    onMove={() => setBulkAction({ kind: 'move', jobs: selectedJobs })}
+                    onCancel={() => setBulkAction({ kind: 'cancel', jobs: selectedJobs })}
+                  />
+                )}
                 <JobList
                   jobs={jobs.items}
                   onOpen={setOpenJob}
                   onReschedule={canAct ? setRescheduling : undefined}
                   timeZone={workspace.timezone}
+                  selected={selectableJobs.length ? selected : undefined}
+                  onToggle={selectableJobs.length ? toggle : undefined}
                 />
                 {jobs.hasNextPage && (
                   <div className="flex justify-center border-t border-slate-100 px-5 py-4 dark:border-white/5">
@@ -266,6 +328,7 @@ export default function PublishingPage() {
             setCalendarJobId(null);
             setRescheduling(job);
           }}
+          onRepeat={onRepeat}
           onClose={() => setCalendarJobId(null)}
         />
       )}
@@ -281,6 +344,7 @@ export default function PublishingPage() {
             setOpenJob(null);
             setRescheduling(job);
           }}
+          onRepeat={onRepeat}
           onClose={() => setOpenJob(null)}
         />
       )}
@@ -291,6 +355,34 @@ export default function PublishingPage() {
           job={rescheduling}
           workspaceTimeZone={workspace.timezone}
           onClose={() => setRescheduling(null)}
+        />
+      )}
+      {repeating && (
+        <RepeatDialog
+          key={repeating.id}
+          workspaceId={workspace.id}
+          job={repeating}
+          workspaceTimeZone={workspace.timezone}
+          simulatedMode={simulatedMode}
+          onClose={() => setRepeating(null)}
+        />
+      )}
+      {bulkAction?.kind === 'move' && (
+        <BulkMoveDialog
+          workspaceId={workspace.id}
+          jobs={bulkAction.jobs}
+          workspaceTimeZone={workspace.timezone}
+          onDone={() => setPicked(new Set())}
+          onClose={() => setBulkAction(null)}
+        />
+      )}
+      {bulkAction?.kind === 'cancel' && (
+        <BulkCancelDialog
+          workspaceId={workspace.id}
+          jobs={bulkAction.jobs}
+          simulatedMode={simulatedMode}
+          onDone={() => setPicked(new Set())}
+          onClose={() => setBulkAction(null)}
         />
       )}
       {bulkOpen && (

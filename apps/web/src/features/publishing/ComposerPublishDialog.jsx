@@ -1,5 +1,10 @@
-import { PUBLISHING_LIMITS, PUBLISHING_MODES, SOCIAL_PLATFORMS } from '@socialhub/shared';
-import { CircleX, Film, FlaskConical, TriangleAlert, UsersRound } from 'lucide-react';
+import {
+  MEDIA_KINDS,
+  PUBLISHING_LIMITS,
+  PUBLISHING_MODES,
+  SOCIAL_PLATFORMS,
+} from '@socialhub/shared';
+import { CircleX, Film, FlaskConical, Images, TriangleAlert, UsersRound } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/Button.jsx';
@@ -30,6 +35,49 @@ import { separateVideoPosts } from './videoPosts.js';
 
 /** Answers to creating one of several posts that mean that very post is already on its way. */
 const ALREADY_ON_ITS_WAY = new Set(['IN_PROGRESS', 'ALREADY_PUBLISHED']);
+
+/**
+ * Several photos: one post with all of them (an album on Facebook, a carousel on Instagram), or
+ * one post per photo, all going out at the same time.
+ */
+function ImagePostsChoice({ count, perImage, disabled, onChange }) {
+  const option = (value, title, text) => (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm has-[:checked]:border-brand-400 has-[:checked]:bg-brand-50/50 has-[:disabled]:cursor-not-allowed dark:border-white/10 dark:has-[:checked]:bg-brand-500/10">
+      <input
+        type="radio"
+        name="image-posts"
+        className="mt-0.5 h-4 w-4 shrink-0"
+        checked={perImage === value}
+        disabled={disabled}
+        onChange={() => onChange(value)}
+      />
+      <span className="min-w-0">
+        <span className="block font-medium text-slate-900 dark:text-white">{title}</span>
+        <span className="mt-0.5 block text-xs text-muted">{text}</span>
+      </span>
+    </label>
+  );
+  return (
+    <fieldset>
+      <legend className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white">
+        <Images className="h-4 w-4" aria-hidden="true" />
+        How to post these {count} images
+      </legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {option(
+          false,
+          `One post with all ${count} images`,
+          'An album post on Facebook, a carousel on Instagram.',
+        )}
+        {option(
+          true,
+          `${count} separate posts`,
+          'One image each, with the same text, all at the same time.',
+        )}
+      </div>
+    </fieldset>
+  );
+}
 
 function ProblemList({ title, items, tone }) {
   if (!items.length) return null;
@@ -151,10 +199,21 @@ export function ComposerPublishDialog({
   const [step, setStep] = useState('idle'); // idle | saving | sending
   const [prepareError, setPrepareError] = useState(null);
   const busy = useRef(false);
-  // One post per video (several videos for a Facebook Page): how many, and how many are left.
-  const postCount = videoPosts ? separateVideoPosts(accounts, media) : 0;
+  // One post per video (several videos for a Facebook Page) is required; one post per image
+  // is the person's choice. How many posts, and how many are left.
+  const videoCount = videoPosts ? separateVideoPosts(accounts, media) : 0;
+  const canSplitImages =
+    Boolean(videoPosts) &&
+    videoCount <= 1 &&
+    media.length > 1 &&
+    media.every((item) => item.kind === MEDIA_KINDS.IMAGE);
+  const [perImageChoice, setPerImage] = useState(false);
+  const perImage = canSplitImages && perImageChoice;
+  const postCount = perImage ? media.length : videoCount;
   const splitting = postCount > 1;
-  const postsLeft = splitting && videoPosts.pending > 0 ? videoPosts.pending : postCount;
+  const pending = perImage ? videoPosts?.pendingFiles : videoPosts?.pending;
+  const postsLeft = splitting && pending > 0 ? pending : postCount;
+  const per = perImage ? 'image' : 'video';
   const [progress, setProgress] = useState(null); // { done, total } while creating them
   const [stopped, setStopped] = useState(null); // { created, total, label } after a refusal
   const [allSent, setAllSent] = useState(false); // every one was already sent from here
@@ -171,6 +230,7 @@ export function ComposerPublishDialog({
     accounts.map((account) => account.id),
     media.map((item) => item.id),
     captions.map((caption) => [caption.platform, caption.text]),
+    perImage,
   ]);
   const [confirmation, setConfirmation] = useState({
     confirmed: false,
@@ -307,7 +367,7 @@ export function ComposerPublishDialog({
     try {
       // The team draft keeps every video, as on screen; each post gets a one-video copy.
       await prepare();
-      posts = await videoPosts.prepare({ again: republish });
+      posts = await videoPosts.prepare({ again: republish, allFiles: perImage });
     } catch (err) {
       setPrepareError(err);
       return;
@@ -353,6 +413,7 @@ export function ComposerPublishDialog({
       scheduledAt,
       timeZone: schedule.timeZone,
       count: posts.length,
+      per,
     });
     toast.success(message.title, { description: message.description });
     setUpGroupSharing(jobs);
@@ -406,7 +467,7 @@ export function ComposerPublishDialog({
       size="lg"
       title={simulated ? 'Publish (simulation)' : 'Publish post'}
       description={`${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'} selected${
-        splitting ? ` · ${postCount} posts, one per video` : ''
+        splitting ? ` · ${postCount} posts, one per ${per}` : ''
       }`}
       footer={
         <>
@@ -465,7 +526,7 @@ export function ComposerPublishDialog({
           </>
         )}
 
-        {splitting && (
+        {splitting && !perImage && (
           <Notice
             tone="info"
             icon={Film}
@@ -475,6 +536,20 @@ export function ComposerPublishDialog({
         )}
 
         <PostPreview media={media} captions={captions} />
+
+        {canSplitImages && (
+          <ImagePostsChoice
+            count={media.length}
+            perImage={perImage}
+            disabled={step !== 'idle'}
+            onChange={(next) => {
+              setPerImage(next);
+              create.reset();
+              setAllSent(false);
+              setStopped(null);
+            }}
+          />
+        )}
 
         <section aria-label="Accounts">
           <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">Sending to</h3>
@@ -548,6 +623,7 @@ export function ComposerPublishDialog({
             accountNames={accounts.map((account) => account.name)}
             scheduled={when === 'schedule'}
             postCount={splitting ? postsLeft : 1}
+            {...(perImage ? { severalText: 'Each image is published as its own post' } : {})}
             checked={confirmedLive}
             disabled={step !== 'idle'}
             onChange={(confirmed) => setConfirmation({ confirmed, workspaceId, mode, subject })}
@@ -586,7 +662,10 @@ export function ComposerPublishDialog({
             role="alert"
             className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
           >
-            <p>These videos were already sent from here, one post each.</p>
+            <p>
+              These {per === 'image' ? 'images' : 'videos'} were already sent from here, one post
+              each.
+            </p>
             <p className="mt-1">
               If you publish again, these accounts will get the same posts a second time.
             </p>

@@ -5,6 +5,8 @@ import {
   contentPackageQuerySchema,
   contentPackageUpdateSchema,
   objectIdSchema,
+  reviewDecisionSchema,
+  reviewRequestSchema,
 } from '@socialhub/shared';
 import { clientContext } from '../../middleware/requestContext.js';
 import { validate } from '../../middleware/validate.js';
@@ -62,6 +64,61 @@ export function mountContentPackageRoutes(scoped) {
     async (req, res) => {
       res.json(
         await drafts.updateDraft(
+          req.workspace,
+          req.membership,
+          req.user,
+          req.valid.params.packageId,
+          req.valid.body,
+          clientContext(req),
+        ),
+      );
+    },
+  );
+
+  // Approval: send for review (anyone who writes drafts), withdraw it, and decide on it (only
+  // people who may publish in this workspace, so never an editor when approval is required).
+  scoped.post(
+    '/content-packages/:packageId/review',
+    write,
+    validate({ params: packageParams, body: reviewRequestSchema }),
+    async (req, res) => {
+      res.json(
+        await drafts.requestReview(
+          req.workspace,
+          req.membership,
+          req.user,
+          req.valid.params.packageId,
+          req.valid.body,
+          clientContext(req),
+        ),
+      );
+    },
+  );
+
+  scoped.delete(
+    '/content-packages/:packageId/review',
+    write,
+    validate({ params: packageParams }),
+    async (req, res) => {
+      res.json(
+        await drafts.withdrawReview(
+          req.workspace,
+          req.membership,
+          req.user,
+          req.valid.params.packageId,
+          clientContext(req),
+        ),
+      );
+    },
+  );
+
+  scoped.post(
+    '/content-packages/:packageId/review/decision',
+    requirePermission(PERMISSIONS.CONTENT_PUBLISH),
+    validate({ params: packageParams, body: reviewDecisionSchema }),
+    async (req, res) => {
+      res.json(
+        await drafts.decideReview(
           req.workspace,
           req.membership,
           req.user,

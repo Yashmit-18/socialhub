@@ -19,6 +19,7 @@ import { NeedsAttention } from '../../features/home/NeedsAttention.jsx';
 import { QuickActions } from '../../features/home/QuickActions.jsx';
 import { RECENT_POSTS_LIMIT, RecentPosts } from '../../features/home/RecentPosts.jsx';
 import { YourPages } from '../../features/home/YourPages.jsx';
+import { ReviewQueue } from '../../features/review/ReviewQueue.jsx';
 import { useSharingTasks } from '../../features/groups/api.js';
 import { addDays, startOfDay, todayIn } from '../../features/publishing/calendar.js';
 import { defaultTimeZone } from '../../features/publishing/schedule.js';
@@ -212,6 +213,8 @@ export default function OverviewPage() {
 
       <div className="space-y-8">
         <QuickActions actions={actions} />
+
+        <ReviewQueue userId={user?.id} />
 
         <YourPages base={base} accounts={accounts} summary={summary} canManage={canManage} />
 

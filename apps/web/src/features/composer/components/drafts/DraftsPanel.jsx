@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { CloudOff, FileText, FolderOpen } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '../../../../components/ui/Badge.jsx';
+import { REVIEW_LABELS, REVIEW_TONES } from '../../../review/api.js';
 import { Button } from '../../../../components/ui/Button.jsx';
 import { Callout } from '../../../../components/ui/Callout.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../../../../components/ui/Feedback.jsx';
@@ -85,6 +86,11 @@ function DraftRow({ item, now, isCurrent, opening, busy, onOpen }) {
           {isCurrent && (
             <Badge tone="brand" className="shrink-0">
               In composer
+            </Badge>
+          )}
+          {item.review?.state && (
+            <Badge tone={REVIEW_TONES[item.review.state]} className="shrink-0">
+              {REVIEW_LABELS[item.review.state]}
             </Badge>
           )}
         </div>

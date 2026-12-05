@@ -37,6 +37,9 @@ const provider = (p) =>
 
 const quoted = (name) => `“${name ?? ''}”`;
 const accounts = (n) => (n === 1 ? '1 account' : `${n ?? 'some'} accounts`);
+/** A draft named by the start of its caption, when the entry has one. */
+const draftName = (entry) =>
+  entry.target?.label ? `the draft ${quoted(entry.target.label)}` : 'a draft';
 /** The AI provider an entry is about: by its own name, else as the entry was labelled. */
 const aiProvider = (entry, m) =>
   AI_PROVIDER_LABELS[m.provider] ?? entry.target?.label ?? 'an AI provider';
@@ -150,6 +153,7 @@ const FIELD_LABELS = {
   slug: 'URL',
   timezone: 'time zone',
   postingSlots: 'posting schedule',
+  approvalRequired: 'approval rule',
 };
 
 /** Human-readable rendering of an activity entry: `{ icon, tone, text }` where text is [actor, rest]. */
@@ -277,6 +281,31 @@ export function describeActivity(entry) {
       return { icon: Settings, tone: 'neutral', actor, text: 'edited a draft' };
     case ACTIVITY_ACTIONS.CONTENT_PACKAGE_DELETED:
       return { icon: Trash2, tone: 'danger', actor, text: 'deleted a draft' };
+    case ACTIVITY_ACTIONS.CONTENT_REVIEW_REQUESTED:
+      return { icon: Share2, tone: 'brand', actor, text: `sent ${draftName(entry)} for review` };
+    case ACTIVITY_ACTIONS.CONTENT_REVIEW_APPROVED:
+      return {
+        icon: Share2,
+        tone: 'success',
+        actor,
+        text: m.published
+          ? `approved and published ${draftName(entry)}`
+          : `approved ${draftName(entry)}`,
+      };
+    case ACTIVITY_ACTIONS.CONTENT_REVIEW_CHANGES_REQUESTED:
+      return {
+        icon: Settings,
+        tone: 'warning',
+        actor,
+        text: `asked for changes to ${draftName(entry)}`,
+      };
+    case ACTIVITY_ACTIONS.CONTENT_REVIEW_WITHDRAWN:
+      return {
+        icon: Settings,
+        tone: 'neutral',
+        actor,
+        text: `took ${draftName(entry)} out of review`,
+      };
     case ACTIVITY_ACTIONS.MEDIA_UPLOADED:
       return {
         icon: Share2,

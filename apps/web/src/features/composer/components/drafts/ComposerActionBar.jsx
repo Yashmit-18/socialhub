@@ -112,6 +112,8 @@ export function ComposerActionBar({
   onPublish,
   publishDisabled = false,
   publishSimulated = false,
+  /** The main button's words, e.g. "Send for review" when the person's posts are reviewed. */
+  publishLabel = 'Publish',
   onShowIssues,
   className,
 }) {
@@ -225,7 +227,7 @@ export function ComposerActionBar({
                 className="max-sm:h-9 max-sm:px-3"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
-                Publish
+                {publishLabel}
               </Button>
             </div>
           </div>

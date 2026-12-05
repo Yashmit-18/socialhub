@@ -1,5 +1,10 @@
 import mongoose from 'mongoose';
-import { ACTIVITY_ACTIONS, CONTENT_PACKAGE_STATUS, MEDIA_STATUS } from '@socialhub/shared';
+import {
+  ACTIVITY_ACTIONS,
+  CONTENT_PACKAGE_STATUS,
+  MEDIA_STATUS,
+  REVIEW_STATES,
+} from '@socialhub/shared';
 import { conflict, notFound, validationError } from '../../lib/errors.js';
 import { ContentPackage, MediaAsset, SocialAccount } from '../../models/index.js';
 import { recordActivity } from '../activity/activity.service.js';
@@ -52,6 +57,20 @@ function decodeCursor(cursor) {
 
 const person = (user) => (user?._id ? { id: String(user._id), name: user.name } : null);
 
+function reviewView(review) {
+  if (!review?.state) return null;
+  return {
+    state: review.state,
+    note: review.note ?? '',
+    requestedBy: person(review.requestedBy),
+    requestedAt: review.requestedAt ?? null,
+    comment: review.comment ?? '',
+    reviewedBy: person(review.reviewedBy),
+    reviewedAt: review.reviewedAt ?? null,
+    version: review.version ?? null,
+  };
+}
+
 function view(pkg, visibleAccounts, assets) {
   const platformCaptions = {};
   for (const [platform, caption] of Object.entries(pkg.platformCaptions?.toObject?.() ?? {})) {
@@ -78,6 +97,7 @@ function view(pkg, visibleAccounts, assets) {
     targetAccountIds: ids(pkg.targetAccounts).filter((id) => visibleAccounts.has(id)),
     createdBy: person(pkg.createdBy),
     updatedBy: person(pkg.updatedBy),
+    review: reviewView(pkg.review),
     createdAt: pkg.createdAt,
     updatedAt: pkg.updatedAt,
   };
@@ -94,7 +114,12 @@ async function present(packages, membership) {
   return packages.map((pkg) => view(pkg, visible, byId));
 }
 
-const withPeople = (query) => query.populate('createdBy', 'name').populate('updatedBy', 'name');
+const withPeople = (query) =>
+  query
+    .populate('createdBy', 'name')
+    .populate('updatedBy', 'name')
+    .populate('review.requestedBy', 'name')
+    .populate('review.reviewedBy', 'name');
 
 /**
  * A draft the member may see. Unknown ids, other workspaces' drafts and drafts that target an
@@ -153,8 +178,9 @@ const logMeta = (pkg) => ({
   accountCount: pkg.targetAccounts.length,
 });
 
-export async function listDrafts(workspace, membership, { status, cursor, limit }) {
+export async function listDrafts(workspace, membership, { status, review, cursor, limit }) {
   const filter = { workspace: workspace._id, status };
+  if (review) filter['review.state'] = review;
   // Drafts that target an account the member cannot use are left out by the query itself.
   const restricted = await restrictedAccountIds(membership);
   if (restricted?.length) filter.targetAccounts = { $nin: restricted };
@@ -213,12 +239,16 @@ export async function updateDraft(workspace, membership, actor, packageId, body,
 
   const now = new Date();
   const logIt = !current.updateLoggedAt || now - current.updateLoggedAt >= UPDATE_LOG_INTERVAL_MS;
+  // An approval is for what the reviewer saw: editing an approved draft ends its review.
+  // A draft waiting for review (or sent back) stays in review; the reviewer sees the latest.
+  const endsApproval = current.review?.state === REVIEW_STATES.APPROVED;
   // The version is part of the filter, so the check and the write are one atomic step.
   const updated = await ContentPackage.findOneAndUpdate(
     { _id: current._id, workspace: workspace._id, version },
     {
       $set: { ...data, updatedBy: actor._id, ...(logIt ? { updateLoggedAt: now } : {}) },
       $inc: { version: 1 },
+      ...(endsApproval ? { $unset: { review: 1 } } : {}),
     },
     { returnDocument: 'after' },
   );
@@ -251,6 +281,143 @@ export async function deleteDraft(workspace, membership, actor, packageId, conte
     action: ACTIVITY_ACTIONS.CONTENT_PACKAGE_DELETED,
     target: { type: 'content_package', id: pkg._id },
     metadata: logMeta(pkg),
+    context,
+  });
+}
+
+/* ------------------------------------------------------------------ review (approval) */
+
+const reviewTarget = (pkg) => ({
+  type: 'content_package',
+  id: pkg._id,
+  label: [...(pkg.caption ?? '').trim()].slice(0, 60).join('') || undefined,
+});
+
+/**
+ * Sends a draft for review, with an optional note for the reviewer. Allowed again after
+ * changes were asked for (or after an approval, for another look).
+ */
+export async function requestReview(workspace, membership, actor, packageId, { note }, context) {
+  const pkg = await load(workspace, membership, packageId);
+  if (pkg.review?.state === REVIEW_STATES.PENDING) {
+    throw conflict('This draft is already waiting for review.', { reason: 'ALREADY_IN_REVIEW' });
+  }
+  await ContentPackage.updateOne(
+    { _id: pkg._id, workspace: workspace._id },
+    {
+      $set: {
+        review: {
+          state: REVIEW_STATES.PENDING,
+          note,
+          requestedBy: actor._id,
+          requestedAt: new Date(),
+          comment: '',
+          version: pkg.version,
+        },
+      },
+    },
+  );
+  await recordActivity({
+    workspace,
+    actor,
+    action: ACTIVITY_ACTIONS.CONTENT_REVIEW_REQUESTED,
+    target: reviewTarget(pkg),
+    metadata: { hasNote: Boolean(note) },
+    context,
+  });
+  return getDraft(workspace, membership, pkg._id);
+}
+
+/**
+ * A reviewer's decision (the route checks they may publish): approve, or ask for changes with a
+ * comment. `version` is the draft version they read; if the draft changed since, nothing is
+ * decided (409), so an approval never covers text the reviewer did not see.
+ */
+export async function decideReview(
+  workspace,
+  membership,
+  actor,
+  packageId,
+  { decision, comment, version },
+  context,
+) {
+  const pkg = await load(workspace, membership, packageId);
+  if (!pkg.review || pkg.review.state === REVIEW_STATES.APPROVED) {
+    throw conflict('This draft is not waiting for review.', { reason: 'NOT_IN_REVIEW' });
+  }
+  const approve = decision === 'APPROVE';
+  const updated = await ContentPackage.findOneAndUpdate(
+    { _id: pkg._id, workspace: workspace._id, version, 'review.state': pkg.review.state },
+    {
+      $set: {
+        'review.state': approve ? REVIEW_STATES.APPROVED : REVIEW_STATES.CHANGES_REQUESTED,
+        'review.comment': comment,
+        'review.reviewedBy': actor._id,
+        'review.reviewedAt': new Date(),
+        'review.version': version,
+      },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!updated) {
+    throw conflict('The draft changed since you opened it. Reload it and review it again.', {
+      reason: 'DRAFT_CHANGED',
+    });
+  }
+  await recordActivity({
+    workspace,
+    actor,
+    action: approve
+      ? ACTIVITY_ACTIONS.CONTENT_REVIEW_APPROVED
+      : ACTIVITY_ACTIONS.CONTENT_REVIEW_CHANGES_REQUESTED,
+    target: reviewTarget(pkg),
+    metadata: {},
+    context,
+  });
+  return getDraft(workspace, membership, pkg._id);
+}
+
+/** Takes a draft out of review (its author changed their mind, or wants to start again). */
+export async function withdrawReview(workspace, membership, actor, packageId, context) {
+  const pkg = await load(workspace, membership, packageId);
+  if (!pkg.review) {
+    throw conflict('This draft is not in review.', { reason: 'NOT_IN_REVIEW' });
+  }
+  await ContentPackage.updateOne(
+    { _id: pkg._id, workspace: workspace._id },
+    { $unset: { review: 1 } },
+  );
+  await recordActivity({
+    workspace,
+    actor,
+    action: ACTIVITY_ACTIONS.CONTENT_REVIEW_WITHDRAWN,
+    target: reviewTarget(pkg),
+    metadata: {},
+    context,
+  });
+  return getDraft(workspace, membership, pkg._id);
+}
+
+/** A reviewer published a draft that was in review: that is its approval (publishing.service). */
+export async function approveByPublishing(workspace, actor, pkg, context) {
+  const updated = await ContentPackage.findOneAndUpdate(
+    { _id: pkg._id, workspace: workspace._id, 'review.state': { $ne: REVIEW_STATES.APPROVED } },
+    {
+      $set: {
+        'review.state': REVIEW_STATES.APPROVED,
+        'review.reviewedBy': actor._id,
+        'review.reviewedAt': new Date(),
+        'review.version': pkg.version,
+      },
+    },
+  );
+  if (!updated) return;
+  await recordActivity({
+    workspace,
+    actor,
+    action: ACTIVITY_ACTIONS.CONTENT_REVIEW_APPROVED,
+    target: reviewTarget(pkg),
+    metadata: { published: true },
     context,
   });
 }

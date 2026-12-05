@@ -533,7 +533,7 @@ describe('ComposerPublishDialog: several videos for a Facebook Page, one post ea
 
     await userEvent.click(screen.getByRole('button', { name: 'Publish again anyway' }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(null));
-    expect(videoPosts.prepare).toHaveBeenLastCalledWith({ again: true });
+    expect(videoPosts.prepare).toHaveBeenLastCalledWith({ again: true, allFiles: false });
     expect(bodies(mock).map((body) => body.republish)).toEqual([true, true]);
   });
 
@@ -565,5 +565,138 @@ describe('ComposerPublishDialog: several videos for a Facebook Page, one post ea
     await waitFor(() => expect(sendButton()).toBeEnabled());
     expect(screen.getByRole('button', { name: 'Start simulation' })).toBeInTheDocument();
     expect(screen.queryByText(/videos, so .* posts/)).toBeNull();
+  });
+});
+
+describe('ComposerPublishDialog: several images, one post each when chosen', () => {
+  const CREATE = `POST ${BASE}/publish-jobs`;
+  const copyOf = (name) => name.repeat(24);
+  const image = (name) => ({
+    id: `m-${name}`,
+    kind: 'IMAGE',
+    fileName: `${name}.jpg`,
+    previewUrl: `blob:image-${name}`,
+    altText: '',
+  });
+  const bodies = (mock) =>
+    mock.calls.filter((c) => c.key === CREATE).map((c) => JSON.parse(c.init.body));
+  const created = ({ init }) =>
+    jsonResponse(201, {
+      publishJob: job({
+        simulated: true,
+        mode: 'SIMULATED',
+        contentPackageId: JSON.parse(init.body).contentPackageId,
+      }),
+      created: true,
+    });
+
+  /** Stands in for composer/hooks/useVideoPosts.js with `allFiles`: one copy per image. */
+  function filePostsFor(names) {
+    const done = new Set();
+    return {
+      pending: 0,
+      get pendingFiles() {
+        return names.filter((name) => !done.has(name)).length;
+      },
+      prepare: vi.fn(async ({ again = false } = {}) =>
+        names
+          .filter((name) => again || !done.has(name))
+          .map((name) => ({ key: name, label: `${name}.jpg`, contentPackageId: copyOf(name) })),
+      ),
+      markSent: vi.fn((key) => done.add(key)),
+    };
+  }
+
+  function renderImages({ names = ['a', 'b', 'c'], ...rest } = {}) {
+    const videoPosts = filePostsFor(names);
+    const prepare = vi.fn().mockResolvedValue('c00000000000000000000001');
+    const onCreated = vi.fn();
+    const mock = renderDialog({
+      media: names.map(image),
+      prepare,
+      videoPosts,
+      onCreated,
+      ...rest,
+    });
+    return { mock, prepare, onCreated, videoPosts };
+  }
+
+  it('sends one post with every image unless asked otherwise', async () => {
+    const { mock, prepare, videoPosts } = renderImages({ routes: { [CREATE]: created } });
+    expect(await screen.findByRole('radio', { name: /One post with all 3 images/ })).toBeChecked();
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Start simulation' }));
+    await waitFor(() => expect(mock.count(CREATE)).toBe(1));
+    expect(bodies(mock)[0].contentPackageId).toBe('c00000000000000000000001');
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(videoPosts.prepare).not.toHaveBeenCalled();
+  });
+
+  it('makes one post per image, at the same time, to every account', async () => {
+    const { toast } = await import('sonner');
+    const { mock, onCreated, videoPosts } = renderImages({
+      accounts: [account(1), account(2)],
+      routes: { [CREATE]: created },
+    });
+    await userEvent.click(await screen.findByRole('radio', { name: /3 separate posts/ }));
+    const send = screen.getByRole('button', { name: 'Simulate 3 posts' });
+    await waitFor(() => expect(send).toBeEnabled());
+    await userEvent.click(send);
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith(null));
+    expect(videoPosts.prepare).toHaveBeenCalledWith({ again: false, allFiles: true });
+    const sent = bodies(mock);
+    expect(sent.map((body) => body.contentPackageId)).toEqual(['a', 'b', 'c'].map(copyOf));
+    for (const body of sent) {
+      expect(body.socialAccountIds).toEqual([account(1).id, account(2).id]);
+    }
+    expect(new Set(sent.map((body) => body.idempotencyKey)).size).toBe(3);
+    expect(toast.success).toHaveBeenCalledWith('3 simulations started', {
+      description: 'One per image. Nothing will be posted to Facebook or Instagram.',
+    });
+  });
+
+  it('schedules them all for the same time', async () => {
+    const { mock } = renderImages({ routes: { [CREATE]: created } });
+    await userEvent.click(await screen.findByRole('radio', { name: /3 separate posts/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /Schedule/ }));
+    const send = await screen.findByRole('button', { name: 'Schedule 3 simulations' });
+    await waitFor(() => expect(send).toBeEnabled());
+    await userEvent.click(send);
+    await waitFor(() => expect(mock.count(CREATE)).toBe(3));
+    const times = new Set(bodies(mock).map((body) => body.scheduledAt));
+    expect(times.size).toBe(1);
+    expect([...times][0]).toBeTruthy();
+  });
+
+  it('in real publishing, the confirmation counts the posts and choosing again clears it', async () => {
+    const { mock } = renderImages({ mode: 'LIVE', routes: { [CREATE]: created } });
+    await userEvent.click(await screen.findByRole('radio', { name: /3 separate posts/ }));
+    expect(await screen.findByText('This creates 3 REAL public posts.')).toBeInTheDocument();
+    expect(screen.getByText(/Each image is published as its own post/)).toBeInTheDocument();
+    const box = screen.getByRole('checkbox', { name: /publishes 3 real posts/ });
+    await userEvent.click(box);
+    // Back to one post and again: the earlier confirmation does not carry over.
+    await userEvent.click(screen.getByRole('radio', { name: /One post with all 3 images/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /3 separate posts/ }));
+    expect(screen.getByRole('checkbox', { name: /publishes 3 real posts/ })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: /publishes 3 real posts/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Publish 3 posts' }));
+    await waitFor(() => expect(mock.count(CREATE)).toBe(3));
+    expect(bodies(mock).every((body) => body.confirmRealPost === true)).toBe(true);
+  });
+
+  it('offers no choice for one image', async () => {
+    renderImages({ names: ['a'] });
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    expect(screen.queryByRole('radio', { name: /separate posts/ })).toBeNull();
+  });
+
+  it('offers no choice when a video is among the files', async () => {
+    renderImages({
+      media: [image('a'), { ...image('v'), kind: 'VIDEO', fileName: 'v.mp4' }],
+    });
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    expect(screen.queryByRole('radio', { name: /separate posts/ })).toBeNull();
   });
 });

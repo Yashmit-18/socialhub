@@ -106,10 +106,11 @@ export function useInvitations(workspaceId, { enabled = true } = {}) {
   });
 }
 
-export function useSocialAccounts(workspaceId) {
+export function useSocialAccounts(workspaceId, { enabled = true } = {}) {
   return useQuery({
     queryKey: keys.socialAccounts(workspaceId),
     queryFn: () => api.get(`/workspaces/${workspaceId}/social-accounts`).then((d) => d.items),
+    enabled,
   });
 }
 

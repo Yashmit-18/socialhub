@@ -106,3 +106,22 @@ describe('RBAC matrix', () => {
     expect(hasPermission(ROLES.VIEWER, PERMISSIONS.AI_USAGE_READ)).toBe(false);
   });
 });
+
+describe('approval (memberCan)', () => {
+  it('takes publishing away from editors only while the workspace requires approval', async () => {
+    const { memberCan, memberPermissions, needsApproval } = await import('../src/index.js');
+    const on = { approvalRequired: true };
+    expect(needsApproval(ROLES.EDITOR, on)).toBe(true);
+    expect(memberCan(ROLES.EDITOR, PERMISSIONS.CONTENT_PUBLISH, on)).toBe(false);
+    expect(memberCan(ROLES.EDITOR, PERMISSIONS.CONTENT_CREATE, on)).toBe(true);
+    expect(memberCan(ROLES.EDITOR, PERMISSIONS.CONTENT_PUBLISH, {})).toBe(true);
+    expect(memberCan(ROLES.EDITOR, PERMISSIONS.CONTENT_PUBLISH, undefined)).toBe(true);
+    for (const role of [ROLES.OWNER, ROLES.ADMIN]) {
+      expect(needsApproval(role, on)).toBe(false);
+      expect(memberCan(role, PERMISSIONS.CONTENT_PUBLISH, on)).toBe(true);
+    }
+    expect(memberCan(ROLES.VIEWER, PERMISSIONS.CONTENT_PUBLISH, {})).toBe(false);
+    expect(memberPermissions(ROLES.EDITOR, on)).not.toContain(PERMISSIONS.CONTENT_PUBLISH);
+    expect(memberPermissions(ROLES.EDITOR, {})).toEqual(permissionsForRole(ROLES.EDITOR));
+  });
+});

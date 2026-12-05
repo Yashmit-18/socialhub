@@ -1,5 +1,10 @@
 import mongoose from 'mongoose';
-import { CONTENT_PACKAGE_STATUS, HASHTAG_PLACEMENTS, SOCIAL_PLATFORMS } from '@socialhub/shared';
+import {
+  CONTENT_PACKAGE_STATUS,
+  HASHTAG_PLACEMENTS,
+  REVIEW_STATES,
+  SOCIAL_PLATFORMS,
+} from '@socialhub/shared';
 import { jsonPlugin } from './plugins.js';
 
 /**
@@ -56,6 +61,26 @@ const contentPackageSchema = new mongoose.Schema(
     targetAccounts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'SocialAccount' }],
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    /**
+     * Review (approval). Absent until the draft is sent for review. `note` is the author's,
+     * `comment` the reviewer's; `version` is the draft version the last decision was about.
+     */
+    review: {
+      type: new mongoose.Schema(
+        {
+          state: { type: String, enum: Object.values(REVIEW_STATES), required: true },
+          note: { type: String, default: '' },
+          requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+          requestedAt: { type: Date },
+          comment: { type: String, default: '' },
+          reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+          reviewedAt: { type: Date },
+          version: { type: Number },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     /** Last time an "updated" activity entry was written (autosaves are not logged one by one). */
     updateLoggedAt: { type: Date },
   },
@@ -64,6 +89,11 @@ const contentPackageSchema = new mongoose.Schema(
 
 // Draft list: newest first, stable paging.
 contentPackageSchema.index({ workspace: 1, status: 1, updatedAt: -1, _id: -1 });
+// Review queue: drafts waiting for review, newest first.
+contentPackageSchema.index(
+  { workspace: 1, 'review.state': 1, updatedAt: -1, _id: -1 },
+  { partialFilterExpression: { 'review.state': { $exists: true } } },
+);
 // "Is this file still used?" (media deletion and clean-up).
 contentPackageSchema.index({ 'media.media': 1 });
 

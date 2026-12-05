@@ -77,7 +77,7 @@ export function ScheduledTime({ value, timeZone, className }) {
   );
 }
 
-function JobRow({ job, onOpen, onReschedule, timeZone }) {
+function JobRow({ job, onOpen, onReschedule, timeZone, selected, onToggle }) {
   const MediaIcon = job.content?.hasVideo ? Film : ImageIcon;
   const destinations = job.destinations ?? [];
   const caption = job.content?.captionPreview ?? '';
@@ -88,7 +88,20 @@ function JobRow({ job, onOpen, onReschedule, timeZone }) {
       data-testid={`publish-job-${job.id}`}
     >
       <div className="min-w-0">
-        <CaptionPreview text={caption} className="line-clamp-2 text-[15px] leading-snug" />
+        {onToggle ? (
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 accent-brand-600"
+              checked={Boolean(selected)}
+              onChange={() => onToggle(job.id)}
+              aria-label={`Select${caption ? `: ${caption}` : ' this post'}`}
+            />
+            <CaptionPreview text={caption} className="line-clamp-2 text-[15px] leading-snug" />
+          </label>
+        ) : (
+          <CaptionPreview text={caption} className="line-clamp-2 text-[15px] leading-snug" />
+        )}
         {/* The status leads the line, so every row's status starts at the same place. */}
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted">
           <JobStatusBadge status={job.status} simulated={job.simulated} />
@@ -174,7 +187,8 @@ function JobRow({ job, onOpen, onReschedule, timeZone }) {
   );
 }
 
-export function JobList({ jobs, onOpen, onReschedule, timeZone }) {
+/** `selected` (a Set of job ids) and `onToggle(jobId)` add a checkbox to each row. */
+export function JobList({ jobs, onOpen, onReschedule, timeZone, selected, onToggle }) {
   return (
     <ul className="divide-y divide-slate-100 dark:divide-white/5">
       {jobs.map((job) => (
@@ -184,6 +198,8 @@ export function JobList({ jobs, onOpen, onReschedule, timeZone }) {
           onOpen={onOpen}
           onReschedule={onReschedule}
           timeZone={timeZone}
+          selected={selected?.has(job.id)}
+          onToggle={onToggle}
         />
       ))}
     </ul>

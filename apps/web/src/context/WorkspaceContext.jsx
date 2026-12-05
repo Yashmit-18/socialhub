@@ -1,4 +1,4 @@
-import { hasPermission } from '@socialhub/shared';
+import { memberCan, needsApproval } from '@socialhub/shared';
 import { createContext, useContext, useMemo } from 'react';
 
 const WorkspaceContext = createContext(null);
@@ -9,8 +9,13 @@ export function WorkspaceProvider({ workspace, children }) {
       workspace,
       membership: workspace.membership,
       role: workspace.membership.role,
-      /** UI gating only — the API enforces every permission independently. */
-      can: (permission) => hasPermission(workspace.membership.role, permission),
+      /**
+       * UI gating only — the API enforces every permission independently. Follows the
+       * workspace's rules: with approval required, editors cannot publish.
+       */
+      can: (permission) => memberCan(workspace.membership.role, permission, workspace),
+      /** Their posts go to an owner or admin for review instead of being published. */
+      needsApproval: needsApproval(workspace.membership.role, workspace),
     }),
     [workspace],
   );

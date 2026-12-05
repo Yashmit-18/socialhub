@@ -65,6 +65,11 @@ const workspaceSchema = new mongoose.Schema(
       default: [],
     },
     publishingModeChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    /**
+     * Editors send drafts for review instead of publishing; owners and admins review and
+     * publish (memberCan in @socialhub/shared). Posts already scheduled are not affected.
+     */
+    approvalRequired: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

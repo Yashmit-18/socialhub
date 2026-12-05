@@ -1,5 +1,5 @@
 import { PUBLISHING_MODES } from '@socialhub/shared';
-import { CalendarClock, ExternalLink, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import { CalendarClock, ExternalLink, Pencil, Repeat, RotateCcw, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/Button.jsx';
@@ -326,6 +326,7 @@ export function JobDetailsModal({
   onClose,
   canAct,
   onReschedule,
+  onRepeat,
   timeZone,
   footerExtra,
 }) {
@@ -490,6 +491,12 @@ export function JobDetailsModal({
               <Button variant="secondary" onClick={() => onReschedule(job)}>
                 <CalendarClock className="h-4 w-4" aria-hidden="true" />
                 Change time
+              </Button>
+            )}
+            {canAct && job?.canReschedule && onRepeat && (
+              <Button variant="secondary" onClick={() => onRepeat(job)}>
+                <Repeat className="h-4 w-4" aria-hidden="true" />
+                Repeat
               </Button>
             )}
             {canAct && job?.canCancel && (

@@ -67,6 +67,8 @@ function linkTo(contentPackage, savedRevision, input) {
       version: contentPackage.version ?? null,
       savedAt: contentPackage.updatedAt ?? null,
       savedRevision,
+      /** Approval: where the draft is in review, as the server last said (null: not in review). */
+      review: contentPackage.review ?? null,
     },
     key: JSON.stringify(input),
   };

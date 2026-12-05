@@ -20,9 +20,15 @@ import { createDraft, deleteDraft } from '../services/composerApi.js';
  * the same videos again is caught, as the server catches it for a single post
  * (ALREADY_PUBLISHED), and a stop part-way through carries on with the posts not sent yet.
  *
+ *
+ * The same works for "one post per image" (a choice in the Publish dialog): with `allFiles`,
+ * every uploaded file, photo or video, becomes a post of its own.
+ *
  *  - pending: how many of the current videos have not been sent from here yet
- *  - prepare({ again }): the posts to create now, each with the id of its draft copy, as
- *    [{ key, label, contentPackageId }]. `again` includes posts already sent.
+ *  - pendingFiles: the same for every uploaded file (for "one post per image")
+ *  - prepare({ again, allFiles }): the posts to create now, each with the id of its draft copy,
+ *    as [{ key, label, contentPackageId }]. `again` includes posts already sent; `allFiles`
+ *    makes one post per file instead of one per video.
  *  - markSent(key): the post's job exists; its copy is deleted.
  */
 export function useVideoPosts({ workspaceId, state, availableAccountIds = null }) {
@@ -30,18 +36,23 @@ export function useVideoPosts({ workspaceId, state, availableAccountIds = null }
   const copies = useRef(new Map());
   const [sent, setSent] = useState(() => new Set());
 
-  const posts = useMemo(() => {
+  /** One post per uploaded file, photo or video. */
+  const filePosts = useMemo(() => {
     const { input } = toContentPackageInput(state, { availableAccountIds });
     return state.media
-      .filter((item) => item.kind === MEDIA_KINDS.VIDEO && item.upload.mediaId)
-      .map((video) => {
+      .filter((item) => item.upload.mediaId)
+      .map((item) => {
         const one = {
           ...input,
-          media: [{ mediaId: video.upload.mediaId, altText: video.altText }],
+          media: [{ mediaId: item.upload.mediaId, altText: item.altText }],
         };
-        return { key: JSON.stringify(one), input: one, label: video.fileName };
+        return { key: JSON.stringify(one), input: one, label: item.fileName, kind: item.kind };
       });
   }, [state, availableAccountIds]);
+  const videoPosts = useMemo(
+    () => filePosts.filter((post) => post.kind === MEDIA_KINDS.VIDEO),
+    [filePosts],
+  );
 
   const discard = useCallback(
     (keep = new Set()) => {
@@ -58,7 +69,8 @@ export function useVideoPosts({ workspaceId, state, availableAccountIds = null }
   useEffect(() => () => discard(), [discard]);
 
   const prepare = useCallback(
-    async ({ again = false } = {}) => {
+    async ({ again = false, allFiles = false } = {}) => {
+      const posts = allFiles ? filePosts : videoPosts;
       // Copies made for earlier content (a caption changed, a video removed) are not needed.
       discard(new Set(posts.map((post) => post.key)));
       const list = [];
@@ -79,7 +91,7 @@ export function useVideoPosts({ workspaceId, state, availableAccountIds = null }
       }
       return list;
     },
-    [discard, posts, sent, workspaceId],
+    [discard, filePosts, videoPosts, sent, workspaceId],
   );
 
   const markSent = useCallback(
@@ -93,7 +105,8 @@ export function useVideoPosts({ workspaceId, state, availableAccountIds = null }
   );
 
   return {
-    pending: posts.filter((post) => !sent.has(post.key)).length,
+    pending: videoPosts.filter((post) => !sent.has(post.key)).length,
+    pendingFiles: filePosts.filter((post) => !sent.has(post.key)).length,
     prepare,
     markSent,
   };

@@ -23,13 +23,14 @@ export const publishingKeys = {
   status: (id) => ['workspace', id, 'publishing', 'status'],
   summary: (id) => ['workspace', id, 'publishing', 'summary'],
   jobs: (id) => ['workspace', id, 'publishing', 'jobs'],
-  jobList: (id, status, order) => [
+  jobList: (id, status, order, filters) => [
     'workspace',
     id,
     'publishing',
     'jobs',
     status ?? 'ALL',
     order ?? 'newest',
+    ...(filters?.q || filters?.accountId ? [filters] : []),
   ],
   job: (id, jobId) => ['workspace', id, 'publishing', 'job', jobId],
   drafts: (id) => ['workspace', id, 'publishing', 'drafts'],
@@ -91,12 +92,18 @@ export function usePublishJobSummary(
   });
 }
 
-function useJobPages(workspaceId, status, order, enabled) {
+/** Only the filters that are set: `{ q?, accountId? }`. */
+function activeFilters({ q, accountId } = {}) {
+  const trimmed = q?.trim();
+  return { ...(trimmed ? { q: trimmed } : {}), ...(accountId ? { accountId } : {}) };
+}
+
+function useJobPages(workspaceId, status, order, enabled, filters) {
   return useInfiniteQuery({
-    queryKey: publishingKeys.jobList(workspaceId, status, order),
+    queryKey: publishingKeys.jobList(workspaceId, status, order, filters),
     queryFn: ({ pageParam }) =>
       api.get(`${base(workspaceId)}/publish-jobs`, {
-        query: { status, order, cursor: pageParam, limit: PAGE_SIZE },
+        query: { status, order, cursor: pageParam, limit: PAGE_SIZE, ...filters },
       }),
     initialPageParam: undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -111,11 +118,17 @@ const byNewest = (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdA
 /**
  * Jobs for a tab. The list endpoint takes one status, so a tab with two statuses is two
  * requests whose results are merged, newest first. `order: 'scheduled'` lists scheduled jobs
- * soonest first (one status only).
+ * soonest first (one status only). `filters: { q, accountId }` narrows the list to posts whose
+ * text contains `q` and that went (or go) to `accountId`.
  */
-export function usePublishJobs(workspaceId, statuses = [], { enabled = true, order } = {}) {
-  const first = useJobPages(workspaceId, statuses[0], order, enabled);
-  const second = useJobPages(workspaceId, statuses[1], order, enabled && statuses.length > 1);
+export function usePublishJobs(
+  workspaceId,
+  statuses = [],
+  { enabled = true, order, filters } = {},
+) {
+  const set = activeFilters(filters);
+  const first = useJobPages(workspaceId, statuses[0], order, enabled, set);
+  const second = useJobPages(workspaceId, statuses[1], order, enabled && statuses.length > 1, set);
   const queries = statuses.length > 1 ? [first, second] : [first];
 
   const seen = new Set();

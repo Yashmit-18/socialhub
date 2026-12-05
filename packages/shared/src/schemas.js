@@ -261,6 +261,8 @@ export const updateWorkspaceSchema = z
     timezone: timeZoneSchema.optional(),
     postingSlots: postingSlotsSchema.optional(),
     brandKit: brandKitSchema.optional(),
+    /** Editors send drafts for review; owners and admins review and publish them. */
+    approvalRequired: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { error: 'Provide at least one field to update' });
 

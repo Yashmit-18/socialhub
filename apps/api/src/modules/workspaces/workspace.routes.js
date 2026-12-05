@@ -61,7 +61,7 @@ export function workspacesRouter({ sensitiveLimiter = passThrough } = {}) {
   scoped.get('/', (req, res) => {
     res.json({
       workspace: req.workspace.toJSON(),
-      membership: workspaces.membershipView(req.membership),
+      membership: workspaces.membershipView(req.membership, req.workspace),
     });
   });
 

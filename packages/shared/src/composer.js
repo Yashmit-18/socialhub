@@ -151,8 +151,45 @@ export const contentPackageUpdateSchema = contentPackageInputSchema.extend({
     .min(1, { error: 'version is required' }),
 });
 
+/**
+ * Where a draft is in review. No `review` at all: never sent for review (or the review ended
+ * because the approved draft was edited afterwards).
+ */
+export const REVIEW_STATES = Object.freeze({
+  PENDING: 'PENDING',
+  CHANGES_REQUESTED: 'CHANGES_REQUESTED',
+  APPROVED: 'APPROVED',
+});
+export const REVIEW_NOTE_MAX = 1000;
+
+const reviewText = z
+  .string()
+  .trim()
+  .max(REVIEW_NOTE_MAX, { error: `Write at most ${REVIEW_NOTE_MAX} characters` })
+  .default('');
+
+/** POST /content-packages/:id/review: send a draft for review, with an optional note. */
+export const reviewRequestSchema = z.strictObject({ note: reviewText });
+
+/** POST /content-packages/:id/review/decision: approve, or ask for changes (comment needed). */
+export const reviewDecisionSchema = z
+  .strictObject({
+    decision: z.enum(['APPROVE', 'REQUEST_CHANGES'], {
+      error: 'Choose approve or ask for changes',
+    }),
+    comment: reviewText,
+    /** The draft version the reviewer read: a newer one answers 409, so nothing unread is approved. */
+    version: z.number({ error: 'version is required' }).int().min(1),
+  })
+  .refine((v) => v.decision === 'APPROVE' || v.comment.length > 0, {
+    error: 'Say what should change',
+    path: ['comment'],
+  });
+
 export const contentPackageQuerySchema = z.strictObject({
   status: z.enum(Object.values(CONTENT_PACKAGE_STATUS)).default(CONTENT_PACKAGE_STATUS.DRAFT),
+  /** Only drafts in this review state. */
+  review: z.enum(Object.values(REVIEW_STATES)).optional(),
   /** Opaque value from a previous page's `nextCursor`. */
   cursor: z.string().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(L.DRAFTS_PAGE_MAX).default(20),

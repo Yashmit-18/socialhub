@@ -266,6 +266,8 @@ export const PUBLISHING_LIMITS = Object.freeze({
   /** Destinations of one job. */
   DESTINATIONS_MAX: 100,
   JOBS_PAGE_MAX: 50,
+  /** Longest text the post search accepts. */
+  JOBS_SEARCH_MAX: 100,
   /** A job can be scheduled at most this far ahead. */
   SCHEDULE_MAX_DAYS: 90,
   IDEMPOTENCY_KEY_MIN: 16,
@@ -356,6 +358,15 @@ export const publishJobQuerySchema = z.strictObject({
     .regex(/^[A-Za-z0-9_-]+$/, { error: 'This page link is not valid' })
     .optional(),
   limit: z.coerce.number().int().min(1).max(L.JOBS_PAGE_MAX).default(20),
+  /** Words to find in the caption, a platform caption or the hashtags (any case). */
+  q: z
+    .string()
+    .trim()
+    .max(L.JOBS_SEARCH_MAX, { error: `Search for at most ${L.JOBS_SEARCH_MAX} characters` })
+    .optional()
+    .transform((value) => value || undefined),
+  /** Only posts sent (or about to be sent) to this account. */
+  accountId: objectIdSchema.optional(),
 });
 
 /** Move the scheduled accounts of a job to another time (docs/PUBLISHING_API.md). */

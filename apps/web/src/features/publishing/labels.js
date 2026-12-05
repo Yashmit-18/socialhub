@@ -306,18 +306,19 @@ export function createdMessage({ simulated, scheduledAt, timeZone, created }) {
 }
 
 /** After several posts were created at once (one per video, see videoPosts.js). */
-export function postsCreatedMessage({ simulated, scheduledAt, timeZone, count }) {
+/** `per`: what each post holds, 'video' (the default) or 'image'. */
+export function postsCreatedMessage({ simulated, scheduledAt, timeZone, count, per = 'video' }) {
   const when = scheduledAt ? formatInZone(scheduledAt, timeZone) : null;
   if (simulated) {
     return {
       title: when ? `${count} simulations scheduled for ${when}` : `${count} simulations started`,
-      description: 'One per video. Nothing will be posted to Facebook or Instagram.',
+      description: `One per ${per}. Nothing will be posted to Facebook or Instagram.`,
     };
   }
   return {
     title: when
       ? `${count} posts scheduled for ${when}`
       : `${count} posts sent to the publishing queue`,
-    description: 'One post per video. Follow them on the Publishing page.',
+    description: `One post per ${per}. Follow them on the Publishing page.`,
   };
 }

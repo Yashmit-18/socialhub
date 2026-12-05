@@ -22,7 +22,8 @@ import {
   contentPackageInputSchema,
   deriveJobStatus,
   emptyDestinationCounts,
-  hasPermission,
+  memberCan,
+  REVIEW_STATES,
   mediaIssues,
   publishIssues,
 } from '@socialhub/shared';
@@ -55,7 +56,7 @@ import {
   restrictedAccountIds,
   targetsAreVisible,
 } from '../contentPackages/contentAccess.js';
-import { createDraft } from '../contentPackages/contentPackage.service.js';
+import { approveByPublishing, createDraft } from '../contentPackages/contentPackage.service.js';
 import { hiddenMediaIds } from '../media/media.service.js';
 import { accessibleAccountFilter } from '../socialAccounts/socialAccount.service.js';
 import { facebookPostActions } from './adapters/facebookPage.js';
@@ -248,8 +249,8 @@ function postChanges(destination, job, canAct) {
   };
 }
 
-function jobView(job, destinations, visibility, membership) {
-  const canAct = hasPermission(membership.role, PERMISSIONS.CONTENT_PUBLISH);
+function jobView(job, destinations, visibility, membership, workspace) {
+  const canAct = memberCan(membership.role, PERMISSIONS.CONTENT_PUBLISH, workspace);
   const visible = destinations.filter((d) => {
     const id = String(d.socialAccount);
     // Accounts that were removed from the workspace no longer restrict anyone.
@@ -308,7 +309,9 @@ async function present(workspace, membership, jobs) {
     if (!byJob.has(key)) byJob.set(key, []);
     byJob.get(key).push(destination);
   }
-  return jobs.map((job) => jobView(job, byJob.get(String(job._id)) ?? [], visibility, membership));
+  return jobs.map((job) =>
+    jobView(job, byJob.get(String(job._id)) ?? [], visibility, membership, workspace),
+  );
 }
 
 const withCreator = (query) => query.populate('createdBy', 'name');
@@ -682,6 +685,12 @@ export async function createJob(
 
   // The job is recorded. If Redis drops right now, the recovery sweep queues it later.
   for (const destination of destinations) await enqueueDestination(destination, { now });
+  // A draft waiting for review that a reviewer publishes is approved by doing so.
+  if (pkg.review && pkg.review.state !== REVIEW_STATES.APPROVED) {
+    await approveByPublishing(workspace, actor, pkg, context).catch((err) =>
+      logger.warn({ err }, 'Could not mark a published draft as approved'),
+    );
+  }
   return { publishJob: await presentOne(workspace, membership, jobId), created: true };
 }
 
@@ -700,25 +709,55 @@ function decodeScheduleCursor(cursor) {
   return { at, id: new mongoose.Types.ObjectId(id) };
 }
 
-export async function listJobs(workspace, membership, { status, order, cursor, limit }) {
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Jobs whose caption, a platform caption or a hashtag contains `q` (any case). */
+function searchFilter(q) {
+  const pattern = new RegExp(escapeRegex(q), 'i');
+  return {
+    $or: [
+      { 'content.caption': pattern },
+      ...Object.values(SOCIAL_PLATFORMS).map((platform) => ({
+        [`content.platformCaptions.${platform}`]: pattern,
+      })),
+      { 'content.hashtags': pattern },
+    ],
+  };
+}
+
+export async function listJobs(
+  workspace,
+  membership,
+  { status, order, cursor, limit, q, accountId },
+) {
   const filter = { workspace: workspace._id };
   if (status) filter.status = status;
+  const and = [];
+  if (q) and.push(searchFilter(q));
   const idFilter = {};
   const hidden = await hiddenJobIds(workspace, membership);
   if (hidden.length) idFilter.$nin = hidden;
+  if (accountId) {
+    // Jobs with a destination on that account. Hidden jobs stay out ($nin above).
+    idFilter.$in = await PublishDestination.distinct('job', {
+      workspace: workspace._id,
+      socialAccount: new mongoose.Types.ObjectId(accountId),
+    });
+  }
 
   const bySchedule = order === PUBLISH_JOB_ORDERS.SCHEDULED;
   if (bySchedule) {
     filter.scheduledAt = { $ne: null };
     if (cursor) {
       const { at, id } = decodeScheduleCursor(cursor);
-      filter.$or = [{ scheduledAt: { $gt: at } }, { scheduledAt: at, _id: { $gt: id } }];
+      and.push({ $or: [{ scheduledAt: { $gt: at } }, { scheduledAt: at, _id: { $gt: id } }] });
     }
   } else if (cursor) {
     if (!/^[0-9a-f]{24}$/i.test(cursor)) throw badCursor();
     idFilter.$lt = new mongoose.Types.ObjectId(cursor);
   }
   if (Object.keys(idFilter).length) filter._id = idFilter;
+  if (and.length) filter.$and = and;
 
   const rows = await withCreator(
     PublishJob.find(filter)

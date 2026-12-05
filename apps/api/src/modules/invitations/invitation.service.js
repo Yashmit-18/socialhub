@@ -323,5 +323,8 @@ export async function acceptInvitation(token, user, context) {
     return member;
   });
 
-  return { workspace: workspace.toJSON(), membership: membershipView(membership) };
+  return {
+    workspace: workspace.toJSON(),
+    membership: membershipView(membership, workspace),
+  };
 }

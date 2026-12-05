@@ -7,6 +7,7 @@ import {
   ROLES,
   SOCIAL_PLATFORMS,
   hasPermission,
+  memberPermissions,
   permissionsForRole,
 } from '@socialhub/shared';
 import { logger } from '../../config/logger.js';
@@ -77,11 +78,14 @@ const suffix = () =>
     .slice(0, 4)
     .padEnd(4, '0');
 
-export function membershipView(membership) {
+/** `workspace`, when given, applies its rules (approval) to the permissions listed. */
+export function membershipView(membership, workspace) {
   return {
     id: String(membership._id),
     role: membership.role,
-    permissions: permissionsForRole(membership.role),
+    permissions: workspace
+      ? memberPermissions(membership.role, workspace)
+      : permissionsForRole(membership.role),
     accountAccess: {
       mode: membership.accountAccess?.mode,
       socialAccountIds: (membership.accountAccess?.socialAccounts ?? []).map(String),
@@ -139,7 +143,10 @@ export async function createWorkspace(user, { name, slug, timezone = 'UTC' }, co
           timezone,
           context,
         });
-        return { workspace: workspace.toJSON(), membership: membershipView(membership) };
+        return {
+          workspace: workspace.toJSON(),
+          membership: membershipView(membership, workspace),
+        };
       } catch (err) {
         if (!isDuplicateKeyError(err)) throw err;
         // Lost a race for the slug; fall through and try another.
@@ -159,7 +166,7 @@ export async function listWorkspacesForUser(userId) {
     .filter((m) => m.workspace)
     .map((m) => ({
       ...m.workspace.toJSON(),
-      membership: membershipView(m),
+      membership: membershipView(m, m.workspace),
     }));
 }
 
@@ -359,7 +366,7 @@ export async function workspaceOverview(workspace, membership) {
 
   return {
     workspace: workspace.toJSON(),
-    membership: membershipView(membership),
+    membership: membershipView(membership, workspace),
     stats: {
       members,
       pendingInvitations,

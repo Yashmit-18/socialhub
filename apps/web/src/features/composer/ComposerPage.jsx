@@ -2,6 +2,7 @@ import {
   HASHTAG_PLACEMENTS,
   PERMISSIONS,
   PUBLISHING_MODES,
+  REVIEW_STATES,
   ROLE_LABELS,
   composeCaption as composeSharedCaption,
 } from '@socialhub/shared';
@@ -31,6 +32,9 @@ import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { useSocialAccounts } from '../../lib/queries.js';
 import { cn } from '../../lib/utils.js';
 import { ComposerPublishDialog } from '../publishing/ComposerPublishDialog.jsx';
+import { useDraftReview } from '../review/api.js';
+import { ReviewBanner, SendForReviewDialog } from '../review/ReviewPanel.jsx';
+import { Callout } from '../../components/ui/Callout.jsx';
 import { JobDetailsModal } from '../publishing/JobDetailsModal.jsx';
 import { usePublishingStatus } from '../publishing/usePublishing.js';
 import { AccountSelector } from './components/accounts/AccountSelector.jsx';
@@ -273,7 +277,7 @@ function MoreOptions({ open, onToggle, summary, children }) {
 }
 
 function Composer() {
-  const { workspace, can } = useWorkspace();
+  const { workspace, can, needsApproval } = useWorkspace();
   const { user } = useAuth();
   const [state, dispatch] = useReducer(composerReducer, undefined, createInitialComposerState);
   const [view, setView] = useState('compose');
@@ -284,6 +288,7 @@ function Composer() {
   /** Spoken confirmation after files are added (the grid announces moves and removals). */
   const [mediaAnnouncement, setMediaAnnouncement] = useState('');
   const [publishOpen, setPublishOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const { plannedDate, forget: forgetPlannedDate } = usePlannedDate();
   const { draftId: requestedDraftId, forget: forgetRequestedDraft } = useDraftParam();
   /** "More options" (hashtags, first comment, keywords): null = follow the content. */
@@ -345,6 +350,8 @@ function Composer() {
     );
   }, [requestedDraftId, serverAvailable, accountsReady, openDraft, forgetRequestedDraft]);
   const canPublishRole = can(PERMISSIONS.CONTENT_PUBLISH);
+  // The open draft's review (approval), kept up to date after each review action.
+  const [draftReview, setDraftReview] = useDraftReview(server.draft);
   const publishingStatus = usePublishingStatus(workspace.id, {
     enabled: canPublishRole && server.available,
   });
@@ -518,6 +525,8 @@ function Composer() {
   const liveMode = publishingStatus.data?.mode === PUBLISHING_MODES.LIVE;
   // [full explanation for the note above the composer, short label under the Publish button]
   const [publishUnavailable, publishShort] = (() => {
+    // Their posts are published by a reviewer; "Send for review" takes the place of Publish.
+    if (needsApproval) return [null, null];
     if (!canPublishRole) {
       return ['Your role cannot publish posts in this workspace.', 'Your role cannot publish'];
     }
@@ -633,12 +642,29 @@ function Composer() {
         </div>
       )}
 
-      <PublishingNote
-        simulated={simulatedMode && !publishUnavailable}
-        live={liveMode && !publishUnavailable}
-        unavailable={publishUnavailable}
-        publishingHref={`/w/${workspace.slug}/publishing`}
+      <ReviewBanner
+        workspaceId={workspace.id}
+        draft={server.draft}
+        review={draftReview}
+        onChange={setDraftReview}
+        dirty={server.dirty}
+        canReview={canPublishRole}
+        userId={user.id}
       />
+
+      {needsApproval ? (
+        <Callout tone="brand" role="note" className="mb-6" title="Your posts are reviewed.">
+          Use Send for review when a post is ready. An owner or admin checks it, then publishes it
+          or asks you for changes.
+        </Callout>
+      ) : (
+        <PublishingNote
+          simulated={simulatedMode && !publishUnavailable}
+          live={liveMode && !publishUnavailable}
+          unavailable={publishUnavailable}
+          publishingHref={`/w/${workspace.slug}/publishing`}
+        />
+      )}
 
       <ViewSwitch view={view} onChange={changeView} issueCount={contentPresent ? issueCount : 0} />
 
@@ -819,11 +845,33 @@ function Composer() {
         onDiscard={discard}
         discardDisabled={!contentPresent}
         onOpenDrafts={server.available ? () => setDraftsOpen(true) : undefined}
-        onPublish={() => setPublishOpen(true)}
-        publishDisabled={Boolean(publishUnavailable)}
-        publishSimulated={simulatedMode}
-        publishingMessage={publishMessage}
+        onPublish={() => (needsApproval ? setReviewOpen(true) : setPublishOpen(true))}
+        publishDisabled={
+          needsApproval
+            ? !server.available || draftReview?.state === REVIEW_STATES.PENDING
+            : Boolean(publishUnavailable)
+        }
+        publishSimulated={simulatedMode && !needsApproval}
+        publishLabel={needsApproval ? 'Send for review' : 'Publish'}
+        publishingMessage={
+          needsApproval
+            ? !server.available
+              ? 'Reviews need team drafts'
+              : draftReview?.state === REVIEW_STATES.PENDING
+                ? 'Waiting for review'
+                : 'An owner or admin reviews and publishes it'
+            : publishMessage
+        }
       />
+
+      {reviewOpen && (
+        <SendForReviewDialog
+          workspaceId={workspace.id}
+          prepare={preparePublish}
+          onSent={setDraftReview}
+          onClose={() => setReviewOpen(false)}
+        />
+      )}
 
       {publishOpen && (
         <ComposerPublishDialog

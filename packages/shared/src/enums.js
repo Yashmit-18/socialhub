@@ -114,6 +114,11 @@ export const ACTIVITY_ACTIONS = Object.freeze({
   CONTENT_PACKAGE_CREATED: 'content_package.created',
   CONTENT_PACKAGE_UPDATED: 'content_package.updated',
   CONTENT_PACKAGE_DELETED: 'content_package.deleted',
+  /** Approval: a draft sent for review, approved, or sent back with requested changes. */
+  CONTENT_REVIEW_REQUESTED: 'content_review.requested',
+  CONTENT_REVIEW_APPROVED: 'content_review.approved',
+  CONTENT_REVIEW_CHANGES_REQUESTED: 'content_review.changes_requested',
+  CONTENT_REVIEW_WITHDRAWN: 'content_review.withdrawn',
   MEDIA_UPLOADED: 'media.uploaded',
   MEDIA_DELETED: 'media.deleted',
   ACCOUNT_PRESET_CREATED: 'account_preset.created',
