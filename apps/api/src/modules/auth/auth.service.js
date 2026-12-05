@@ -241,3 +241,11 @@ export async function updateProfile(user, { name }) {
   await user.save();
   return user.toJSON();
 }
+
+/** Turns notification emails on or off (only the keys sent change). */
+export async function updateEmailPreferences(user, changes) {
+  const $set = {};
+  for (const [key, on] of Object.entries(changes)) $set[`emailNotifications.${key}`] = on;
+  const updated = await User.findByIdAndUpdate(user._id, { $set }, { returnDocument: 'after' });
+  return updated.toJSON();
+}

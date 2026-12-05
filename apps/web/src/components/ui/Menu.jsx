@@ -91,7 +91,7 @@ export function Menu({
   const toggle = () => setOpen((v) => !v);
 
   const popoverClass = cn(
-    'min-w-52 animate-scale-in rounded-xl border border-slate-200/80 bg-white/95 p-1.5 shadow-pop backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/95 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.05),0_24px_60px_-16px_rgb(0_0_0/0.8)]',
+    'min-w-52 animate-scale-in rounded-xl border border-slate-200/80 bg-white/95 p-1.5 shadow-pop backdrop-blur-xl dark:border-white/10 dark:bg-surface-dark-raised/95 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.05),0_24px_60px_-16px_rgb(0_0_0/0.8)]',
     side === 'bottom'
       ? align === 'right'
         ? 'origin-top-right'

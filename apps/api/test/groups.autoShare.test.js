@@ -13,6 +13,7 @@ import {
   ActivityLog,
   FacebookGroup,
   GroupShare,
+  Membership,
   PublishDestination,
   SharingTask,
   Workspace,
@@ -65,6 +66,12 @@ beforeEach(async () => {
   pages = seeded.accounts.filter((a) => a.platform === 'FACEBOOK_PAGE');
   instagram = seeded.accounts.filter((a) => a.platform === 'INSTAGRAM_ACCOUNT');
   await giveTokens(seeded.accounts);
+  // These tests are about sharing, not account access: everyone may use every account.
+  // (Restricted members are covered in 'shares follow post visibility' below.)
+  await Membership.updateMany(
+    { workspace: ws, role: { $in: ['EDITOR', 'VIEWER'] } },
+    { $set: { accountAccess: { mode: 'ALL', socialAccounts: [] } } },
+  );
   queue = createTestQueue();
   setPublishQueueForTests(queue);
   setPublishingSettingsForTests({
@@ -272,6 +279,10 @@ describe('auto share', () => {
     const draft = await createDraft(team.owner.token, ws, { accounts: [pages[1]] });
     const job = (await publish({ contentPackageId: draft.id })).body.publishJob;
     await queue.deliver();
+    await Membership.updateOne(
+      { workspace: ws, role: 'EDITOR' },
+      { $set: { accountAccess: { mode: 'SELECTED', socialAccounts: [] } } },
+    );
     const res = await autoShare(team.editor.token, job.id);
     // The editor cannot see a post to accounts they have no access to.
     expect(res.status).toBe(404);
@@ -415,5 +426,35 @@ describe('auto share relevance (group tags against the post’s hashtags and key
     ]);
     const detail = await as(team.viewer.token).get(url(`/group-shares/${res.body.share.id}`));
     expect(detail.body.share.topics).toBeNull();
+  });
+});
+
+describe('shares follow post visibility', () => {
+  it('hides auto shares of posts a restricted member may not see', async () => {
+    await addGroup({ name: 'Alpha', pageIds: [pageId(0)] });
+    await addGroup({ name: 'Beta', pageIds: [pageId(1)] });
+    const draft = await createDraft(team.owner.token, ws, {
+      accounts: [pages[1]],
+      caption: 'Only on Page 1',
+    });
+    const job = (await publish({ contentPackageId: draft.id })).body.publishJob;
+    const share = (await autoShare(team.owner.token, job.id)).body.share;
+    await queue.deliver();
+
+    // The viewer may use Page 0 only.
+    await Membership.updateOne(
+      { workspace: ws, role: 'VIEWER' },
+      { $set: { accountAccess: { mode: 'SELECTED', socialAccounts: [pages[0]._id] } } },
+    );
+    const viewer = as(team.viewer.token);
+    expect((await viewer.get(url('/group-shares'))).body.items).toEqual([]);
+    expect((await viewer.get(url(`/group-shares/${share.id}`))).status).toBe(404);
+    expect((await viewer.get(url('/sharing-tasks?status=ALL'))).body.items).toEqual([]);
+    expect(
+      (await viewer.get(url(`/sharing-tasks?status=ALL&shareId=${share.id}`))).body.items,
+    ).toEqual([]);
+
+    // Owners still see it.
+    expect((await as(team.owner.token).get(url('/group-shares'))).body.items).toHaveLength(1);
   });
 });

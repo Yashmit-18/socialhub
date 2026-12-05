@@ -22,6 +22,7 @@ import { clearLocalDraftsForUser } from '../../features/composer/services/localS
 import { useSharingTasks } from '../../features/groups/api.js';
 import { NotificationBell } from '../../features/notifications/NotificationBell.jsx';
 import { useActiveIndicator } from '../../hooks/useActiveIndicator.js';
+import { usePageTitle } from '../../hooks/usePageTitle.js';
 import { useThemeTransition } from '../../hooks/useThemeTransition.js';
 import { useWorkspaces } from '../../lib/queries.js';
 import { cn } from '../../lib/utils.js';
@@ -408,7 +409,7 @@ export function AppShell({ children, workspace: workspaceOverride, area = null }
           className={cn(
             'sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 transition-[border-color,background-color] duration-200 sm:gap-3 sm:px-6 lg:px-8',
             scrolled
-              ? 'border-slate-200 bg-canvas/85 backdrop-blur-md dark:border-white/[0.07] dark:bg-slate-950/80'
+              ? 'border-slate-200 bg-canvas/85 backdrop-blur-md dark:border-white/[0.07] dark:bg-canvas-dark/80'
               : 'border-transparent bg-transparent',
           )}
         >
@@ -520,6 +521,7 @@ export function AppShell({ children, workspace: workspaceOverride, area = null }
  */
 export function PageHeader({ title, description, actions, eyebrow, icon, tone, media, back }) {
   const page = useSectionTone();
+  usePageTitle(page?.label ?? (typeof title === 'string' ? title : null));
   // Every section has its own colour: an icon tile next to the title. The Overview greets the
   // person instead, so it has none.
   const Icon = icon ?? (page?.tone && !page.end ? page.icon : null);

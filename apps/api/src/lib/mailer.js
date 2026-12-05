@@ -93,3 +93,50 @@ export function sendPasswordResetEmail({ to, name, url, ttlMinutes }) {
     meta: { kind: 'password_reset', url },
   });
 }
+
+/**
+ * A copy of an in-app notification (a review or a comment). `lines` are plain text shown as
+ * paragraphs; `quote` (a caption start, a note or a comment) is shown set apart.
+ */
+export function sendNotificationEmail({
+  to,
+  subject,
+  heading,
+  lines = [],
+  quotes = [],
+  ctaLabel,
+  url,
+  settingsUrl,
+  kind,
+}) {
+  const quoteHtml = quotes
+    .filter((q) => q?.text)
+    .map(
+      (q) =>
+        `<div style="margin-top:12px"><div style="font-size:12px;color:#64748b">${escapeHtml(q.label)}</div><div style="margin-top:4px;padding:10px 14px;border-left:3px solid #a5b4fc;background:#f5f6ff;border-radius:6px;color:#1e293b;white-space:pre-wrap">${escapeHtml(q.text)}</div></div>`,
+    )
+    .join('');
+  const text = [
+    heading,
+    '',
+    ...lines,
+    ...quotes.filter((q) => q?.text).map((q) => `${q.label}: ${q.text}`),
+    '',
+    `${ctaLabel}: ${url}`,
+    '',
+    `Turn these emails off: ${settingsUrl}`,
+  ].join('\n');
+  return sendMail({
+    to,
+    subject,
+    text,
+    html: layout({
+      heading,
+      body: lines.map((l) => escapeHtml(l)).join('<br>') + quoteHtml,
+      ctaLabel,
+      ctaUrl: url,
+      footer: `You get this email because of your part in this post. Turn these emails off in your account settings: ${settingsUrl}`,
+    }),
+    meta: { kind, url },
+  });
+}

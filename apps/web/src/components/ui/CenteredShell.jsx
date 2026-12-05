@@ -32,7 +32,7 @@ export function CenteredShell({ children, action, footer, width = 'md', card = t
       <main className="flex flex-1 items-start justify-center px-5 pt-6 pb-12 sm:items-center sm:px-8 sm:pt-0">
         <div className={cn('w-full', WIDTHS[width] ?? WIDTHS.md)}>
           {card ? (
-            <div className="relative animate-scale-in overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-7 shadow-[0_1px_2px_rgb(30_27_75/0.05),0_28px_56px_-28px_rgb(49_46_129/0.3)] sm:p-9 dark:border-white/[0.08] dark:bg-slate-900 dark:shadow-none">
+            <div className="relative animate-scale-in overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-7 shadow-[0_1px_2px_rgb(30_27_75/0.05),0_28px_56px_-28px_rgb(49_46_129/0.3)] sm:p-9 dark:border-white/[0.08] dark:bg-surface-dark dark:shadow-card-dark">
               <span
                 aria-hidden="true"
                 className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-500 via-violet-500 to-pink-500"

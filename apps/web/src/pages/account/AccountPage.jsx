@@ -18,6 +18,7 @@ import { api } from '../../lib/api.js';
 import { useWorkspaces } from '../../lib/queries.js';
 import { storage } from '../../lib/utils.js';
 import { LAST_WORKSPACE_KEY } from '../../components/layout/WorkspaceLayout.jsx';
+import { EmailNotificationsCard } from './EmailNotificationsCard.jsx';
 
 function ProfileCard() {
   const { user, updateUser } = useAuth();
@@ -195,6 +196,7 @@ export default function AccountPage() {
       {/* A readable column: nothing here needs the full width of the page. */}
       <div className="max-w-3xl space-y-6">
         <ProfileCard />
+        <EmailNotificationsCard />
         <PasswordCard />
         <SessionsCard />
       </div>

@@ -3,10 +3,12 @@ import {
   ACTIVITY_ACTIONS,
   CONTENT_PACKAGE_STATUS,
   MEDIA_STATUS,
+  PERMISSIONS,
   REVIEW_STATES,
+  memberCan,
 } from '@socialhub/shared';
-import { conflict, notFound, validationError } from '../../lib/errors.js';
-import { ContentPackage, MediaAsset, SocialAccount } from '../../models/index.js';
+import { conflict, forbidden, notFound, validationError } from '../../lib/errors.js';
+import { ContentPackage, DraftComment, MediaAsset, SocialAccount } from '../../models/index.js';
 import { recordActivity } from '../activity/activity.service.js';
 import { reviewDecided, reviewRequested } from '../notifications/notifications.service.js';
 import { hiddenMediaIds, mediaView } from '../media/media.service.js';
@@ -126,7 +128,8 @@ const withPeople = (query) =>
  * A draft the member may see. Unknown ids, other workspaces' drafts and drafts that target an
  * account the member cannot use all get the same 404, so nothing about them can be probed.
  */
-async function load(workspace, membership, packageId) {
+/** The draft, if the member may see it; otherwise 404 (same as a missing one). */
+export async function load(workspace, membership, packageId) {
   const pkg = mongoose.isValidObjectId(packageId)
     ? await withPeople(ContentPackage.findOne({ _id: packageId, workspace: workspace._id }))
     : null;
@@ -276,6 +279,7 @@ export async function updateDraft(workspace, membership, actor, packageId, body,
 export async function deleteDraft(workspace, membership, actor, packageId, context) {
   const pkg = await load(workspace, membership, packageId);
   await ContentPackage.deleteOne({ _id: pkg._id, workspace: workspace._id });
+  await DraftComment.deleteMany({ workspace: workspace._id, draft: pkg._id });
   await recordActivity({
     workspace,
     actor,
@@ -385,6 +389,21 @@ export async function withdrawReview(workspace, membership, actor, packageId, co
   const pkg = await load(workspace, membership, packageId);
   if (!pkg.review) {
     throw conflict('This draft is not in review.', { reason: 'NOT_IN_REVIEW' });
+  }
+  // Only the person who sent it, or someone who may approve, takes a draft out of review; an
+  // approval is ended by editing the draft, not by withdrawing it.
+  const reviewer = memberCan(membership.role, PERMISSIONS.CONTENT_PUBLISH, workspace);
+  const sender =
+    String(pkg.review.requestedBy?._id ?? pkg.review.requestedBy) === String(actor._id);
+  if (!reviewer && !sender) {
+    throw forbidden(
+      'Only the person who sent this draft for review, an owner or an admin can take it out of review.',
+    );
+  }
+  if (pkg.review.state === REVIEW_STATES.APPROVED && !reviewer) {
+    throw conflict('This draft is already approved. Edit it to send it for review again.', {
+      reason: 'ALREADY_APPROVED',
+    });
   }
   await ContentPackage.updateOne(
     { _id: pkg._id, workspace: workspace._id },

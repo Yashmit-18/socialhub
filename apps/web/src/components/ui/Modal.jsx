@@ -82,7 +82,7 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative flex max-h-[calc(100dvh-2rem)] w-full animate-scale-in flex-col rounded-2xl border border-slate-200 bg-white shadow-pop focus:outline-none dark:border-white/10 dark:bg-slate-900 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_30px_80px_-20px_rgb(0_0_0/0.8)]',
+          'relative flex max-h-[calc(100dvh-2rem)] w-full animate-scale-in flex-col rounded-2xl border border-slate-200 bg-white shadow-pop focus:outline-none dark:border-white/10 dark:bg-surface-dark-raised dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_30px_80px_-20px_rgb(0_0_0/0.8)]',
           WIDTHS[size],
         )}
       >

@@ -51,7 +51,7 @@ import {
   SharingTask,
 } from '../../models/index.js';
 import { recordActivity } from '../activity/activity.service.js';
-import { jobIsVisible } from '../contentPackages/contentAccess.js';
+import { hiddenJobIds, jobIsVisible } from '../contentPackages/contentAccess.js';
 import { nextShareAllowedAt } from './directory.service.js';
 
 const id = (v) => String(v?._id ?? v);
@@ -285,6 +285,24 @@ export async function createShare(workspace, actor, body, context, { now = new D
   return { share: shareView(share, counts), created, skipped: [...skipped, ...raced] };
 }
 
+/**
+ * Shares made from posts the member may not see (contentAccess.js): their text, Page and post
+ * link stay hidden, like the post itself. Empty for members who see every account.
+ */
+export async function hiddenShareIds(workspace, membership) {
+  if (!membership) return [];
+  const jobs = await hiddenJobIds(workspace, membership);
+  if (jobs.length === 0) return [];
+  return GroupShare.distinct('_id', { workspace: workspace._id, publishJob: { $in: jobs } });
+}
+
+/** 404 for a task whose share is hidden from the member (same answer as a missing task). */
+export async function assertTaskVisible(workspace, membership, task) {
+  const hidden = await hiddenShareIds(workspace, membership);
+  const shareId = id(task.share);
+  if (hidden.some((h) => id(h) === shareId)) throw notFound('Task not found');
+}
+
 export async function findShare(workspace, shareId) {
   const share = mongoose.isValidObjectId(shareId)
     ? await GroupShare.findOne({ _id: shareId, workspace: workspace._id }).populate(
@@ -309,8 +327,9 @@ export async function addShareGroups(workspace, actor, shareId, body, { now = ne
   return { share: shareView(share, counts), created, skipped: [...skipped, ...raced] };
 }
 
-export async function listShares(workspace, { page, limit }) {
-  const filter = { workspace: workspace._id };
+export async function listShares(workspace, { page, limit }, membership) {
+  const hidden = await hiddenShareIds(workspace, membership);
+  const filter = { workspace: workspace._id, ...(hidden.length ? { _id: { $nin: hidden } } : {}) };
   const [shares, total] = await Promise.all([
     GroupShare.find(filter)
       .sort({ _id: -1 })
@@ -329,8 +348,10 @@ export async function listShares(workspace, { page, limit }) {
   };
 }
 
-export async function shareDetail(workspace, shareId, { now = new Date() } = {}) {
+export async function shareDetail(workspace, shareId, { now = new Date(), membership } = {}) {
   const share = await findShare(workspace, shareId);
+  const hidden = await hiddenShareIds(workspace, membership);
+  if (hidden.some((h) => id(h) === id(share))) throw notFound('Share not found');
   const tasks = await SharingTask.find({ share: share._id }).populate(TASK_POPULATE);
   tasks.sort((a, b) =>
     (a.group?.name ?? '').localeCompare(b.group?.name ?? '', undefined, { sensitivity: 'base' }),
@@ -376,12 +397,20 @@ export async function deleteShare(workspace, actor, shareId, context) {
  * Sharing tasks, open ones oldest first and finished ones newest first. `counts` gives the
  * status totals for the same assignee/share/group filter (for the queue's tabs).
  */
-export async function listTasks(workspace, user, query, { now = new Date() } = {}) {
+export async function listTasks(workspace, user, query, { now = new Date(), membership } = {}) {
   const scope = { workspace: workspace._id };
+  const hidden = await hiddenShareIds(workspace, membership);
   if (query.assignee === 'me') scope.assignee = user._id;
   else if (query.assignee === 'unassigned') scope.assignee = null;
   else if (query.assignee === 'available') scope.assignee = { $in: [user._id, null] };
   if (query.shareId) scope.share = new mongoose.Types.ObjectId(query.shareId);
+  if (hidden.length) {
+    scope.share = scope.share
+      ? hidden.some((h) => id(h) === id(scope.share))
+        ? { $in: [] }
+        : scope.share
+      : { $nin: hidden };
+  }
   if (query.groupId) scope.group = new mongoose.Types.ObjectId(query.groupId);
   const filter = query.status === 'ALL' ? scope : { ...scope, status: query.status };
 
@@ -441,6 +470,7 @@ export async function updateTask(workspace, membership, actor, taskId, body, con
     ? await SharingTask.findOne({ _id: taskId, workspace: workspace._id })
     : null;
   if (!task) throw notFound('Task not found');
+  await assertTaskVisible(workspace, membership, task);
 
   const manager = hasPermission(membership.role, PERMISSIONS.GROUPS_MANAGE);
   const me = id(actor);

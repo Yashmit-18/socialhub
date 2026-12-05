@@ -54,7 +54,7 @@ const STATUS_DOT = {
 function HealthCell({ icon: Icon, label, state }) {
   const [tone, words] = state;
   return (
-    <div className="bg-white px-4 py-4 sm:px-5 dark:bg-slate-900">
+    <div className="bg-white px-4 py-4 sm:px-5 dark:bg-surface-dark">
       <p className="flex items-center gap-2 text-[13px] leading-5 font-medium text-slate-600 dark:text-slate-400">
         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
         {label}

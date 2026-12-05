@@ -6,6 +6,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   updateProfileSchema,
+  emailPreferencesSchema,
 } from '@socialhub/shared';
 import { config } from '../../config/env.js';
 import { authenticate, requireClientHeader } from '../../middleware/authenticate.js';
@@ -106,6 +107,14 @@ export function usersRouter({ sensitiveLimiter = passThrough } = {}) {
   router.patch('/me', validate({ body: updateProfileSchema }), async (req, res) => {
     res.json({ user: await auth.updateProfile(req.user, req.valid.body) });
   });
+
+  router.patch(
+    '/me/email-preferences',
+    validate({ body: emailPreferencesSchema }),
+    async (req, res) => {
+      res.json({ user: await auth.updateEmailPreferences(req.user, req.valid.body) });
+    },
+  );
 
   router.post(
     '/me/password',

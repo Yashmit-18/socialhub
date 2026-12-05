@@ -221,8 +221,8 @@ export function HeroDashboard() {
             <RefreshCw className="h-4 w-4" />
           </span>
         }
-        title="Instagram token refreshed"
-        detail="@bloom.bakes · daily sync"
+        title="Page connection checked"
+        detail="Bloom Bakery · daily sync"
       />
       <FloatingChip
         className="-top-6 -right-3 xl:-right-12"

@@ -14,6 +14,8 @@ export const NOTIFICATION_TYPES = Object.freeze({
   REVIEW_CHANGES_REQUESTED: 'REVIEW_CHANGES_REQUESTED',
   /** The person's post could not be posted to one or more accounts. */
   POST_FAILED: 'POST_FAILED',
+  /** A teammate commented on a draft the person wrote, sent, reviewed or commented on. */
+  COMMENT_ADDED: 'COMMENT_ADDED',
 });
 
 export const NOTIFICATION_KEEP_DAYS = 60;
@@ -35,3 +37,37 @@ export const markNotificationsReadSchema = z
   .refine((body) => body.all === true || (body.ids?.length ?? 0) > 0, {
     error: 'Name the notifications to mark, or send all: true',
   });
+
+/**
+ * Emails that copy some notifications. Each person turns each kind on or off on their account
+ * page; both are on until they do. Failed posts are told in the app only.
+ */
+export const EMAIL_PREFERENCE_KEYS = Object.freeze({ REVIEWS: 'reviews', COMMENTS: 'comments' });
+
+export const EMAIL_KIND_BY_NOTIFICATION = Object.freeze({
+  [NOTIFICATION_TYPES.REVIEW_REQUESTED]: EMAIL_PREFERENCE_KEYS.REVIEWS,
+  [NOTIFICATION_TYPES.REVIEW_APPROVED]: EMAIL_PREFERENCE_KEYS.REVIEWS,
+  [NOTIFICATION_TYPES.REVIEW_CHANGES_REQUESTED]: EMAIL_PREFERENCE_KEYS.REVIEWS,
+  [NOTIFICATION_TYPES.COMMENT_ADDED]: EMAIL_PREFERENCE_KEYS.COMMENTS,
+});
+
+export const emailPreferencesSchema = z
+  .strictObject({
+    reviews: z.boolean().optional(),
+    comments: z.boolean().optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, { error: 'Nothing to change' });
+
+/* ---------------------------------------------------------------- draft comments */
+
+export const DRAFT_COMMENT_MAX = 2000;
+/** A draft holds at most this many comments; more are refused. */
+export const DRAFT_COMMENTS_PER_DRAFT_MAX = 500;
+
+export const draftCommentInputSchema = z.strictObject({
+  body: z
+    .string()
+    .trim()
+    .min(1, { error: 'Write a comment first' })
+    .max(DRAFT_COMMENT_MAX, { error: `Comments can be up to ${DRAFT_COMMENT_MAX} characters` }),
+});

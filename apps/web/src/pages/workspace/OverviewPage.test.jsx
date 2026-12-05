@@ -156,8 +156,8 @@ describe('Home: greeting and quick actions', () => {
     const actions = await quickActions();
     expect(actions.getAllByRole('link').map((l) => l.textContent)).toEqual([
       expect.stringContaining('Scheduled posts'),
-      expect.stringContaining('Insights'),
-      expect.stringContaining('Groups'),
+      expect.stringContaining('Analytics'),
+      expect.stringContaining('Group sharing'),
     ]);
     expect(screen.queryByRole('link', { name: /Create post/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Connect a Page/ })).toBeNull();

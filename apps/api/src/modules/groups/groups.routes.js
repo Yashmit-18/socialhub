@@ -151,7 +151,7 @@ export function mountGroupRoutes(scoped) {
     read,
     validate({ query: groupShareQuerySchema }),
     async (req, res) => {
-      res.json(await sharing.listShares(req.workspace, req.valid.query));
+      res.json(await sharing.listShares(req.workspace, req.valid.query, req.membership));
     },
   );
   scoped.post(
@@ -187,7 +187,11 @@ export function mountGroupRoutes(scoped) {
     read,
     validate({ params: params('shareId') }),
     async (req, res) => {
-      res.json(await sharing.shareDetail(req.workspace, req.valid.params.shareId));
+      res.json(
+        await sharing.shareDetail(req.workspace, req.valid.params.shareId, {
+          membership: req.membership,
+        }),
+      );
     },
   );
   scoped.patch(
@@ -236,7 +240,11 @@ export function mountGroupRoutes(scoped) {
     read,
     validate({ query: sharingTaskQuerySchema }),
     async (req, res) => {
-      res.json(await sharing.listTasks(req.workspace, req.user, req.valid.query));
+      res.json(
+        await sharing.listTasks(req.workspace, req.user, req.valid.query, {
+          membership: req.membership,
+        }),
+      );
     },
   );
   scoped.patch(

@@ -1,5 +1,12 @@
 import { NOTIFICATION_TYPES } from '@socialhub/shared';
-import { Bell, CheckCheck, CircleAlert, ClipboardCheck, MessageSquareText } from 'lucide-react';
+import {
+  Bell,
+  CheckCheck,
+  CircleAlert,
+  ClipboardCheck,
+  MessageSquareText,
+  MessagesSquare,
+} from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Menu } from '../../components/ui/Menu.jsx';
 import { cn, timeAgo } from '../../lib/utils.js';
@@ -20,6 +27,7 @@ const ICONS = {
     tone: 'text-violet-600 dark:text-violet-400',
   },
   [T.POST_FAILED]: { icon: CircleAlert, tone: 'text-rose-600 dark:text-rose-400' },
+  [T.COMMENT_ADDED]: { icon: MessagesSquare, tone: 'text-sky-600 dark:text-sky-400' },
 };
 
 function Item({ notification: n, onOpen }) {
@@ -52,14 +60,20 @@ function Item({ notification: n, onOpen }) {
         )}
         {n.message && (
           <span className="mt-0.5 line-clamp-2 block text-xs text-slate-600 dark:text-slate-400">
-            {n.type === T.REVIEW_REQUESTED ? 'Note: ' : 'Comment: '}
+            {n.type === T.REVIEW_REQUESTED
+              ? 'Note: '
+              : n.type === T.COMMENT_ADDED
+                ? ''
+                : 'Comment: '}
             {n.message}
           </span>
         )}
         <span className="mt-1 block text-[11px] text-muted">{timeAgo(n.createdAt)}</span>
       </span>
       {!n.read && (
-        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Unread" />
+        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500">
+          <span className="sr-only">Unread</span>
+        </span>
       )}
     </button>
   );
@@ -90,7 +104,7 @@ export function NotificationBell({ workspace }) {
           <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
           {unread > 0 && (
             <span
-              className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-white dark:ring-slate-950"
+              className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-white dark:ring-canvas-dark"
               aria-hidden="true"
             >
               {unreadLabel(unread)}
@@ -121,7 +135,7 @@ export function NotificationBell({ workspace }) {
             </p>
           ) : items.length === 0 ? (
             <p className="px-2.5 py-6 text-center text-sm text-muted">
-              Nothing new. Reviews and posts that fail show up here.
+              Nothing new. Reviews, comments and posts that fail show up here.
             </p>
           ) : (
             <div className="max-h-[min(26rem,calc(100dvh-7rem))] space-y-0.5 overflow-y-auto">

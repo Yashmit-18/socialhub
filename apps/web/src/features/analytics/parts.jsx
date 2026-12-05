@@ -42,7 +42,7 @@ export function Figure({ label, value, hint, emphasis }) {
   return (
     <StatTile
       variant="cell"
-      className="bg-slate-50 dark:bg-slate-900"
+      className="bg-slate-50 dark:bg-surface-dark"
       label={label}
       value={value === UNAVAILABLE ? null : value}
       unknown={UNAVAILABLE}

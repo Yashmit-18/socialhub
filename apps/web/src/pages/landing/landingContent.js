@@ -82,7 +82,7 @@ export const STATS = [
     value: 2,
     suffix: '',
     label: 'Official Meta login flows supported',
-    note: 'Facebook & Instagram',
+    note: 'Facebook live, Instagram in testing',
   },
 ];
 
@@ -117,7 +117,7 @@ export const FEATURES = [
   {
     icon: Plug,
     title: 'Connect with official Meta login',
-    body: 'Facebook Login for Business finds every Page a person manages plus the Instagram accounts linked to them. Instagram Login connects Business or Creator accounts directly, no Page needed.',
+    body: 'Facebook Login for Business finds every Page a person manages plus the Instagram accounts linked to them. Instagram Login, for Business or Creator accounts without a Page, is built and in testing with Meta.',
     where: 'Social accounts › Logins',
     size: 'tall',
   },
@@ -386,7 +386,7 @@ export const META_FACTS = [
   },
   {
     title: 'Instagram tokens',
-    body: 'Last 60 days and can be refreshed once they are at least 24 hours old. SocialHub’s daily sync refreshes them.',
+    body: 'Last 60 days and can be refreshed once they are at least 24 hours old. SocialHub is built to refresh them in its daily sync (in testing with Meta).',
   },
   {
     title: 'Professional accounts only',
@@ -466,7 +466,7 @@ export const FAQ = [
   },
   {
     q: 'Which accounts can I connect?',
-    a: 'Facebook Pages the signed-in person can work on, the Instagram professional accounts linked to them, and Instagram Business or Creator accounts on their own through Instagram Login. Meta does not allow personal Instagram accounts or personal Facebook profiles in either flow.',
+    a: 'Facebook Pages the signed-in person can work on. Instagram professional accounts (linked to a Page, or on their own through Instagram Login) are built and in testing with Meta, and open up once that testing is done. Meta does not allow personal Instagram accounts or personal Facebook profiles in either flow.',
   },
   {
     q: 'Can SocialHub publish or schedule posts today?',
@@ -474,7 +474,7 @@ export const FAQ = [
   },
   {
     q: 'What happens when a connection expires?',
-    a: 'The account is flagged as needing attention with the fix next to it, usually “Reconnect”. A daily sync re-checks every login and refreshes Instagram tokens before they lapse.',
+    a: 'The account is flagged as needing attention with the fix next to it, usually “Reconnect”. A daily sync re-checks every login, so problems show up before a post is due.',
   },
   {
     q: 'Can a teammate only see certain clients?',

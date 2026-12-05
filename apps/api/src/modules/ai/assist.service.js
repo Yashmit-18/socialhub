@@ -26,7 +26,7 @@ import {
 } from '../../integrations/ai/cloudflare.js';
 import { requireStorage } from '../../storage/index.js';
 import { createMediaFromBytes, mediaView } from '../media/media.service.js';
-import { TASK_POPULATE, taskView } from '../groups/sharing.service.js';
+import { TASK_POPULATE, assertTaskVisible, taskView } from '../groups/sharing.service.js';
 import { assertAiOn, keyOf, providerFailure, recordExecution } from './ai.service.js';
 
 /**
@@ -416,6 +416,7 @@ export async function writeGroupVersion(workspace, membership, actor, taskId) {
       ])
     : null;
   if (!task) throw notFound('Task not found');
+  await assertTaskVisible(workspace, membership, task);
   const manager = hasPermission(membership.role, PERMISSIONS.GROUPS_MANAGE);
   if (!manager && task.assignee && String(task.assignee) !== String(actor._id)) {
     throw forbidden('This task is assigned to someone else.');

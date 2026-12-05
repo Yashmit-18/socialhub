@@ -136,7 +136,7 @@ export function CommandPalette({ sections, workspace, isDark, onToggleTheme, onC
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative w-full max-w-xl animate-scale-in overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-pop backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/95 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_30px_80px_-20px_rgb(0_0_0/0.8)]"
+        className="relative w-full max-w-xl animate-scale-in overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-pop backdrop-blur-xl dark:border-white/10 dark:bg-surface-dark-raised/95 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_30px_80px_-20px_rgb(0_0_0/0.8)]"
       >
         <h2 id={titleId} className="sr-only">
           Search and jump to

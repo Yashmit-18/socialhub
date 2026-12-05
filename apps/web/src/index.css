@@ -46,11 +46,23 @@
   --color-canvas: oklch(0.973 0.008 277);
   --color-ink: oklch(0.215 0.06 277);
   --color-ink-dark: oklch(0.13 0.024 277);
+  /*
+   * Dark theme layers, darkest to lightest: sidebar (ink-dark), page (canvas-dark), cards
+   * (surface-dark), raised parts inside cards (surface-dark-raised). Each step is far enough
+   * apart to read as a layer without borders doing all the work.
+   */
+  --color-canvas-dark: oklch(0.168 0.024 277);
+  --color-surface-dark: oklch(0.218 0.028 277);
+  --color-surface-dark-raised: oklch(0.255 0.03 277);
 
   --shadow-card: 0 1px 2px rgb(30 27 75 / 0.05), 0 1px 3px rgb(30 27 75 / 0.04);
   --shadow-lift: 0 1px 2px rgb(30 27 75 / 0.06), 0 8px 20px -6px rgb(30 27 75 / 0.14);
   --shadow-pop: 0 2px 6px rgb(30 27 75 / 0.07), 0 24px 56px -16px rgb(30 27 75 / 0.32);
   --shadow-glow: 0 1px 2px rgb(30 27 75 / 0.08);
+  /* Dark cards: a faint top light and a shadow that reads on a dark page. */
+  --shadow-card-dark:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.045), 0 1px 2px rgb(0 0 0 / 0.35),
+    0 8px 24px -12px rgb(0 0 0 / 0.5);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
@@ -203,7 +215,7 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-canvas text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+    @apply bg-canvas text-slate-900 dark:bg-canvas-dark dark:text-slate-100;
     letter-spacing: -0.006em;
     font-feature-settings: 'cv11', 'ss01', 'ss03';
   }
@@ -243,12 +255,12 @@
 /* ---------- Surfaces ---------- */
 
 @utility surface {
-  @apply rounded-xl border border-slate-200 bg-white shadow-card dark:border-white/[0.08] dark:bg-slate-900 dark:shadow-none;
+  @apply rounded-xl border border-slate-200 bg-white shadow-card dark:border-white/[0.09] dark:bg-surface-dark dark:shadow-card-dark;
 }
 
 /* A surface that reacts to the pointer: for cards that are links. */
 @utility surface-hover {
-  @apply transition-[box-shadow,border-color] duration-200 hover:border-slate-300 hover:shadow-lift dark:hover:border-white/[0.16];
+  @apply transition-[box-shadow,border-color,background-color] duration-200 hover:border-slate-300 hover:shadow-lift dark:hover:border-white/[0.16] dark:hover:bg-surface-dark-raised;
 }
 
 @utility text-muted {

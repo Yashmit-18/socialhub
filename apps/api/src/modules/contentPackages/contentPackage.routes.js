@@ -4,6 +4,7 @@ import {
   contentPackageInputSchema,
   contentPackageQuerySchema,
   contentPackageUpdateSchema,
+  draftCommentInputSchema,
   objectIdSchema,
   reviewDecisionSchema,
   reviewRequestSchema,
@@ -12,8 +13,10 @@ import { clientContext } from '../../middleware/requestContext.js';
 import { validate } from '../../middleware/validate.js';
 import { requirePermission } from '../../middleware/workspaceAccess.js';
 import * as drafts from './contentPackage.service.js';
+import * as comments from './draftComments.service.js';
 
 const packageParams = z.object({ packageId: objectIdSchema });
+const commentParams = z.object({ packageId: objectIdSchema, commentId: objectIdSchema });
 
 /** Composer drafts, mounted on the workspace router (membership is already enforced). */
 export function mountContentPackageRoutes(scoped) {
@@ -141,6 +144,59 @@ export function mountContentPackageRoutes(scoped) {
         req.user,
         req.valid.params.packageId,
         clientContext(req),
+      );
+      res.status(204).end();
+    },
+  );
+
+  /* ------------------------------------------------------------ comments */
+
+  scoped.get(
+    '/content-packages/:packageId/comments',
+    read,
+    validate({ params: packageParams }),
+    async (req, res) => {
+      res.json(
+        await comments.listComments(
+          req.workspace,
+          req.membership,
+          req.user,
+          req.valid.params.packageId,
+        ),
+      );
+    },
+  );
+
+  scoped.post(
+    '/content-packages/:packageId/comments',
+    write,
+    validate({ params: packageParams, body: draftCommentInputSchema }),
+    async (req, res) => {
+      res
+        .status(201)
+        .json(
+          await comments.addComment(
+            req.workspace,
+            req.membership,
+            req.user,
+            req.valid.params.packageId,
+            req.valid.body,
+          ),
+        );
+    },
+  );
+
+  scoped.delete(
+    '/content-packages/:packageId/comments/:commentId',
+    write,
+    validate({ params: commentParams }),
+    async (req, res) => {
+      await comments.deleteComment(
+        req.workspace,
+        req.membership,
+        req.user,
+        req.valid.params.packageId,
+        req.valid.params.commentId,
       );
       res.status(204).end();
     },

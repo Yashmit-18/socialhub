@@ -63,6 +63,8 @@ export function notificationText(n) {
         : `${who(n, 'A reviewer')} approved your post`;
     case T.REVIEW_CHANGES_REQUESTED:
       return `${who(n, 'A reviewer')} asked for changes to your post`;
+    case T.COMMENT_ADDED:
+      return `${who(n, 'A teammate')} commented on a post`;
     case T.POST_FAILED: {
       const accounts = n.failed === 1 ? '1 account' : `${n.failed} accounts`;
       const base = n.published

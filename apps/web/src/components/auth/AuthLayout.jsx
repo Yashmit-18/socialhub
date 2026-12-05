@@ -106,7 +106,7 @@ export function AuthLayout({ title, subtitle, children, footer, pageTitle }) {
 
         <main className="flex flex-1 flex-col items-center justify-start px-4 pt-6 pb-8 sm:justify-center sm:px-8 lg:py-10 [@media(max-height:780px)]:lg:py-5">
           <div className="w-full max-w-md">
-            <div className="relative animate-scale-in overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(30_27_75/0.05),0_28px_56px_-28px_rgb(49_46_129/0.3)] dark:border-white/10 dark:bg-slate-900 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_30px_80px_-20px_rgb(0_0_0/0.8)]">
+            <div className="relative animate-scale-in overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(30_27_75/0.05),0_28px_56px_-28px_rgb(49_46_129/0.3)] dark:border-white/10 dark:bg-surface-dark dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_30px_80px_-20px_rgb(0_0_0/0.8)]">
               <span
                 aria-hidden="true"
                 className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-500 via-violet-500 to-pink-500"

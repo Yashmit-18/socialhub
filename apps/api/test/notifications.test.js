@@ -131,6 +131,19 @@ describe('review notifications', () => {
   });
 });
 
+describe('decisions and access', () => {
+  it('does not tell a writer who lost access to the draft', async () => {
+    const draft = await createDraft(team.editor.token, ws, { accounts: [pages[0]] });
+    await sendForReview(team.editor.token, draft.id);
+    await Membership.updateOne(
+      { _id: team.editor.membershipId },
+      { $set: { accountAccess: { mode: 'SELECTED', socialAccounts: [] } } },
+    );
+    await decide(team.owner.token, draft.id, { decision: 'APPROVE', version: draft.version });
+    expect(await Notification.countDocuments({ user: team.editor.user.id })).toBe(0);
+  });
+});
+
 describe('failed posts', () => {
   it('tells the post creator how many accounts failed', async () => {
     const failing = await seedSocialAccounts(ws, team.owner.user.id, {

@@ -39,7 +39,7 @@ export function BulkActionsBar({ jobs, selected, onSelect, onMove, onCancel }) {
         <input
           ref={boxRef}
           type="checkbox"
-          className="h-4 w-4 rounded border-slate-300 accent-brand-600"
+          className="checkbox h-4 w-4"
           checked={all}
           onChange={() => onSelect(all ? new Set() : new Set(jobs.map((job) => job.id)))}
         />

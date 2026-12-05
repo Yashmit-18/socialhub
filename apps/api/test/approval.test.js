@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ActivityLog, Membership, PublishJob } from '../src/models/index.js';
 import { setPublishingSettingsForTests } from '../src/modules/publishing/publishing.settings.js';
 import { setPublishQueueForTests } from '../src/queue/publishQueue.js';
-import { as, seedSocialAccounts, seedTeam } from './helpers.js';
+import { addMember, as, seedSocialAccounts, seedTeam } from './helpers.js';
 import { createDraft, createTestQueue, giveTokens, publish } from './publishFixtures.js';
 
 /**
@@ -195,5 +195,25 @@ describe('reviewing a draft', () => {
     const withdrawn = await as(team.editor.token).delete(draftUrl(draft.id, '/review'));
     expect(withdrawn.body.contentPackage.review).toBeNull();
     expect((await as(team.editor.token).delete(draftUrl(draft.id, '/review'))).status).toBe(409);
+  });
+
+  it('only the sender or a reviewer takes a draft out of review; approvals are not withdrawn', async () => {
+    const other = await addMember(ws, team.owner.token, 'EDITOR', {
+      name: 'Other Editor',
+    });
+    await Membership.updateOne(
+      { _id: other.membershipId },
+      { $set: { accountAccess: { mode: 'ALL', socialAccounts: [] } } },
+    );
+    const draft = await createDraft(team.editor.token, ws, { accounts: pages });
+    await requestReview(team.editor.token, draft.id);
+    expect((await as(other.token).delete(draftUrl(draft.id, '/review'))).status).toBe(403);
+
+    await decide(team.owner.token, draft.id, { decision: 'APPROVE', version: draft.version });
+    const res = await as(team.editor.token).delete(draftUrl(draft.id, '/review'));
+    expect(res.status).toBe(409);
+    expect((await getDraft(team.owner.token, draft.id)).review.state).toBe('APPROVED');
+    // A reviewer may still clear it.
+    expect((await as(team.owner.token).delete(draftUrl(draft.id, '/review'))).status).toBe(200);
   });
 });

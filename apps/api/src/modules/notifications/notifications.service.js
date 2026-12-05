@@ -1,11 +1,21 @@
 import {
+  EMAIL_KIND_BY_NOTIFICATION,
   NOTIFICATION_TYPES,
   NOTIFICATION_UNREAD_MAX,
   PERMISSIONS,
   memberCan,
 } from '@socialhub/shared';
+import { config } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
-import { ContentPackage, Membership, Notification, PublishJob } from '../../models/index.js';
+import { sendNotificationEmail } from '../../lib/mailer.js';
+import {
+  ContentPackage,
+  Membership,
+  Notification,
+  PublishJob,
+  User,
+  Workspace,
+} from '../../models/index.js';
 import {
   hiddenJobIds,
   restrictedAccountIds,
@@ -43,10 +53,97 @@ export async function notify({ workspace, recipients, type, actor, ...fields }) 
         ...fields,
       })),
     );
+    const emailKind = EMAIL_KIND_BY_NOTIFICATION[type];
+    if (emailKind) {
+      // Sent in the background: a slow mail server never holds up the action itself.
+      emailCopies({ workspace, users, type, actor, fields, emailKind }).catch((err) =>
+        logger.warn({ err, type }, 'Could not send notification emails'),
+      );
+    }
     return users.length;
   } catch (err) {
     logger.warn({ err, type }, 'Could not write a notification');
     return 0;
+  }
+}
+
+function emailContent(type, actorName, fields) {
+  const who = actorName || 'A teammate';
+  const caption = { label: 'Post', text: fields.preview };
+  switch (type) {
+    case T.REVIEW_REQUESTED:
+      return {
+        subject: `${who} sent a post for your review`,
+        quotes: [caption, { label: `Note from ${who}`, text: fields.message }],
+        ctaLabel: 'Review the post',
+      };
+    case T.REVIEW_APPROVED:
+      return {
+        subject: fields.viaPublish
+          ? `${who} approved and published your post`
+          : `${who} approved your post`,
+        quotes: [caption, { label: 'Comment', text: fields.message }],
+        ctaLabel: 'Open the post',
+      };
+    case T.REVIEW_CHANGES_REQUESTED:
+      return {
+        subject: `${who} asked for changes to your post`,
+        quotes: [caption, { label: `What ${who} asked for`, text: fields.message }],
+        ctaLabel: 'Make the changes',
+      };
+    case T.COMMENT_ADDED:
+      return {
+        subject: `${who} commented on a post`,
+        quotes: [caption, { label: `${who} wrote`, text: fields.message }],
+        ctaLabel: 'Reply',
+      };
+    default:
+      return null;
+  }
+}
+
+/** Email copies for the people who keep that kind of email on (EMAIL_PREFERENCE_KEYS). */
+async function emailCopies({ workspace, users, type, actor, fields, emailKind }) {
+  const ws =
+    workspace.slug && workspace.name
+      ? workspace
+      : await Workspace.findById(workspace._id ?? workspace)
+          .select('name slug')
+          .lean();
+  if (!ws || !fields.draft) return;
+  const content = emailContent(type, actor?.name, fields);
+  if (!content) return;
+  const people = await User.find({ _id: { $in: users }, status: 'ACTIVE' })
+    .select('email emailNotifications')
+    .lean();
+  const url = `${config.appUrl}/w/${ws.slug}/compose?draft=${idOf(fields.draft)}`;
+  for (const person of people) {
+    if (person.emailNotifications?.[emailKind] === false) continue;
+    await sendNotificationEmail({
+      to: person.email,
+      subject: `${content.subject} · ${ws.name}`,
+      heading: content.subject,
+      lines: [`In ${ws.name} on SocialHub.`],
+      quotes: content.quotes,
+      ctaLabel: content.ctaLabel,
+      url,
+      settingsUrl: `${config.appUrl}/account`,
+      kind: `notification_${type.toLowerCase()}`,
+    }).catch((err) => logger.warn({ err, type }, 'A notification email was not sent'));
+  }
+}
+
+async function canSeeDraft(workspace, userId, pkg) {
+  try {
+    const member = await Membership.findOne({
+      workspace: workspace._id ?? workspace,
+      user: userId?._id ?? userId,
+    }).select('user role accountAccess workspace');
+    if (!member) return false;
+    return targetsAreVisible(await restrictedAccountIds(member), pkg.targetAccounts ?? []);
+  } catch (err) {
+    logger.warn({ err }, 'Could not check who may see a draft');
+    return false;
   }
 }
 
@@ -84,6 +181,9 @@ export async function reviewRequested(workspace, actor, pkg, note) {
 export async function reviewDecided(workspace, actor, pkg, { approve, comment, viaPublish }) {
   const author = pkg.review?.requestedBy;
   if (!author) return;
+  // The writer may have lost access to the draft's accounts since sending it: then they hear
+  // nothing (no caption in an email or the bell).
+  if (!(await canSeeDraft(workspace, author, pkg))) return;
   await notify({
     workspace,
     recipients: [author],

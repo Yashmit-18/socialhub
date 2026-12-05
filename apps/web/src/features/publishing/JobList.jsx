@@ -92,7 +92,7 @@ function JobRow({ job, onOpen, onReschedule, timeZone, selected, onToggle }) {
           <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
-              className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 accent-brand-600"
+              className="checkbox mt-1 h-4 w-4 shrink-0"
               checked={Boolean(selected)}
               onChange={() => onToggle(job.id)}
               aria-label={`Select${caption ? `: ${caption}` : ' this post'}`}

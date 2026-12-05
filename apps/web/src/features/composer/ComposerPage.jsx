@@ -32,6 +32,7 @@ import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { useSocialAccounts } from '../../lib/queries.js';
 import { cn } from '../../lib/utils.js';
 import { ComposerPublishDialog } from '../publishing/ComposerPublishDialog.jsx';
+import { DraftComments } from '../comments/DraftComments.jsx';
 import { useDraftReview } from '../review/api.js';
 import { ReviewBanner, SendForReviewDialog } from '../review/ReviewPanel.jsx';
 import { Callout } from '../../components/ui/Callout.jsx';
@@ -821,6 +822,14 @@ function Composer() {
               quiet={!contentPresent}
             />
           </div>
+          {server.draft && (
+            <DraftComments
+              workspaceId={workspace.id}
+              draftId={server.draft.id}
+              userId={user.id}
+              canWrite
+            />
+          )}
         </div>
       </div>
 

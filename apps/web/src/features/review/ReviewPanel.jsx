@@ -197,7 +197,7 @@ export function ReviewBanner({ workspaceId, draft, review, onChange, dirty, canR
                 </Button>
               </>
             )}
-            {(mine || !canReview) && open && (
+            {mine && open && (
               <Button size="sm" variant="ghost" loading={withdraw.isPending} onClick={takeBack}>
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Take out of review

@@ -28,6 +28,17 @@ const userSchema = new mongoose.Schema(
      */
     platformRole: { type: String, enum: Object.values(PLATFORM_ROLES) },
     suspension: { type: suspensionSchema, select: false, default: undefined },
+    /** Which notification emails the person gets (EMAIL_PREFERENCE_KEYS). Both on by default. */
+    emailNotifications: {
+      type: new mongoose.Schema(
+        {
+          reviews: { type: Boolean, default: true },
+          comments: { type: Boolean, default: true },
+        },
+        { _id: false },
+      ),
+      default: () => ({}),
+    },
     passwordReset: {
       type: new mongoose.Schema(
         { tokenHash: { type: String, required: true }, expiresAt: { type: Date, required: true } },

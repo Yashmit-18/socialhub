@@ -72,4 +72,38 @@ describe('Account settings', () => {
     await userEvent.clear(field);
     expect(screen.getAllByText('Ada Lovelace').length).toBeGreaterThan(0);
   });
+
+  it('turns notification emails on and off', async () => {
+    const mock = setup();
+    let prefs = { reviews: true, comments: true };
+    const routes = {
+      'PATCH /users/me/email-preferences': ({ init }) => {
+        prefs = { ...prefs, ...JSON.parse(init.body) };
+        return jsonResponse(200, { user: { ...user, emailNotifications: prefs } });
+      },
+    };
+    const original = mock.fn.getMockImplementation();
+    mock.fn.mockImplementation(async (input, init = {}) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost');
+      const key = `${(init.method ?? 'GET').toUpperCase()} ${url.pathname.replace(/^\/api\/v1/, '')}`;
+      if (routes[key]) {
+        mock.calls.push({ key, url, init });
+        return routes[key]({ init });
+      }
+      return original(input, init);
+    });
+    renderApp('/account');
+
+    const comments = await screen.findByRole('checkbox', { name: /^Comments/ });
+    expect(comments).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^Reviews/ })).toBeChecked();
+    await userEvent.click(comments);
+    await waitFor(() => expect(comments).not.toBeChecked());
+    expect(
+      mock.calls
+        .filter((c) => c.key === 'PATCH /users/me/email-preferences')
+        .map((c) => JSON.parse(c.init.body)),
+    ).toEqual([{ comments: false }]);
+    expect(screen.getByRole('checkbox', { name: /^Reviews/ })).toBeChecked();
+  });
 });

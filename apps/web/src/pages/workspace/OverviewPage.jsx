@@ -109,7 +109,7 @@ export default function OverviewPage() {
       to: `${base}/analytics`,
       icon: BarChart3,
       tone: 'teal',
-      title: 'Insights',
+      title: 'Analytics',
       text: 'Views, likes and followers',
     },
     canRead && {
@@ -117,7 +117,7 @@ export default function OverviewPage() {
       to: `${base}/groups`,
       icon: Megaphone,
       tone: 'pink',
-      title: 'Groups',
+      title: 'Group sharing',
       text: 'Share in your groups',
     },
     canManage && {

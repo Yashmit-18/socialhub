@@ -91,7 +91,12 @@ export function FollowersCard({ followers, accounts, loading, emptyAction, class
       ) : (
         <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
           <p
-            className="text-4xl font-semibold tracking-tight tabular-nums text-slate-900 sm:text-5xl dark:text-white"
+            className={cn(
+              'font-semibold tracking-tight tabular-nums',
+              typeof total === 'number'
+                ? 'text-4xl text-slate-900 sm:text-5xl dark:text-white'
+                : 'text-2xl text-slate-300 dark:text-slate-600',
+            )}
             title={exactFollowers(total)}
             data-testid="followers-total"
           >

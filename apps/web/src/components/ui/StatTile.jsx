@@ -13,7 +13,7 @@ const VARIANTS = {
   // A tile inside a card.
   inset: 'rounded-xl border border-slate-200 p-3.5 sm:p-4 dark:border-white/10',
   // A cell of a StatGrid (the grid draws the hairlines).
-  cell: 'bg-white px-4 py-4 sm:px-5 dark:bg-slate-900',
+  cell: 'bg-white px-4 py-4 sm:px-5 dark:bg-surface-dark',
 };
 
 const LINKED = {

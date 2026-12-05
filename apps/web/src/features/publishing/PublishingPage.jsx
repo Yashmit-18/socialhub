@@ -148,7 +148,7 @@ export default function PublishingPage() {
   if (!allowed) {
     return (
       <RestrictedState
-        title="Publishing is restricted"
+        title="Posts are restricted"
         description="You do not have access to posts in this workspace. Ask a workspace owner or admin if you need it."
       />
     );

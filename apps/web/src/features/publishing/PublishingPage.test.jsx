@@ -827,7 +827,7 @@ describe('permissions', () => {
   it('shows a restricted state, and asks the API nothing, without permission to read posts', async () => {
     const mock = mockApi();
     renderPage({ role: 'UNKNOWN_ROLE' });
-    expect(await screen.findByText('Publishing is restricted')).toBeInTheDocument();
+    expect(await screen.findByText('Posts are restricted')).toBeInTheDocument();
     expect(mock.calls).toHaveLength(0);
   });
 });

@@ -1,45 +1,33 @@
 # SocialHub
 
-SocialHub is a team-based platform for managing Facebook Pages and Instagram
-professional accounts. It runs on the MERN stack (MongoDB, Express, React, Node.js) and
-integrates with the official Meta Graph API.
+SocialHub is a team workspace for managing Facebook Pages: connect Pages through Meta's
+official login, write and preview posts, review them as a team, and publish or schedule them.
+It runs on the MERN stack (MongoDB, Express, React, Node.js) and uses the official Meta Graph
+API. Instagram support is built and in testing; it is not yet verified with a real account.
 
-> **Current status**
+> **Current status (2026-12-05)**
 >
-> - **Phase 1 (foundation): complete.** Accounts, workspaces, teams, role-based access
->   control, the audit log and the dashboard.
-> - **Phase 2 (Meta OAuth integration): implemented, awaiting live verification.** The code
->   and its automated tests are done. They run against a simulated Meta, because no real
->   Meta Developer App has been used yet. Phase 2 is **not complete** until it has been
->   tested with a real Meta app and authorized test accounts; see
->   [Meta integration](#meta-integration).
-> - **Phase 3 (social account management): implemented; real-Meta sync not yet
->   verified.** The dashboard, login, Page and Instagram views, synchronization with
->   history, least-privilege team access and detail pages work on the records that the
->   Phase 2 integration creates. They are tested with controlled data and the simulated
->   Meta. Real synchronization needs the same live Meta app as Phase 2. Until Meta
->   credentials are configured, the app shows a "Meta setup required" state and never
->   invents accounts or sync results.
-> - **Phase 4 (composer): frontend and backend implemented.** The
->   composer (`/w/:slug/compose`) can save team drafts, upload media and share account
->   presets through the API. Those three features are switched on per deployment (see
->   [Composer backend](#composer-backend)), and media upload needs storage to be configured.
->   The S3 storage driver has not been run against a real bucket yet.
-> - **Phase 5 (publishing engine): implemented and verified in simulation.** Posts can be
->   published now or scheduled, from the composer or the Publishing screen
->   (`/w/:slug/publishing`). The queue was verified on a real Redis (Memurai, 2026-11-23).
-> - **Phase 8 (real Facebook and Instagram publishing): implemented, off by default, not yet
->   run against real accounts.** It needs two deliberate switches: `PUBLISHING_MODE=live` on
->   the server and an owner or admin switching the workspace on with their password. Until
->   then every post is simulated. See [Real publishing](#real-publishing).
-> - **Analytics (Phase 7): implemented; reading from Meta is off by default.** The Analytics
->   screen (`/w/:slug/analytics`) reports SocialHub's own publishing records, with simulated
->   and live publishing always kept apart. With `ANALYTICS_MODE=live` it also reads each
->   published post's numbers from Meta and keeps a reading per day, so growth can be followed
->   (**Post insights**, added 2026-11-30). Page followers and the views, likes and comments of
->   video posts were read from real Pages; the numbers that need more Meta permissions, and
->   Instagram, have only met a simulated Meta. A development-only demo mode makes insights
->   that are labelled as demo data everywhere. See [Analytics](#analytics).
+> - **Live:** website on Vercel, API on Render. See
+>   [Live setup](docs/deployment/LIVE_SETUP.md), which starts with the **launch checklist**
+>   (Redis, SMTP, file storage, paid instance, Meta scopes, first admin).
+> - **Facebook Pages: verified.** Connecting Pages and publishing real posts to them (now or
+>   scheduled) was verified on 2026-11-24. Real publishing needs `PUBLISHING_MODE=live` on the
+>   server and an owner or admin switching the workspace on with their password; until then
+>   every post is simulated and labelled so.
+> - **Instagram: built, not verified.** Connecting and publishing to Instagram professional
+>   accounts has only met a simulated Meta. Until Meta approves SocialHub's App Review, only
+>   people with a role on the Meta app can connect.
+> - **Team work:** roles and per-account access, an optional approval step (editors send posts
+>   for review; an owner or admin approves and publishes), comments on drafts, an in-app
+>   notification bell and emails for reviews and comments (switchable per person; emails need
+>   SMTP).
+> - **Planning:** calendar, weekly posting schedule, bulk upload, bulk move and cancel of
+>   scheduled posts, repeat a post, one post per image or video, saved captions, brand kit.
+> - **Group sharing:** guided, manual sharing of Page posts into Facebook Groups. Posting in
+>   groups is never automated.
+> - **Analytics:** SocialHub's own publishing records; reading post insights from Meta is off
+>   until `ANALYTICS_MODE=live` (see [Analytics](#analytics)).
+> - **AI assistance:** optional, off until a provider key is added (`AI_MODE`).
 
 - [Architecture and data model](docs/ARCHITECTURE.md)
 - **[Phase 2 real-world verification runbook](docs/PHASE2_VERIFICATION.md)**: what to do with your Meta app and test accounts, and how results are verified

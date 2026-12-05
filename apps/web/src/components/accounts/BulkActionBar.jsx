@@ -11,7 +11,7 @@ export function BulkActionBar({ count, onClear, noun = 'account', children }) {
     <div
       role="region"
       aria-label="Bulk actions"
-      className="sticky bottom-4 z-30 mt-4 flex animate-scale-in flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/95 px-4 py-3 shadow-pop backdrop-blur dark:border-white/10 dark:bg-slate-900/95"
+      className="sticky bottom-4 z-30 mt-4 flex animate-scale-in flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/95 px-4 py-3 shadow-pop backdrop-blur dark:border-white/10 dark:bg-surface-dark-raised/95"
     >
       <p className="text-sm font-medium" aria-live="polite">
         {count} {noun}

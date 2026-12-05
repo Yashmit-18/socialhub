@@ -129,7 +129,7 @@ const PINNED_ACTIONS =
   'sticky right-0 pl-2 shadow-[-10px_0_10px_-10px_rgba(15,23,42,0.35)] sm:static sm:bg-transparent sm:pl-0 sm:shadow-none dark:sm:bg-transparent';
 const PINNED_BG = {
   head: 'bg-[color-mix(in_oklab,var(--color-slate-50)_60%,white)] dark:bg-[color-mix(in_oklab,white_2%,var(--color-slate-900))]',
-  row: 'bg-white dark:bg-slate-900',
+  row: 'bg-white dark:bg-surface-dark',
   selected:
     'bg-[color-mix(in_oklab,var(--color-brand-50)_50%,white)] dark:bg-[color-mix(in_oklab,var(--color-brand-500)_6%,var(--color-slate-900))]',
 };

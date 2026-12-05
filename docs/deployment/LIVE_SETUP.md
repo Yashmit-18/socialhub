@@ -17,6 +17,29 @@ are signed out on a page refresh and after 15 minutes. Connecting a Facebook Pag
 Safari and Firefox. Chrome and Edge work. The fix is to put the API under the website's own
 address (a Vercel rewrite of `/api` to Render, or one custom domain for both).
 
+## Launch checklist (updated 2026-12-05)
+
+Do these before inviting customers. Each line says what breaks without it.
+
+| #   | Where                | What to set                                                                                                                          | Without it                                                                                             |
+| --- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| 1   | git                  | Commit, push, then redeploy **both** Render and Vercel                                                                               | New features (approvals, notifications, comments, emails) are not live                                 |
+| 2   | Render Key Value     | Create it (`maxmemory-policy noeviction`), set `REDIS_URL` to its **Internal** URL (section 2)                                       | Publish and Schedule answer "queue unavailable"; nothing is posted                                     |
+| 3   | Render env           | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (a sender your mail provider has verified, e.g. Brevo or Gmail SMTP) | No email at all: password reset cannot work, review and comment emails are only logged                 |
+| 4   | Render env           | `STORAGE_DRIVER=database` (files in MongoDB, up to `STORAGE_DATABASE_MAX_FILE_MB`), or R2 (section 5)                                | Uploaded images and videos are lost on every deploy or restart; posts that use them fail               |
+| 5   | Render plan          | A paid instance (Starter), or at least an uptime monitor that calls `/api/v1/health` every 10 minutes                                | The free instance sleeps after 15 minutes: the first visit waits ~30 s and scheduled posts go out late |
+| 6   | Render start command | `node --env-file-if-exists=.env apps/api/src/server.js` instead of `npm start`                                                       | A post being sent during a deploy can be cut off (npm may not pass the stop signal on)                 |
+| 7   | Render env           | `META_FACEBOOK_SCOPES` only lists permissions Meta has approved for the app                                                          | Once the Meta app is Live, people outside the app's testers cannot log in                              |
+| 8   | Production database  | `npm run admin:grant -w @socialhub/api -- <email>` (section 7)                                                                       | No one can open the operator console                                                                   |
+| 9   | Domain (recommended) | One custom domain for website and API (e.g. `app.` and `api.` of the same domain), then `COOKIE_SAMESITE=lax`                        | Safari, iPhone browsers and private windows sign people out on refresh (see below)                     |
+
+After changing an index option in code (for example how long notifications are kept), run
+`npm run db:indexes -w @socialhub/api` once against the production database.
+
+Not used by this setup: the root [`render.yaml`](../../render.yaml) and root
+[`vercel.json`](../../vercel.json) belong to the original plan in `DEPLOYMENT.md`. Do not apply
+them as a Blueprint here.
+
 ## 1. Render web service
 
 **Settings › Build & Deploy**

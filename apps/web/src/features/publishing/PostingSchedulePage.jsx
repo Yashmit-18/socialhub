@@ -107,6 +107,11 @@ function ComingUp({ workspace, slots }) {
             })}
           </ul>
         )}
+        {calendar.isError && next.length > 0 && (
+          <p className="mt-3 text-xs text-amber-700 dark:text-amber-300" role="status">
+            Planned posts could not be checked right now, so the times show without them.
+          </p>
+        )}
         <p className="mt-3 text-xs text-muted">Times in {timeZone.replaceAll('_', ' ')}.</p>
       </CardBody>
     </Card>

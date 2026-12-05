@@ -1,12 +1,14 @@
 import { ButtonLink } from '../components/ui/Button.jsx';
 import { CenteredShell } from '../components/ui/CenteredShell.jsx';
 import { BrokenLinkArt } from '../components/ui/illustrations.jsx';
+import { usePageTitle } from '../hooks/usePageTitle.js';
 
 /**
  * Any address that does not exist. Also what a person who is not a platform admin sees at
  * /admin, so the operator console looks like it is not there.
  */
 export function NotFoundPage() {
+  usePageTitle('Page not found');
   return (
     <CenteredShell card={false}>
       <div className="flex animate-scale-in flex-col items-center text-center">

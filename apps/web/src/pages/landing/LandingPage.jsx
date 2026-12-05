@@ -53,7 +53,7 @@ import {
   usePointerParallax,
 } from './useMotion.js';
 
-const PAGE_TITLE = 'SocialHub · Facebook & Instagram management for creators and agencies';
+const PAGE_TITLE = 'SocialHub · Facebook Page management for creators and agencies';
 const SECTION_IDS = NAV_LINKS.map(({ href }) => href.slice(1));
 
 /** Smooth-scrolls to an in-page section without involving the router. */
@@ -320,14 +320,19 @@ function Hero({ signedIn }) {
         <div className="lp-hero-copy lp-on-ink">
           <p className="lp-eyebrow lp-rise">
             <span className="lp-eyebrow-badge">New</span>
-            The universal post composer is here
+            Approvals, comments and team notifications
           </p>
 
           <h1
             id="hero-title"
             className="mx-auto mt-7 max-w-6xl text-[2.6rem] leading-[1.03] font-semibold tracking-[-0.045em] text-balance text-(--lp-text) sm:text-6xl lg:text-[5.25rem]"
           >
-            <Words text="Every client’s Facebook & Instagram." mode="enter" delay={150} step={70} />{' '}
+            <span className="block">
+              <Words text="Every client’s" mode="enter" delay={150} step={70} />
+            </span>
+            <span className="block">
+              <Words text="Facebook Pages." mode="enter" delay={290} step={70} />
+            </span>
             <span className="block">
               <span className="lp-wipe" style={{ '--lp-delay': '700ms' }}>
                 <span className="lp-grad-text">One calm workspace.</span>
@@ -339,9 +344,10 @@ function Hero({ signedIn }) {
             className="lp-rise mx-auto mt-6 max-w-2xl text-base leading-relaxed text-pretty text-(--lp-muted) sm:text-lg"
             style={{ '--lp-delay': '950ms' }}
           >
-            SocialHub connects Facebook Pages and Instagram professional accounts through Meta’s
-            official login, keeps every connection healthy, gives each teammate exactly the access
-            they need and lets you craft posts with live previews, without ever sharing a password.
+            SocialHub connects your Facebook Pages through Meta’s official login, keeps every
+            connection healthy, gives each teammate exactly the access they need, and lets your team
+            write, review, schedule and publish posts without ever sharing a password. Instagram
+            support is built and in testing with Meta.
           </p>
 
           <div
