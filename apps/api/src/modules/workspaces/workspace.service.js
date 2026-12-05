@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import {
   ACTIVITY_ACTIONS,
   INVITATION_STATUS,
@@ -165,6 +166,16 @@ export async function listWorkspacesForUser(userId) {
 export async function updateWorkspace(workspace, actor, changes, context) {
   const before = {};
   const after = {};
+  // The brand kit keeps the seed it was given once ("same look every time"); a new kit gets one.
+  if (changes.brandKit) {
+    changes = {
+      ...changes,
+      brandKit: {
+        ...changes.brandKit,
+        seed: workspace.brandKit?.seed ?? randomInt(1, 2_147_483_647),
+      },
+    };
+  }
   // Compared as plain JSON, so a list (postingSlots) that did not change is not "changed".
   const plain = (value) => JSON.stringify(value?.toObject ? value.toObject() : value);
   for (const [key, value] of Object.entries(changes)) {

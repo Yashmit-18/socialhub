@@ -69,6 +69,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState('');
   const [shape, setShape] = useState('1:1');
+  const [useBrand, setUseBrand] = useState(true);
   const create = useMutation({
     mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/image`, body),
   });
@@ -81,6 +82,10 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
   const ratios = images.aspectRatios?.length ? images.aspectRatios : ['1:1'];
   const service = images.provider === 'CLOUDFLARE' ? 'Cloudflare Workers AI' : 'Google Gemini';
   const chosenShape = ratios.includes(shape) ? shape : ratios[0];
+  // The workspace's signature look (Settings › Brand kit), applied to every image unless the
+  // person switches it off for this one.
+  const brandKit = workspace.brandKit ?? {};
+  const hasBrandStyle = Boolean(brandKit.imageStyle?.trim() || brandKit.colors?.length);
   const full = state.media.length >= mediaMax;
   const result = create.data;
   const close = () => {
@@ -93,6 +98,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
       aspectRatio: chosenShape,
       caption: state.caption.trim().slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
       ...(pageName ? { pageName } : {}),
+      useBrandStyle: hasBrandStyle && useBrand,
     });
   const add = () => {
     dispatch(composerActions.addMedia([mediaItemFromAsset(result.media, result.media.id)]));
@@ -181,6 +187,31 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
               >
                 Use my caption as the idea
               </button>
+            )}
+            {hasBrandStyle ? (
+              <label className="flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50/60 p-3 text-sm dark:border-brand-400/20 dark:bg-brand-500/10">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-brand-600"
+                  checked={useBrand}
+                  disabled={create.isPending}
+                  onChange={(e) => setUseBrand(e.target.checked)}
+                />
+                <span>
+                  <span className="font-medium text-slate-900 dark:text-white">
+                    Use my brand style
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    {brandKit.imageStyle?.trim() || 'Your brand colours'}
+                    {brandKit.colors?.length ? ` · ${brandKit.colors.join(', ')}` : ''}
+                  </span>
+                </span>
+              </label>
+            ) : (
+              <p className="text-xs text-muted">
+                Tip: set a signature style and background in Settings › Brand kit, so all your
+                images look alike.
+              </p>
             )}
             {ratios.length > 1 && (
               <ShapePicker

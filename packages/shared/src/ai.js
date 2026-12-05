@@ -347,6 +347,8 @@ export const aiImageSchema = z.strictObject({
   aspectRatio: z.enum(AI_IMAGE_ASPECT_RATIOS).default('1:1'),
   caption: z.string().trim().max(L.ASSIST_TEXT_MAX).default(''),
   pageName: assistLabel,
+  /** Apply the workspace's brand kit (signature style, colours, same look). Default on. */
+  useBrandStyle: z.boolean().default(true),
 });
 
 /** A usage month, `YYYY-MM` (UTC). */

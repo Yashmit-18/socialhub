@@ -193,6 +193,27 @@ with `kind: RATE_LIMITED`.
   composer offers only what the server can make.
 - The daily limit (`AI_IMAGES_PER_DAY`) counts the images created today with any service.
 
+### Brand kit (added 2026-12-05)
+
+`Workspace.brandKit`, saved with `PATCH /workspaces/:id { brandKit }` (`workspace:update`), is
+used by every AI feature so posts and images look and sound the same. It is edited in
+**Settings › Brand kit**.
+
+| Field            | Limit              | Used for                                                                     |
+| ---------------- | ------------------ | ---------------------------------------------------------------------------- |
+| `imageStyle`     | 300 characters     | the signature style and background, added to every AI image                  |
+| `colors`         | up to 3, `#RRGGBB` | background and accent colours of every AI image                              |
+| `consistentLook` | default on         | sends one fixed `seed` with every Cloudflare image, so images come out alike |
+| `description`    | 300 characters     | "About the business" in Improve with AI, post ideas and group versions       |
+| `voice`          | 200 characters     | the tone of voice in those three                                             |
+| `avoid`          | 200 characters     | words and topics those three never use                                       |
+
+- **The seed:** the server chooses `seed` once, when the kit is first saved, and keeps it on
+  every later save.
+- **Gemini:** Gemini gets the style and the colours but has no seed.
+- **One image without it:** `useBrandStyle: false` on `POST /ai/assist/image` leaves the kit out
+  for that image. The image dialog has a **Use my brand style** checkbox, on by default.
+
 ## 7. Before switching `AI_MODE=live` on a public server
 
 - Check each provider once with a real key of your own: save it, choose a model, test.

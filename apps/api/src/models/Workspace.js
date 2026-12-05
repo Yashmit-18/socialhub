@@ -29,6 +29,25 @@ const workspaceSchema = new mongoose.Schema(
      * Weekly posting times (workspace time zone), Monday = 0. Only a suggestion for people
      * scheduling posts ("Next free posting time"): nothing is ever published because of it.
      */
+    /**
+     * Brand kit (Settings › Brand kit): what every AI feature uses so posts and images look and
+     * sound alike. `seed` is chosen by the server once, for "same look every time".
+     */
+    brandKit: {
+      type: new mongoose.Schema(
+        {
+          description: { type: String, default: '' },
+          voice: { type: String, default: '' },
+          avoid: { type: String, default: '' },
+          imageStyle: { type: String, default: '' },
+          colors: { type: [String], default: [] },
+          consistentLook: { type: Boolean, default: true },
+          seed: { type: Number },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     postingSlots: {
       type: [
         new mongoose.Schema(

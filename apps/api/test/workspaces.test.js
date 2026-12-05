@@ -214,6 +214,40 @@ describe('workspace updates', () => {
     expect((await as(editor.token).patch(url).send({ postingSlots: [] })).status).toBe(403);
   });
 
+  it('saves a brand kit, keeps its seed, and refuses bad colours', async () => {
+    const { workspace, owner, editor } = await seedTeam();
+    const url = `/api/v1/workspaces/${workspace.id}`;
+    const kit = {
+      description: 'Family bakery in Pune',
+      voice: 'Warm and friendly',
+      avoid: 'cheap',
+      imageStyle: 'plain cream background, soft warm light, minimal',
+      colors: ['#f5e6d3', '#8B4513'],
+      consistentLook: true,
+    };
+    const res = await as(owner.token).patch(url).send({ brandKit: kit });
+    expect(res.status).toBe(200);
+    expect(res.body.workspace.brandKit).toMatchObject({
+      ...kit,
+      colors: ['#F5E6D3', '#8B4513'],
+      seed: expect.any(Number),
+    });
+    const { seed } = res.body.workspace.brandKit;
+    const again = await as(owner.token)
+      .patch(url)
+      .send({ brandKit: { ...kit, voice: 'Playful' } });
+    expect(again.body.workspace.brandKit).toMatchObject({ voice: 'Playful', seed });
+
+    expect(
+      (
+        await as(owner.token)
+          .patch(url)
+          .send({ brandKit: { ...kit, colors: ['red'] } })
+      ).status,
+    ).toBe(422);
+    expect((await as(editor.token).patch(url).send({ brandKit: kit })).status).toBe(403);
+  });
+
   it('rejects empty updates', async () => {
     const { token } = await registerUser();
     const { workspace } = await createWorkspace(token);

@@ -304,4 +304,24 @@ describe('post ideas', () => {
     expect(none.status).toBe(502);
     expect(none.body.error.details.reason).toBe('UNUSABLE_ANSWER');
   });
+
+  it('writes in the brand voice from the brand kit', async () => {
+    await geminiReady();
+    await as(team.owner.token)
+      .patch(`/api/v1/workspaces/${ws}`)
+      .send({
+        brandKit: {
+          description: 'Family bakery in Pune',
+          voice: 'Warm and friendly',
+          avoid: 'cheap',
+        },
+      });
+    answerWith({ ideas: [{ title: 'x', caption: 'A post', hashtags: [], media: '' }] });
+    await ideas(team.owner.token);
+    expect(requests[0].prompt).toContain('About the business: Family bakery in Pune');
+    expect(requests[0].prompt).toContain(
+      'Brand tone of voice (always write like this): Warm and friendly',
+    );
+    expect(requests[0].prompt).toContain('Never use these words or topics: cheap');
+  });
 });

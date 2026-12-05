@@ -43,7 +43,7 @@ const status = (providers = [gemini], images = GEMINI_IMAGES) => ({
 beforeEach(() => setAccessToken('test-token'));
 afterEach(() => vi.unstubAllGlobals());
 
-function renderButton({ providers, images, media = [], role = 'EDITOR' } = {}) {
+function renderButton({ providers, images, media = [], role = 'EDITOR', brandKit } = {}) {
   const mock = mockFetch({
     [`GET ${BASE}/ai/status`]: () => jsonResponse(200, status(providers, images)),
     [`POST ${BASE}/ai/assist/image`]: () =>
@@ -71,7 +71,7 @@ function renderButton({ providers, images, media = [], role = 'EDITOR' } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <WorkspaceProvider workspace={workspace(role)}>
+      <WorkspaceProvider workspace={{ ...workspace(role), ...(brandKit ? { brandKit } : {}) }}>
         <AiImageButton
           state={{ caption: 'Fresh croissants today', media }}
           dispatch={dispatch}
@@ -110,6 +110,8 @@ describe('Create image with AI', () => {
       aspectRatio: '4:5',
       caption: 'Fresh croissants today',
       pageName: 'Acme Bakery',
+      // No brand kit in this workspace: nothing to apply.
+      useBrandStyle: false,
     });
     expect(dispatch).not.toHaveBeenCalled();
 
@@ -162,5 +164,34 @@ describe('Create image with AI', () => {
       JSON.parse(mock.calls.find((c) => c.key === `POST ${BASE}/ai/assist/image`).init.body)
         .aspectRatio,
     ).toBe('1:1');
+  });
+
+  it('uses the brand style by default, and can leave it out for one image', async () => {
+    const user = userEvent.setup();
+    const { mock } = renderButton({
+      brandKit: { imageStyle: 'Plain cream background', colors: ['#F5E6D3'] },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create image with AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    const box = within(dialog).getByRole('checkbox', { name: /Use my brand style/ });
+    expect(box).toBeChecked();
+    expect(dialog).toHaveTextContent('Plain cream background · #F5E6D3');
+    await user.type(within(dialog).getByLabelText('Describe the picture'), 'A cake on a plate');
+    await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
+    await within(dialog).findByRole('img', { name: /Created with AI/ });
+    const bodies = () =>
+      mock.calls
+        .filter((c) => c.key === `POST ${BASE}/ai/assist/image`)
+        .map((c) => JSON.parse(c.init.body));
+    expect(bodies()[0].useBrandStyle).toBe(true);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Create image with AI' }));
+    const again = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    await user.click(within(again).getByRole('checkbox', { name: /Use my brand style/ }));
+    await user.type(within(again).getByLabelText('Describe the picture'), 'A cake on a plate');
+    await user.click(within(again).getByRole('button', { name: /Create image/ }));
+    await within(again).findByRole('img', { name: /Created with AI/ });
+    expect(bodies()[1].useBrandStyle).toBe(false);
   });
 });

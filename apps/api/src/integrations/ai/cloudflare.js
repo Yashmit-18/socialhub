@@ -50,7 +50,7 @@ const failure = (status, kind, message, retryable = false) =>
   });
 
 /** One square image for `prompt` → `{ bytes, mimeType, model }`. Throws 502 with a reason. */
-export async function cloudflareImage({ prompt, timeoutMs = 60_000 }) {
+export async function cloudflareImage({ prompt, seed, timeoutMs = 60_000 }) {
   const settings = cloudflareAiSettings();
   if (!settings) {
     throw failure(null, 'NOT_CONFIGURED', 'Free image creation is not set up on this server.');
@@ -66,7 +66,12 @@ export async function cloudflareImage({ prompt, timeoutMs = 60_000 }) {
         'content-type': 'application/json',
         accept: 'application/json',
       },
-      body: JSON.stringify({ prompt: [...prompt].slice(0, PROMPT_MAX).join(''), steps: STEPS }),
+      body: JSON.stringify({
+        prompt: [...prompt].slice(0, PROMPT_MAX).join(''),
+        steps: STEPS,
+        // The same seed with the same style gives images that look alike (brand kit).
+        ...(Number.isSafeInteger(seed) && seed > 0 ? { seed } : {}),
+      }),
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });

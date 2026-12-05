@@ -175,6 +175,30 @@ function splitTrailingHashtags(caption) {
 
 /* ------------------------------------------------------------------ prompts */
 
+/** The workspace's brand kit as plain values (empty when none was saved). */
+function brandOf(workspace) {
+  const kit = workspace?.brandKit ?? {};
+  return {
+    description: String(kit.description ?? '').trim(),
+    voice: String(kit.voice ?? '').trim(),
+    avoid: String(kit.avoid ?? '').trim(),
+    imageStyle: String(kit.imageStyle ?? '').trim(),
+    colors: Array.isArray(kit.colors) ? kit.colors.filter((c) => /^#[0-9A-F]{6}$/i.test(c)) : [],
+    consistentLook: kit.consistentLook !== false,
+    seed: Number.isSafeInteger(kit.seed) ? kit.seed : null,
+  };
+}
+
+/** Brand lines for the text features (Settings › Brand kit), or none. */
+function brandLines(workspace) {
+  const brand = brandOf(workspace);
+  return [
+    brand.description ? `About the business: ${brand.description}` : null,
+    brand.voice ? `Brand tone of voice (always write like this): ${brand.voice}` : null,
+    brand.avoid ? `Never use these words or topics: ${brand.avoid}` : null,
+  ].filter(Boolean);
+}
+
 const GOAL_TEXT = {
   [AI_ASSIST_GOALS.REACH]: 'reach as many relevant people as possible',
   [AI_ASSIST_GOALS.ENGAGEMENT]: 'get comments and conversation from followers',
@@ -218,6 +242,7 @@ const CAPTION_SCHEMA = {
  */
 export async function improveCaption(workspace, actor, input) {
   const context = [
+    ...brandLines(workspace),
     `Platform: ${input.platform === 'INSTAGRAM_ACCOUNT' ? 'Instagram' : 'Facebook Page'}`,
     `Goal: ${GOAL_TEXT[input.goal]}`,
     input.pageName ? `Page or business name: ${input.pageName}` : null,
@@ -308,6 +333,7 @@ const IDEAS_SCHEMA = {
  */
 export async function suggestPostIdeas(workspace, actor, input) {
   const details = [
+    ...brandLines(workspace),
     `Platform: ${input.platform === 'INSTAGRAM_ACCOUNT' ? 'Instagram' : 'Facebook Page'}`,
     `Goal: ${GOAL_TEXT[input.goal]}`,
     input.pageName
@@ -405,6 +431,7 @@ export async function writeGroupVersion(workspace, membership, actor, taskId) {
   }
   const group = task.group ?? {};
   const label = (value) => clip(value, AI_LIMITS.ASSIST_LABEL_MAX);
+  const brand = brandLines(workspace);
   const details = [
     `Group name: ${label(group.name) || 'unknown'}`,
     group.category?.name ? `Group category: ${label(group.category.name)}` : null,
@@ -412,6 +439,7 @@ export async function writeGroupVersion(workspace, membership, actor, taskId) {
   ].filter(Boolean);
   const rules = clip(group.notes, 1000);
   const prompt = [
+    ...(brand.length ? [`<brand>\n${brand.join('\n')}\n</brand>`] : []),
     `<group>\n${details.join('\n')}${rules ? `\nGroup rules: ${rules}` : ''}\n</group>`,
     `<post>\n${clip(original, AI_LIMITS.ASSIST_TEXT_MAX)}\n</post>`,
   ].join('\n\n');
@@ -463,11 +491,18 @@ const IMAGE_EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png' };
 const startOfUtcDay = (now = new Date()) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
-function imagePrompt({ description, caption, pageName }) {
+function imagePrompt({ description, caption, pageName }, brand = null) {
   return [
     'Create one high-quality image for a social media post of a small business.',
     'Show only what the description asks for. Do not add any words, letters, logos or watermarks to the image unless the description asks for text.',
     'Make it look natural and appealing, well lit and well composed, suitable for Facebook and Instagram.',
+    // The brand's signature look comes first and applies to every image, so they all match.
+    brand?.imageStyle
+      ? `Signature brand style and background, used for every image of this brand: ${brand.imageStyle}.`
+      : null,
+    brand?.colors.length
+      ? `Brand colours, use them for the background and accents: ${brand.colors.join(', ')}.`
+      : null,
     pageName ? `The business is called: ${pageName}.` : null,
     caption ? `The post will say (context only, do not write it in the image): ${caption}` : null,
     `Description of the image: ${description}`,
@@ -551,7 +586,10 @@ export async function createImage(workspace, actor, input, context) {
   requireStorage();
   const simulated = settings.mode === AI_MODES.SIMULATED;
   const service = imageService();
-  const prompt = imagePrompt(input);
+  const brand = input.useBrandStyle === false ? null : brandOf(workspace);
+  const prompt = imagePrompt(input, brand);
+  // "Same look every time": one fixed seed per workspace (Cloudflare's model accepts a seed).
+  const seed = brand?.consistentLook && brand.seed ? brand.seed : undefined;
 
   let image;
   let provider;
@@ -573,7 +611,7 @@ export async function createImage(workspace, actor, input, context) {
       image = result;
       model = CLOUDFLARE_IMAGE_MODEL;
     } else {
-      image = await cloudflareImage({ prompt, timeoutMs: settings.requestTimeoutMs });
+      image = await cloudflareImage({ prompt, seed, timeoutMs: settings.requestTimeoutMs });
       model = image.model;
     }
   } else if (service === AI_PROVIDERS.GEMINI) {

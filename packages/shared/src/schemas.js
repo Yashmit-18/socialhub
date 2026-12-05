@@ -187,12 +187,55 @@ export const postingSlotsSchema = z
     ),
   );
 
+/** Limits of the brand kit (Settings › Brand kit). */
+export const BRAND_KIT_LIMITS = Object.freeze({
+  DESCRIPTION_MAX: 300,
+  VOICE_MAX: 200,
+  AVOID_MAX: 200,
+  IMAGE_STYLE_MAX: 300,
+  COLORS_MAX: 3,
+});
+
+const brandText = (max) =>
+  z
+    .string()
+    .trim()
+    .max(max, { error: `Use at most ${max} characters` })
+    .default('');
+
+/**
+ * The workspace's brand kit: used by every AI feature so posts and images look and sound the
+ * same. `imageStyle` is the signature look and background added to every AI image; `colors`
+ * are hex colours images follow; `consistentLook` reuses one fixed seed so images come out alike
+ * (the seed itself is chosen by the server).
+ */
+export const brandKitSchema = z.strictObject({
+  description: brandText(BRAND_KIT_LIMITS.DESCRIPTION_MAX),
+  voice: brandText(BRAND_KIT_LIMITS.VOICE_MAX),
+  avoid: brandText(BRAND_KIT_LIMITS.AVOID_MAX),
+  imageStyle: brandText(BRAND_KIT_LIMITS.IMAGE_STYLE_MAX),
+  colors: z
+    .array(
+      z
+        .string()
+        .trim()
+        .regex(/^#[0-9a-fA-F]{6}$/, { error: 'Use a colour like #1A2B3C' })
+        .transform((v) => v.toUpperCase()),
+    )
+    .max(BRAND_KIT_LIMITS.COLORS_MAX, {
+      error: `Use at most ${BRAND_KIT_LIMITS.COLORS_MAX} colours`,
+    })
+    .default([]),
+  consistentLook: z.boolean().default(true),
+});
+
 export const updateWorkspaceSchema = z
   .strictObject({
     name: workspaceNameSchema.optional(),
     slug: slugSchema.optional(),
     timezone: timeZoneSchema.optional(),
     postingSlots: postingSlotsSchema.optional(),
+    brandKit: brandKitSchema.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { error: 'Provide at least one field to update' });
 

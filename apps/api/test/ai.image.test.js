@@ -10,11 +10,12 @@ import {
   AIProviderConfig,
   AutomationUsage,
   MediaAsset,
+  Workspace,
 } from '../src/models/index.js';
 import { setStorageForTests } from '../src/storage/index.js';
 import { AI_TEST_KEYS } from './fakeAi.js';
 import { DEFAULT_PASSWORD, as, seedTeam } from './helpers.js';
-import { createMemoryStorage } from './mediaFixtures.js';
+import { createMemoryStorage, jpegBytes } from './mediaFixtures.js';
 
 /**
  * "Create image with AI" (docs/AI_PROVIDERS.md, "Images"). The route runs in SIMULATED mode
@@ -319,5 +320,40 @@ describe('free images with Cloudflare Workers AI', () => {
     const after = await as(team.editor.token).get(wsUrl('/ai/status'));
     expect(after.body.images).toMatchObject({ provider: 'GEMINI', available: true });
     expect(after.body.images.aspectRatios).toEqual(['1:1', '4:5', '16:9', '9:16']);
+  });
+
+  it('gives every image the brand kit: signature style, colours and the same seed', async () => {
+    const workspace = await Workspace.findById(ws);
+    workspace.brandKit = {
+      imageStyle: 'plain cream background, soft warm light',
+      colors: ['#F5E6D3', '#8B4513'],
+      consistentLook: true,
+      seed: 4242,
+    };
+    await workspace.save();
+    setCloudflareAiForTests(CF);
+    setAiSettingsForTests({ mode: 'LIVE' });
+    const sent = [];
+    setAiTransportForTests(async (url, init) => {
+      sent.push(JSON.parse(init.body));
+      return new Response(
+        JSON.stringify({ result: { image: jpegBytes(64, 64).toString('base64') }, success: true }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    expect((await create(team.editor.token, { description: 'Croissants' })).status).toBe(201);
+    expect((await create(team.editor.token, { description: 'A cake' })).status).toBe(201);
+    expect(sent.map((body) => body.seed)).toEqual([4242, 4242]);
+    expect(sent[0].prompt).toContain(
+      'Signature brand style and background, used for every image of this brand: plain cream background, soft warm light.',
+    );
+    expect(sent[0].prompt).toContain(
+      'Brand colours, use them for the background and accents: #F5E6D3, #8B4513.',
+    );
+
+    // Switched off for one image: no style, no seed.
+    await create(team.editor.token, { description: 'Something else', useBrandStyle: false });
+    expect(sent[2].seed).toBeUndefined();
+    expect(sent[2].prompt).not.toContain('Signature brand style');
   });
 });
