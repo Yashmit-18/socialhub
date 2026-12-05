@@ -214,6 +214,21 @@ used by every AI feature so posts and images look and sound the same. It is edit
 - **One image without it:** `useBrandStyle: false` on `POST /ai/assist/image` leaves the kit out
   for that image. The image dialog has a **Use my brand style** checkbox, on by default.
 
+**Logo and frame** (added 2026-12-05):
+
+- **What is stored:** `brandKit.logo` (a PNG or JPEG data URL, at most 150,000 characters; the
+  logo file is under 100 KB), `logoPosition` (a corner), `logoSize` (small 14%, medium 20% or
+  large 28% of the width) and `frame` (a border in the first brand colour).
+- **How images are stamped:** stamping happens **in the browser** with a canvas
+  (`features/ai/stamp.js`):
+  - **Create image with AI** has an **Add my logo (and frame)** checkbox.
+  - The composer's **Add my logo to photos** stamps every photo of the post.
+  - Each stamped JPEG (`…-branded.jpg`) is uploaded like any photo and replaces the original.
+    Files already stamped are not stamped again.
+- **No AI involvement:** nothing about the logo is sent to an AI service.
+- **Request size:** `PATCH /workspaces/:id` accepts bodies up to 256 KB for the logo; other
+  routes stay at 100 KB.
+
 ## 7. Before switching `AI_MODE=live` on a public server
 
 - Check each provider once with a real key of your own: save it, choose a model, test.

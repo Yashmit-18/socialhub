@@ -1,11 +1,11 @@
-import { BRAND_KIT_LIMITS, PERMISSIONS } from '@socialhub/shared';
+import { BRAND_KIT_LIMITS, BRAND_LOGO_POSITIONS, PERMISSIONS } from '@socialhub/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Palette, Plus, X } from 'lucide-react';
+import { ImageUp, Palette, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card, CardBody, CardFooter, CardHeader } from '../../components/ui/Card.jsx';
-import { FormError, Input, Textarea } from '../../components/ui/Field.jsx';
+import { FormError, Input, Select, Textarea } from '../../components/ui/Field.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { api } from '../../lib/api.js';
 import { keys } from '../../lib/queries.js';
@@ -17,7 +17,29 @@ const EMPTY = {
   imageStyle: '',
   colors: [],
   consistentLook: true,
+  logo: '',
+  logoPosition: 'bottom-right',
+  logoSize: 'medium',
+  frame: false,
 };
+
+const POSITION_LABELS = {
+  'bottom-right': 'Bottom right',
+  'bottom-left': 'Bottom left',
+  'top-right': 'Top right',
+  'top-left': 'Top left',
+};
+/** A logo file this large still fits the brand kit once encoded. */
+const LOGO_MAX_BYTES = 100 * 1024;
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('The logo could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 /** Ready-made signature looks, so nobody has to invent the words. */
 const STYLE_IDEAS = [
@@ -37,6 +59,10 @@ const comparable = (kit) =>
     imageStyle: kit.imageStyle.trim(),
     colors: kit.colors.map((c) => c.toUpperCase()),
     consistentLook: Boolean(kit.consistentLook),
+    logo: kit.logo ?? '',
+    logoPosition: kit.logoPosition ?? 'bottom-right',
+    logoSize: kit.logoSize ?? 'medium',
+    frame: Boolean(kit.frame),
   });
 
 /**
@@ -78,6 +104,10 @@ export function BrandKitSettings() {
           imageStyle: kit.imageStyle.trim(),
           colors: kit.colors,
           consistentLook: Boolean(kit.consistentLook),
+          logo: kit.logo ?? '',
+          logoPosition: kit.logoPosition ?? 'bottom-right',
+          logoSize: kit.logoSize ?? 'medium',
+          frame: Boolean(kit.frame),
         },
       });
       await queryClient.invalidateQueries({ queryKey: keys.workspaces });
@@ -188,6 +218,97 @@ export function BrandKitSettings() {
               <span className="block text-xs text-muted">
                 Uses one fixed setting for the free image service, so your images come out alike.
               </span>
+            </span>
+          </label>
+        </section>
+
+        <section className="space-y-3" aria-label="Logo and frame">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Logo and frame</h3>
+          <p className="text-xs text-muted">
+            Stamped on your pictures when you choose “Add my logo”, so every image carries the same
+            signature.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            {kit.logo ? (
+              <img
+                src={kit.logo}
+                alt="Your logo"
+                className="h-14 max-w-32 rounded-lg border border-slate-200 bg-white object-contain p-1 dark:border-white/10"
+              />
+            ) : (
+              <span className="text-sm text-muted">No logo yet.</span>
+            )}
+            {editable && (
+              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-white/10 dark:text-slate-100 dark:hover:bg-white/5">
+                <ImageUp className="h-3.5 w-3.5" aria-hidden="true" />
+                {kit.logo ? 'Replace logo' : 'Upload logo'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="sr-only"
+                  aria-label="Logo file"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    if (!['image/png', 'image/jpeg'].includes(file.type)) {
+                      setError(
+                        'Use a PNG or JPEG logo. A PNG with a transparent background looks best.',
+                      );
+                      return;
+                    }
+                    if (file.size > LOGO_MAX_BYTES) {
+                      setError('The logo is larger than 100 KB. Use a smaller version of it.');
+                      return;
+                    }
+                    set({ logo: await readAsDataUrl(file) });
+                  }}
+                />
+              </label>
+            )}
+            {editable && kit.logo && (
+              <Button variant="ghost" size="sm" onClick={() => set({ logo: '' })}>
+                Remove logo
+              </Button>
+            )}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              label="Logo position"
+              value={kit.logoPosition}
+              disabled={!editable}
+              onChange={(e) => set({ logoPosition: e.target.value })}
+            >
+              {BRAND_LOGO_POSITIONS.map((position) => (
+                <option key={position} value={position}>
+                  {POSITION_LABELS[position]}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label="Logo size"
+              value={kit.logoSize}
+              disabled={!editable}
+              onChange={(e) => set({ logoSize: e.target.value })}
+            >
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </Select>
+          </div>
+          <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-brand-600"
+              checked={Boolean(kit.frame)}
+              disabled={!editable || kit.colors.length === 0}
+              onChange={(e) => set({ frame: e.target.checked })}
+            />
+            <span>
+              Add a frame in my first brand colour
+              {kit.colors.length === 0 && (
+                <span className="block text-xs text-muted">Add a brand colour first.</span>
+              )}
             </span>
           </label>
         </section>

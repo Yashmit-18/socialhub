@@ -173,6 +173,8 @@ export function createApp(overrides = {}) {
     /^\/api\/v1\/workspaces\/[a-f\d]{24}\/content-packages(?:\/|$)/i,
     express.json({ limit: '1mb' }),
   );
+  // Workspace settings can carry the brand kit's logo (a data URL of up to 150,000 characters).
+  app.use(/^\/api\/v1\/workspaces\/[a-f\d]{24}\/?$/i, express.json({ limit: '256kb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 

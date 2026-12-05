@@ -246,6 +246,36 @@ describe('workspace updates', () => {
       ).status,
     ).toBe(422);
     expect((await as(editor.token).patch(url).send({ brandKit: kit })).status).toBe(403);
+
+    // A logo is a small PNG or JPEG data URL; anything else is refused.
+    const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+    const withLogo = await as(owner.token)
+      .patch(url)
+      .send({
+        brandKit: { ...kit, logo, logoPosition: 'top-left', logoSize: 'small', frame: true },
+      });
+    expect(withLogo.body.workspace.brandKit).toMatchObject({
+      logo,
+      logoPosition: 'top-left',
+      logoSize: 'small',
+      frame: true,
+    });
+    for (const bad of ['https://example.com/logo.png', 'data:image/svg+xml;base64,PHN2Zz4=']) {
+      expect(
+        (
+          await as(owner.token)
+            .patch(url)
+            .send({ brandKit: { ...kit, logo: bad } })
+        ).status,
+      ).toBe(422);
+    }
+    expect(
+      (
+        await as(owner.token)
+          .patch(url)
+          .send({ brandKit: { ...kit, logo: `data:image/png;base64,${'A'.repeat(150_001)}` } })
+      ).status,
+    ).toBe(422);
   });
 
   it('rejects empty updates', async () => {

@@ -57,6 +57,10 @@ describe('brand kit', () => {
           'Plain cream background, soft warm daylight, minimal and clean, lots of empty space',
         colors: ['#6366F1'],
         consistentLook: true,
+        logo: '',
+        logoPosition: 'bottom-right',
+        logoSize: 'medium',
+        frame: false,
       },
     });
   });
@@ -70,5 +74,24 @@ describe('brand kit', () => {
     expect(screen.getByLabelText('Signature style and background')).toBeDisabled();
     expect(screen.getByLabelText('Brand colour 1')).toHaveValue('#111111');
     expect(screen.queryByRole('button', { name: 'Save brand kit' })).toBeNull();
+  });
+
+  it('takes a small PNG logo and refuses one that is too large', async () => {
+    const user = userEvent.setup();
+    const mock = renderCard();
+    const big = new File([new Uint8Array(101 * 1024)], 'logo.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Logo file'), big);
+    expect(
+      screen.getByText('The logo is larger than 100 KB. Use a smaller version of it.'),
+    ).toBeInTheDocument();
+    const small = new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Logo file'), small);
+    expect(await screen.findByRole('img', { name: 'Your logo' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Logo position'), 'top-left');
+    await user.click(screen.getByRole('button', { name: 'Save brand kit' }));
+    await waitFor(() => expect(mock.count('PATCH /workspaces/w1')).toBe(1));
+    const sent = JSON.parse(mock.calls.find((c) => c.key === 'PATCH /workspaces/w1').init.body);
+    expect(sent.brandKit.logo).toMatch(/^data:image\/png;base64,/);
+    expect(sent.brandKit.logoPosition).toBe('top-left');
   });
 });

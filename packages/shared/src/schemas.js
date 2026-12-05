@@ -194,7 +194,18 @@ export const BRAND_KIT_LIMITS = Object.freeze({
   AVOID_MAX: 200,
   IMAGE_STYLE_MAX: 300,
   COLORS_MAX: 3,
+  /** Largest logo, as stored (a data URL); about 110 KB of PNG or JPEG. */
+  LOGO_MAX_CHARS: 150_000,
 });
+
+/** Where the logo goes on a stamped image, and how wide it is (share of the image width). */
+export const BRAND_LOGO_POSITIONS = Object.freeze([
+  'bottom-right',
+  'bottom-left',
+  'top-right',
+  'top-left',
+]);
+export const BRAND_LOGO_SIZES = Object.freeze({ small: 0.14, medium: 0.2, large: 0.28 });
 
 const brandText = (max) =>
   z
@@ -227,6 +238,20 @@ export const brandKitSchema = z.strictObject({
     })
     .default([]),
   consistentLook: z.boolean().default(true),
+  /** The logo stamped on images, as a PNG or JPEG data URL (empty: no logo). */
+  logo: z
+    .string()
+    .max(BRAND_KIT_LIMITS.LOGO_MAX_CHARS, {
+      error: 'The logo is too large. Use a file under 100 KB.',
+    })
+    .refine((v) => v === '' || /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(v), {
+      error: 'The logo must be a PNG or JPEG image',
+    })
+    .default(''),
+  logoPosition: z.enum(BRAND_LOGO_POSITIONS).default('bottom-right'),
+  logoSize: z.enum(Object.keys(BRAND_LOGO_SIZES)).default('medium'),
+  /** A border in the first brand colour around stamped images. */
+  frame: z.boolean().default(false),
 });
 
 export const updateWorkspaceSchema = z

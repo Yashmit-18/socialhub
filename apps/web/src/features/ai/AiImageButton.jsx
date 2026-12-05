@@ -12,6 +12,7 @@ import { api, resolveApiLink } from '../../lib/api.js';
 import { cn } from '../../lib/utils.js';
 import { composerActions } from '../composer/model/composerState.js';
 import { mediaItemFromAsset } from '../composer/model/serialize.js';
+import { canStamp, stampedFile } from './stamp.js';
 import { useAiStatus } from './useAi.js';
 
 const SHAPES = {
@@ -63,13 +64,15 @@ function ShapePicker({ ratios, value, onChange, disabled }) {
  * one of their files. It is shown first and only goes into the post when they choose "Add to
  * post". Nothing is created without a click.
  */
-export function AiImageButton({ state, dispatch, pageName, mediaMax, className }) {
+export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles, className }) {
   const { workspace, can } = useWorkspace();
   const status = useAiStatus(workspace.id);
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState('');
   const [shape, setShape] = useState('1:1');
   const [useBrand, setUseBrand] = useState(true);
+  const [stamp, setStamp] = useState(true);
+  const [adding, setAdding] = useState(false);
   const create = useMutation({
     mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/image`, body),
   });
@@ -86,6 +89,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
   // person switches it off for this one.
   const brandKit = workspace.brandKit ?? {};
   const hasBrandStyle = Boolean(brandKit.imageStyle?.trim() || brandKit.colors?.length);
+  const stampable = canStamp(brandKit);
   const full = state.media.length >= mediaMax;
   const result = create.data;
   const close = () => {
@@ -100,8 +104,22 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
       ...(pageName ? { pageName } : {}),
       useBrandStyle: hasBrandStyle && useBrand,
     });
-  const add = () => {
-    dispatch(composerActions.addMedia([mediaItemFromAsset(result.media, result.media.id)]));
+  const add = async () => {
+    // With "Add my logo and frame", the stamped copy is uploaded like any photo instead.
+    if (stampable && stamp && onAddFiles) {
+      setAdding(true);
+      try {
+        const file = await stampedFile(result.media.url, brandKit, result.media.fileName);
+        onAddFiles([file]);
+      } catch (err) {
+        toast.error(err?.message || 'Your logo could not be added to this image.');
+        setAdding(false);
+        return;
+      }
+      setAdding(false);
+    } else {
+      dispatch(composerActions.addMedia([mediaItemFromAsset(result.media, result.media.id)]));
+    }
     toast.success('The image is in your post', {
       description: 'Check it in the preview before you publish.',
     });
@@ -147,7 +165,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   Create another
                 </Button>
-                <Button onClick={add}>
+                <Button onClick={add} loading={adding}>
                   <ImagePlus className="h-4 w-4" aria-hidden="true" />
                   Add to post
                 </Button>
@@ -212,6 +230,23 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, className }
                 Tip: set a signature style and background in Settings › Brand kit, so all your
                 images look alike.
               </p>
+            )}
+            {stampable && onAddFiles && (
+              <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-brand-600"
+                  checked={stamp}
+                  disabled={create.isPending || adding}
+                  onChange={(e) => setStamp(e.target.checked)}
+                />
+                <span>
+                  Add my logo{brandKit.frame ? ' and frame' : ''}
+                  <span className="block text-xs text-muted">
+                    From Settings › Brand kit, added when you put the image in your post.
+                  </span>
+                </span>
+              </label>
             )}
             {ratios.length > 1 && (
               <ShapePicker

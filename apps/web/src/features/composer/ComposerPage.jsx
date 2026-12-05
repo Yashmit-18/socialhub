@@ -49,6 +49,7 @@ import { CaptionEditor } from './components/text/CaptionEditor.jsx';
 import { SavedCaptions } from './components/text/SavedCaptions.jsx';
 import { AiCaptionHelper } from '../ai/AiCaptionHelper.jsx';
 import { AiImageButton } from '../ai/AiImageButton.jsx';
+import { BrandStampButton } from '../ai/BrandStampButton.jsx';
 import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
@@ -722,7 +723,9 @@ function Composer() {
                   dispatch={dispatch}
                   pageName={aiContext(accounts, state.selectedAccountIds).pageName}
                   mediaMax={MEDIA_MAX_ITEMS}
+                  onAddFiles={media.uploadAvailable ? addFiles : null}
                 />
+                <BrandStampButton items={state.media} media={media} onAddFiles={addFiles} />
                 <MediaDropzone
                   onFiles={addFiles}
                   count={state.media.length}

@@ -12,6 +12,10 @@ import { BASE, workspace } from './fixtures.js';
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
+vi.mock('./stamp.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  stampedFile: vi.fn(async () => new File(['x'], 'ai-branded.jpg', { type: 'image/jpeg' })),
+}));
 
 const MEDIA_ID = 'f'.repeat(24);
 const gemini = {
@@ -43,7 +47,14 @@ const status = (providers = [gemini], images = GEMINI_IMAGES) => ({
 beforeEach(() => setAccessToken('test-token'));
 afterEach(() => vi.unstubAllGlobals());
 
-function renderButton({ providers, images, media = [], role = 'EDITOR', brandKit } = {}) {
+function renderButton({
+  providers,
+  images,
+  media = [],
+  role = 'EDITOR',
+  brandKit,
+  onAddFiles = vi.fn(),
+} = {}) {
   const mock = mockFetch({
     [`GET ${BASE}/ai/status`]: () => jsonResponse(200, status(providers, images)),
     [`POST ${BASE}/ai/assist/image`]: () =>
@@ -77,11 +88,12 @@ function renderButton({ providers, images, media = [], role = 'EDITOR', brandKit
           dispatch={dispatch}
           pageName="Acme Bakery"
           mediaMax={20}
+          onAddFiles={onAddFiles}
         />
       </WorkspaceProvider>
     </QueryClientProvider>,
   );
-  return { mock, dispatch };
+  return { mock, dispatch, onAddFiles };
 }
 
 describe('Create image with AI', () => {
@@ -193,5 +205,23 @@ describe('Create image with AI', () => {
     await user.click(within(again).getByRole('button', { name: /Create image/ }));
     await within(again).findByRole('img', { name: /Created with AI/ });
     expect(bodies()[1].useBrandStyle).toBe(false);
+  });
+
+  it('adds the image with my logo stamped on, as a new upload', async () => {
+    const user = userEvent.setup();
+    const { dispatch, onAddFiles } = renderButton({
+      brandKit: { logo: 'data:image/png;base64,iVBORw0KGgo=', frame: false },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create image with AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    expect(within(dialog).getByRole('checkbox', { name: /Add my logo/ })).toBeChecked();
+    await user.type(within(dialog).getByLabelText('Describe the picture'), 'A cake on a plate');
+    await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
+    await within(dialog).findByRole('img', { name: /Created with AI/ });
+    await user.click(within(dialog).getByRole('button', { name: /Add to post/ }));
+    await waitFor(() => expect(onAddFiles).toHaveBeenCalled());
+    expect(onAddFiles.mock.calls[0][0][0].name).toBe('ai-branded.jpg');
+    // The unstamped server copy is not added as well.
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });
