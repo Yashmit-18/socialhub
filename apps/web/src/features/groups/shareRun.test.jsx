@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAccessToken } from '../../lib/api.js';
 import { jsonResponse, mockFetch } from '../../test/fetchMock.js';
 import { renderApp } from '../../test/renderApp.jsx';
-import { repeatCounts, runShortcut, taskMessage, textKey } from './shareRun.js';
+import { bundlesByText, repeatCounts, runShortcut, taskMessage, textKey } from './shareRun.js';
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -108,6 +108,21 @@ describe('share run helpers', () => {
     expect(runShortcut({ key: 'c', ctrlKey: true, target: null })).toBeNull();
     expect(runShortcut({ key: 'x', target: null })).toBeNull();
   });
+
+  it('bundles tasks by the exact text that is copied, largest bundle first', () => {
+    const bundles = bundlesByText(
+      [
+        { id: 'a', t: 'one' },
+        { id: 'b', t: 'two' },
+        { id: 'c', t: 'two ' },
+      ],
+      (task) => task.t,
+    );
+    expect(bundles.map((b) => [b.text, b.tasks.map((t) => t.id)])).toEqual([
+      ['two', ['b', 'c']],
+      ['one', ['a']],
+    ]);
+  });
 });
 
 describe('Share run', () => {
@@ -180,6 +195,61 @@ describe('Share run', () => {
     expect(
       await within(run).findByText('Shared in 1 group, skipped 1, 1 still to share.'),
     ).toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it('opens every group at once and marks the ticked ones shared in one go', async () => {
+    const routes = Object.fromEntries(
+      [0, 1, 2].map((i) => [
+        `PATCH /workspaces/w1/sharing-tasks/${ids[i]}`,
+        () => jsonResponse(200, { task: task(i, { status: 'DONE' }) }),
+      ]),
+    );
+    const mock = setup(routes);
+    // The browser lets two tabs through and blocks the third.
+    let allowed = 2;
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => (allowed-- > 0 ? {} : null)),
+    );
+    const ue = userEvent.setup();
+    renderApp('/w/acme/groups');
+    await ue.click(await screen.findByRole('button', { name: /Start share run/ }));
+    const run = await screen.findByRole('dialog', { name: 'Share run' });
+    await ue.click(await within(run).findByRole('radio', { name: 'Open all 3 at once' }));
+
+    await ue.click(within(run).getByRole('button', { name: 'Copy & open 3 groups' }));
+    expect(await navigator.clipboard.readText()).toBe(
+      'Our autumn menu is here\n\nhttps://www.facebook.com/acme/posts/1',
+    );
+    expect(window.open).toHaveBeenCalledTimes(3);
+    expect(window.open).toHaveBeenCalledWith('https://www.facebook.com/groups/group0/', '_blank');
+    expect(await within(run).findByText(/Your browser stopped 1 tab/)).toBeInTheDocument();
+
+    // Pressing again opens only the blocked one.
+    allowed = 1;
+    await ue.click(within(run).getByRole('button', { name: 'Copy & open 1 group' }));
+    expect(window.open).toHaveBeenCalledTimes(4);
+    expect(window.open).toHaveBeenLastCalledWith(
+      'https://www.facebook.com/groups/group2/',
+      '_blank',
+    );
+
+    // Not posted in Vegan Eats: untick it, mark the other two.
+    await ue.click(within(run).getByRole('checkbox', { name: /Vegan Eats/ }));
+    await ue.click(within(run).getByRole('button', { name: 'Mark 2 as shared' }));
+    await waitFor(() => {
+      expect(bodies(mock, `PATCH /workspaces/w1/sharing-tasks/${ids[0]}`)).toEqual([
+        { status: 'DONE' },
+      ]);
+      expect(bodies(mock, `PATCH /workspaces/w1/sharing-tasks/${ids[2]}`)).toEqual([
+        { status: 'DONE' },
+      ]);
+    });
+    expect(mock.count(`PATCH /workspaces/w1/sharing-tasks/${ids[1]}`)).toBe(0);
+    // Only Vegan Eats is left, so the run is back to one group at a time.
+    expect(await within(run).findByText('Vegan Eats')).toBeInTheDocument();
+    expect(within(run).queryByRole('radio', { name: /Open all/ })).not.toBeInTheDocument();
     expect(toast.error).not.toHaveBeenCalled();
   }, 30_000);
 });

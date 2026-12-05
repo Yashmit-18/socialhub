@@ -69,3 +69,36 @@ export function runShortcut(event) {
       return null;
   }
 }
+
+/** Tabs opened by one click of "open all": browsers and people both cope with this many. */
+export const OPEN_ALL_BATCH = 15;
+
+/**
+ * The tasks bundled by the exact text that would be copied (`textOf(task)`), largest bundle
+ * first, so one copy serves every group in a bundle: `[{ text, tasks }]`.
+ */
+export function bundlesByText(tasks, textOf) {
+  const byText = new Map();
+  for (const task of tasks) {
+    const text = (textOf(task) ?? '').trim();
+    if (!byText.has(text)) byText.set(text, []);
+    byText.get(text).push(task);
+  }
+  return [...byText.entries()]
+    .map(([text, list]) => ({ text, tasks: list }))
+    .sort((a, b) => b.tasks.length - a.tasks.length);
+}
+
+/**
+ * Opens `urls` in new tabs and returns how many the browser blocked. Without "noopener" in the
+ * features `window.open` reports a blocked tab as null; the opener link is cut by hand instead.
+ */
+export function openTabs(urls) {
+  let blocked = 0;
+  for (const url of urls) {
+    const tab = window.open(url, '_blank');
+    if (tab) tab.opener = null;
+    else blocked += 1;
+  }
+  return blocked;
+}

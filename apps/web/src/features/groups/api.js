@@ -163,6 +163,34 @@ export const useUpdateTask = (ws) =>
     api.patch(`${base(ws)}/sharing-tasks/${taskId}`, body),
   );
 
+/**
+ * Marks several tasks at once (`{ taskIds, status }`), one request each, and refreshes once.
+ * Resolves to `{ done: [ids], failed: [{ id, message }] }`; a failure does not stop the rest.
+ */
+export function useFinishTasks(ws) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ taskIds, status }) => {
+      const done = [];
+      const failed = [];
+      for (const id of taskIds) {
+        try {
+          await api.patch(`${base(ws)}/sharing-tasks/${id}`, { status });
+          done.push(id);
+        } catch (error) {
+          failed.push({ id, message: error?.message });
+        }
+      }
+      return { done, failed };
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: groupKeys.all(ws) }),
+        queryClient.invalidateQueries({ queryKey: keys.activity(ws) }),
+      ]),
+  });
+}
+
 /** Readable reason for a group that did not get a task. */
 export function skipReasonText(skip) {
   switch (skip.reason) {

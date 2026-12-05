@@ -21,6 +21,7 @@ import { Callout } from '../../components/ui/Callout.jsx';
 import { ErrorState, Skeleton } from '../../components/ui/Feedback.jsx';
 import { Input, Textarea } from '../../components/ui/Field.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
+import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { copyText } from '../../lib/accountOrganization.js';
 import { readyProvider } from '../ai/labels.js';
@@ -34,6 +35,7 @@ import {
   runShortcut,
   taskMessage,
 } from './shareRun.js';
+import { OpenAllGroups } from './OpenAllGroups.jsx';
 import { ExternalAnchor } from './TasksPage.jsx';
 
 const { OPEN, DONE, SKIPPED } = SHARING_TASK_STATUS;
@@ -108,6 +110,8 @@ export function ShareRun({ me, canManage, onClose }) {
   const [draft, setDraft] = useState(null);
   const [postUrl, setPostUrl] = useState('');
   const [ended, setEnded] = useState(false);
+  /** 'one': one group at a time; 'all': open every group at once. */
+  const [mode, setMode] = useState('one');
 
   if (queue === null && tasks.data) {
     setQueue(tasks.data.items.filter((task) => canWorkTask(task, me, canManage)));
@@ -203,7 +207,7 @@ export function ShareRun({ me, canManage, onClose }) {
     });
 
   const onKey = useEffectEvent((event) => {
-    if (!current || draft !== null) return;
+    if (!current || draft !== null || mode !== 'one') return;
     const action = runShortcut(event);
     if (!action) return;
     event.preventDefault();
@@ -243,6 +247,17 @@ export function ShareRun({ me, canManage, onClose }) {
     );
   } else if (finished) {
     body = <Summary results={results} total={total} />;
+  } else if (mode === 'all') {
+    body = (
+      <OpenAllGroups
+        tasks={remaining}
+        onFinished={(ids, status) => {
+          const nextResults = { ...results, ...Object.fromEntries(ids.map((id) => [id, status])) };
+          setResults(nextResults);
+          if (nextResults[runTasks[index]?.id]) go(nextUnfinished(index, nextResults));
+        }}
+      />
+    );
   } else {
     const group = current.group;
     body = (
@@ -420,15 +435,36 @@ export function ShareRun({ me, canManage, onClose }) {
   }
 
   const running = Boolean(current);
+  const modeSwitch = running && remaining.length > 1 && (
+    <SegmentedControl
+      label="How to share"
+      model="radio"
+      size="sm"
+      className="mb-4"
+      options={[
+        ['one', 'One at a time'],
+        ['all', `Open all ${remaining.length} at once`],
+      ]}
+      value={mode}
+      onChange={(next) => {
+        setDraft(null);
+        setMode(next);
+      }}
+    />
+  );
   return (
     <Modal
       open
       size="lg"
       onClose={onClose}
       title="Share run"
-      description="One group at a time: copy and open the group, post it there, then mark it as shared. SocialHub never posts in groups for you."
+      description="Copy the text, open the groups, post it there, then mark them as shared. Facebook lets no app post in groups, so the posting itself is yours."
       footer={
-        running ? (
+        running && mode === 'all' ? (
+          <Button variant="ghost" size="sm" onClick={() => setEnded(true)}>
+            End run
+          </Button>
+        ) : running ? (
           <>
             <div className="mr-auto flex gap-1">
               <Button
@@ -484,6 +520,7 @@ export function ShareRun({ me, canManage, onClose }) {
         )
       }
     >
+      {modeSwitch}
       {body}
     </Modal>
   );
