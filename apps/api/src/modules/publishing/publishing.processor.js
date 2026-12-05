@@ -22,6 +22,7 @@ import {
   publishIssues,
 } from '@socialhub/shared';
 import { logger } from '../../config/logger.js';
+import { postFinished } from '../notifications/notifications.service.js';
 import { randomToken } from '../../lib/crypto.js';
 import { facebookSettings, providerSettings } from '../../integrations/meta/settings.js';
 import {
@@ -135,6 +136,7 @@ export async function syncJob(jobId, { now = new Date(), onlyIfChanged = false }
             cancelled: counts[D.CANCELLED],
           },
         }).catch((err) => logger.warn({ err }, 'Could not record a publishing activity entry'));
+        await postFinished(job._id);
       }
     }
     return updated;

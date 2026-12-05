@@ -30,3 +30,4 @@ export { PlatformAuditLog } from './PlatformAuditLog.js';
 export { AIProviderConfig } from './AIProviderConfig.js';
 export { AIExecution } from './AIExecution.js';
 export { AutomationUsage } from './AutomationUsage.js';
+export { Notification } from './Notification.js';

@@ -8,3 +8,4 @@ export * from './groups.js';
 export * from './analytics.js';
 export * from './platform.js';
 export * from './ai.js';
+export * from './notifications.js';

@@ -116,6 +116,13 @@ export default function PublishingPage() {
   const monthParam = searchParams.get('month');
   const month = isMonth(monthParam) ? monthParam : null;
   const [calendarJobId, setCalendarJobId] = useState(null);
+  // `?post=<id>` (from a notification) opens that post's details.
+  const postParam = searchParams.get('post');
+  const [seenPost, setSeenPost] = useState(null);
+  if (postParam !== seenPost) {
+    setSeenPost(postParam);
+    if (postParam) setCalendarJobId(postParam);
+  }
   const [openJob, setOpenJob] = useState(null);
   const [rescheduling, setRescheduling] = useState(null);
   const [draftDialogOpen, setDraftDialogOpen] = useState(false);
@@ -329,7 +336,14 @@ export default function PublishingPage() {
             setRescheduling(job);
           }}
           onRepeat={onRepeat}
-          onClose={() => setCalendarJobId(null)}
+          onClose={() => {
+            setCalendarJobId(null);
+            if (postParam) {
+              const next = new URLSearchParams(searchParams);
+              next.delete('post');
+              setSearchParams(next, { replace: true });
+            }
+          }}
         />
       )}
       {openJob && (

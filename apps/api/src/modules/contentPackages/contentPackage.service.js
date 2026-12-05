@@ -8,6 +8,7 @@ import {
 import { conflict, notFound, validationError } from '../../lib/errors.js';
 import { ContentPackage, MediaAsset, SocialAccount } from '../../models/index.js';
 import { recordActivity } from '../activity/activity.service.js';
+import { reviewDecided, reviewRequested } from '../notifications/notifications.service.js';
 import { hiddenMediaIds, mediaView } from '../media/media.service.js';
 import { accessibleAccountFilter } from '../socialAccounts/socialAccount.service.js';
 import { restrictedAccountIds, targetsAreVisible } from './contentAccess.js';
@@ -325,6 +326,7 @@ export async function requestReview(workspace, membership, actor, packageId, { n
     metadata: { hasNote: Boolean(note) },
     context,
   });
+  await reviewRequested(workspace, actor, pkg, note);
   return getDraft(workspace, membership, pkg._id);
 }
 
@@ -374,6 +376,7 @@ export async function decideReview(
     metadata: {},
     context,
   });
+  await reviewDecided(workspace, actor, pkg, { approve, comment });
   return getDraft(workspace, membership, pkg._id);
 }
 
@@ -420,4 +423,5 @@ export async function approveByPublishing(workspace, actor, pkg, context) {
     metadata: { published: true },
     context,
   });
+  await reviewDecided(workspace, actor, updated, { approve: true, viaPublish: true });
 }

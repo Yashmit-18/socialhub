@@ -29,6 +29,7 @@ import * as invitations from '../invitations/invitation.service.js';
 import { mountMediaRoutes } from '../media/media.routes.js';
 import * as members from '../members/member.service.js';
 import { mountMetaWorkspaceRoutes } from '../meta/meta.routes.js';
+import { mountNotificationRoutes } from '../notifications/notifications.routes.js';
 import { mountPublishingRoutes } from '../publishing/publishing.routes.js';
 import { mountSocialAccountRoutes } from '../socialAccounts/socialAccount.routes.js';
 import { listConnections } from '../socialAccounts/socialAccount.service.js';
@@ -278,6 +279,7 @@ export function workspacesRouter({ sensitiveLimiter = passThrough } = {}) {
   /* ------------------------------------------- composer: drafts, media, presets */
 
   mountContentPackageRoutes(scoped);
+  mountNotificationRoutes(scoped);
   mountMediaRoutes(scoped);
   mountAccountPresetRoutes(scoped);
   mountComposerDefaultsRoutes(scoped);

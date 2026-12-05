@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useOptionalWorkspace } from '../../context/WorkspaceContext.jsx';
 import { clearLocalDraftsForUser } from '../../features/composer/services/localStore.js';
 import { useSharingTasks } from '../../features/groups/api.js';
+import { NotificationBell } from '../../features/notifications/NotificationBell.jsx';
 import { useActiveIndicator } from '../../hooks/useActiveIndicator.js';
 import { useThemeTransition } from '../../hooks/useThemeTransition.js';
 import { useWorkspaces } from '../../lib/queries.js';
@@ -487,6 +488,7 @@ export function AppShell({ children, workspace: workspaceOverride, area = null }
             </ButtonLink>
           )}
 
+          {workspace && <NotificationBell workspace={workspace} />}
           <ThemeToggle isDark={isDark} onToggle={toggle} />
           <UserMenu />
         </header>
