@@ -62,7 +62,7 @@ function DayToggle({ day, on, onToggle, disabled }) {
 }
 
 /**
- * Settings › Posting schedule: the workspace's weekly posting times. Owners and admins change
+ * The Posting schedule page's editor: the workspace's weekly posting times. Owners and admins change
  * them; everyone else sees them. They only fill in the schedule when someone picks "Next free
  * posting time" while scheduling a post: nothing is published because of them.
  */
@@ -111,8 +111,8 @@ export function PostingScheduleSettings() {
     <Card>
       <CardHeader
         icon={CalendarCheck}
-        title="Posting schedule"
-        description="Your usual posting times each week. When you schedule a post, “Next free posting time” picks the first one that is still free."
+        title="Posting times"
+        description="Add a time, then pick the days it is used on. Up to 8 times."
       />
       <CardBody className="space-y-4">
         <FormError message={error} />

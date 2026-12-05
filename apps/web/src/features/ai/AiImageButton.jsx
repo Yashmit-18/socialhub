@@ -85,7 +85,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
   const ratios = images.aspectRatios?.length ? images.aspectRatios : ['1:1'];
   const service = images.provider === 'CLOUDFLARE' ? 'Cloudflare Workers AI' : 'Google Gemini';
   const chosenShape = ratios.includes(shape) ? shape : ratios[0];
-  // The workspace's signature look (Settings › Brand kit), applied to every image unless the
+  // The workspace's signature look (the Brand kit page), applied to every image unless the
   // person switches it off for this one.
   const brandKit = workspace.brandKit ?? {};
   const hasBrandStyle = Boolean(brandKit.imageStyle?.trim() || brandKit.colors?.length);
@@ -227,8 +227,8 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
               </label>
             ) : (
               <p className="text-xs text-muted">
-                Tip: set a signature style and background in Settings › Brand kit, so all your
-                images look alike.
+                Tip: set a signature style and background on the Brand kit page, so all your images
+                look alike.
               </p>
             )}
             {stampable && onAddFiles && (
@@ -243,7 +243,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                 <span>
                   Add my logo{brandKit.frame ? ' and frame' : ''}
                   <span className="block text-xs text-muted">
-                    From Settings › Brand kit, added when you put the image in your post.
+                    From your Brand kit, added when you put the image in your post.
                   </span>
                 </span>
               </label>

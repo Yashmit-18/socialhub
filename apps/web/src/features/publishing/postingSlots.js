@@ -1,5 +1,5 @@
 /**
- * The workspace's weekly posting schedule (Settings › Posting schedule) and "Next free posting
+ * The workspace's weekly posting schedule (the Posting schedule page) and "Next free posting
  * time" when scheduling a post. Slots are `{ weekday, time }` in the workspace time zone,
  * Monday = 0. A slot is taken when one of the chosen accounts already has a post within half an
  * hour of it (scheduled, going out or published; failed and cancelled posts do not count).

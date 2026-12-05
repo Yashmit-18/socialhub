@@ -1,4 +1,4 @@
-// Settings › Brand kit, with the API mocked by fetch.
+// The Brand kit page, with the API mocked by fetch.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceProvider } from '../../context/WorkspaceContext.jsx';
 import { setAccessToken } from '../../lib/api.js';
 import { jsonResponse, mockFetch } from '../../test/fetchMock.js';
-import { BrandKitSettings } from './BrandKitSettings.jsx';
+import BrandKitPage from './BrandKitPage.jsx';
 import { workspace } from './fixtures.js';
 
 vi.mock('sonner', () => ({
@@ -26,7 +26,7 @@ function renderCard({ role = 'OWNER', brandKit } = {}) {
   render(
     <QueryClientProvider client={queryClient}>
       <WorkspaceProvider workspace={ws}>
-        <BrandKitSettings />
+        <BrandKitPage />
       </WorkspaceProvider>
     </QueryClientProvider>,
   );

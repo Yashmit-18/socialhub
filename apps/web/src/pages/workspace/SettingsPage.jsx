@@ -17,8 +17,6 @@ import { FormError, Input, PasswordInput, Select } from '../../components/ui/Fie
 import { Modal } from '../../components/ui/Modal.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { AiProvidersSettings } from '../../features/ai/AiProvidersSettings.jsx';
-import { BrandKitSettings } from '../../features/ai/BrandKitSettings.jsx';
-import { PostingScheduleSettings } from '../../features/publishing/PostingScheduleSettings.jsx';
 import { PublishingModeSettings } from '../../features/publishing/PublishingModeSettings.jsx';
 import { useApiForm } from '../../hooks/useApiForm.js';
 import { api } from '../../lib/api.js';
@@ -281,8 +279,6 @@ export default function SettingsPage() {
       {/* A readable column: nothing here needs the full width of the page. */}
       <div className="max-w-3xl space-y-6">
         <GeneralSettings />
-        <PostingScheduleSettings />
-        <BrandKitSettings />
         <PublishingModeSettings />
         <AiProvidersSettings />
         {role === ROLES.OWNER && (

@@ -50,6 +50,8 @@ const MetaOAuthResultPage = lazy(() => import('./pages/MetaOAuthResultPage.jsx')
 const TeamPage = lazy(() => import('./pages/workspace/TeamPage.jsx'));
 const ActivityPage = lazy(() => import('./pages/workspace/ActivityPage.jsx'));
 const SettingsPage = lazy(() => import('./pages/workspace/SettingsPage.jsx'));
+const BrandKitPage = lazy(() => import('./features/ai/BrandKitPage.jsx'));
+const PostingSchedulePage = lazy(() => import('./features/publishing/PostingSchedulePage.jsx'));
 const AccountPage = lazy(() => import('./pages/account/AccountPage.jsx'));
 
 // The not-found page lives in its own file (the admin area shows it too); still exported here.
@@ -109,6 +111,8 @@ export const routes = [
               },
               { path: 'publishing', element: <PublishingPage /> },
               { path: 'analytics', element: <AnalyticsPage /> },
+              { path: 'brand', element: <BrandKitPage /> },
+              { path: 'schedule', element: <PostingSchedulePage /> },
               {
                 path: 'accounts',
                 element: <AccountsLayout />,

@@ -5,6 +5,7 @@ import {
   Copy,
   ExternalLink,
   Hand,
+  ListChecks,
   RotateCcw,
   ShieldAlert,
   SkipForward,
@@ -12,7 +13,7 @@ import {
   Undo2,
   UsersRound,
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { Badge } from '../../components/ui/Badge.jsx';
@@ -35,6 +36,8 @@ import { useSharingTasks, useUpdateTask, useWriteGroupVersion } from './api.js';
 import { useAiStatus } from '../ai/useAi.js';
 import { readyProvider } from '../ai/labels.js';
 import { taskText } from './helpers.js';
+
+const ShareRun = lazy(() => import('./ShareRun.jsx').then((m) => ({ default: m.ShareRun })));
 
 const PAGE_SIZE = 20;
 const { OPEN, DONE, SKIPPED } = SHARING_TASK_STATUS;
@@ -481,6 +484,7 @@ export default function TasksPage() {
   const [status, setStatus] = useState(OPEN);
   const [assignee, setAssignee] = useState(canComplete && !canManage ? 'available' : 'any');
   const [page, setPage] = useState(1);
+  const [running, setRunning] = useState(false);
   const tasks = useSharingTasks(workspace.id, { status, assignee, page, limit: PAGE_SIZE });
   const data = tasks.data;
   const counts = data?.counts;
@@ -503,17 +507,29 @@ export default function TasksPage() {
             count: counts ? counts[key] : undefined,
           }))}
         />
-        <FilterSelect
-          label="Whose tasks"
-          value={assignee}
-          highlight={false}
-          options={ASSIGNEE_OPTIONS}
-          onChange={(value) => {
-            setAssignee(value);
-            setPage(1);
-          }}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterSelect
+            label="Whose tasks"
+            value={assignee}
+            highlight={false}
+            options={ASSIGNEE_OPTIONS}
+            onChange={(value) => {
+              setAssignee(value);
+              setPage(1);
+            }}
+          />
+          {canComplete && status === OPEN && (counts?.open ?? 0) > 0 && (
+            <Button size="sm" onClick={() => setRunning(true)}>
+              <ListChecks className="h-3.5 w-3.5" aria-hidden="true" /> Start share run
+            </Button>
+          )}
+        </div>
       </div>
+      {running && (
+        <Suspense fallback={null}>
+          <ShareRun me={user?.id} canManage={canManage} onClose={() => setRunning(false)} />
+        </Suspense>
+      )}
 
       {tasks.isPending ? (
         <TasksSkeleton />

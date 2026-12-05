@@ -141,7 +141,7 @@ function NextSlotButton({ slot, schedule, onPick, disabled }) {
           : `Next free posting time (${slot.label})`}
       </button>
       <span className="text-xs text-slate-600 dark:text-slate-400">
-        From your posting schedule in Settings.
+        From your Posting schedule.
       </span>
     </div>
   );
