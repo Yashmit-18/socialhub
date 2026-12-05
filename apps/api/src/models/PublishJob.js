@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { audienceSubschema } from './audienceSchema.js';
 import {
   HASHTAG_PLACEMENTS,
   PUBLISHING_MODES,
@@ -32,6 +33,7 @@ const contentSchema = new mongoose.Schema(
     hashtags: { type: [String], default: [] },
     hashtagPlacement: { type: String, enum: Object.values(HASHTAG_PLACEMENTS) },
     firstComment: { type: String, default: '' },
+    audience: { type: audienceSubschema, default: null },
     /** Ordered. `kind` is copied so platform rules can be checked without loading the files. */
     media: {
       type: [

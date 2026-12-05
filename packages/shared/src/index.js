@@ -9,3 +9,4 @@ export * from './analytics.js';
 export * from './platform.js';
 export * from './ai.js';
 export * from './notifications.js';
+export * from './audience.js';

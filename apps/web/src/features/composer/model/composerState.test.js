@@ -99,6 +99,7 @@ describe('createInitialComposerState', () => {
       hashtagPlacement: HASHTAG_PLACEMENTS.CAPTION,
       keywords: [],
       firstComment: '',
+      audience: { mode: 'PREFER', countries: [], regions: [], cities: [] },
       media: [],
       selectedAccountIds: [],
       appliedDefaults: null,

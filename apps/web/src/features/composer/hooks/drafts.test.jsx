@@ -184,6 +184,7 @@ describe('useLocalAutosave', () => {
       hashtagPlacement: 'CAPTION',
       keywords: ['beach wear'],
       firstComment: 'Link in bio',
+      audience: null,
       selectedAccountIds: ['acc-fb-1'],
       missingMedia: [{ fileName: 'beach.jpg', kind: 'IMAGE', altText: 'People on a beach' }],
     });
@@ -558,6 +559,7 @@ describe('useServerDraft', () => {
         hashtagPlacement: 'CAPTION',
         keywords: [],
         firstComment: '',
+        audience: null,
         media: [],
         targetAccountIds: [],
       });

@@ -28,6 +28,7 @@ import {
   publishIssues,
 } from '@socialhub/shared';
 import { logger } from '../../config/logger.js';
+import { audienceOf } from '../../models/audienceSchema.js';
 import { sha256 } from '../../lib/crypto.js';
 import { runInTransaction } from '../../db/mongoose.js';
 import { facebookSettings, instagramSettings } from '../../integrations/meta/settings.js';
@@ -519,6 +520,7 @@ export async function createJob(
     hashtags: [...pkg.hashtags],
     hashtagPlacement: pkg.hashtagPlacement,
     firstComment: pkg.firstComment,
+    audience: audienceOf(pkg.audience),
     media,
   };
   if (media.some((m) => !m.kind)) {
@@ -841,6 +843,7 @@ export async function copyJobToDraft(workspace, membership, actor, jobId, contex
     ...(content.hashtagPlacement ? { hashtagPlacement: content.hashtagPlacement } : {}),
     keywords: original?.keywords ?? [],
     firstComment: content.firstComment ?? '',
+    audience: audienceOf(content.audience),
     media,
     targetAccountIds,
   });

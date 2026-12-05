@@ -1,3 +1,4 @@
+import { AUDIENCE_LIMITS, AUDIENCE_MODES, hasAudience } from '@socialhub/shared';
 import {
   ALT_TEXT_MAX,
   COMPOSER_PLATFORMS,
@@ -7,6 +8,7 @@ import {
   UPLOAD_STATUS,
   createInitialComposerState,
   createMediaItem,
+  emptyAudience,
 } from './composerState.js';
 import { resolveApiLink } from '../../../lib/api.js';
 import { HASHTAG_PLACEMENTS, TEXT_LIMITS, mergeUnique } from './text.js';
@@ -46,6 +48,47 @@ const hashtagsOf = (value) =>
     TEXT_LIMITS.HASHTAGS_MAX,
   );
 
+const placesOf = (value, max) => {
+  const seen = new Set();
+  const out = [];
+  for (const p of Array.isArray(value) ? value : []) {
+    const key = typeof p?.key === 'string' || typeof p?.key === 'number' ? String(p.key) : '';
+    if (!/^\d{1,20}$/.test(key) || seen.has(key) || typeof p?.name !== 'string' || !p.name.trim())
+      continue;
+    seen.add(key);
+    out.push({
+      key,
+      name: capCodePoints(p.name.trim(), AUDIENCE_LIMITS.PLACE_NAME_MAX),
+      detail: capCodePoints(text(p.detail).trim(), AUDIENCE_LIMITS.PLACE_NAME_MAX),
+    });
+  }
+  return out.slice(0, max);
+};
+
+/** A stored or restored audience location, checked like the API would; empty if absent. */
+export function audienceOf(value) {
+  if (!value || typeof value !== 'object') return emptyAudience();
+  return {
+    mode: Object.values(AUDIENCE_MODES).includes(value.mode) ? value.mode : AUDIENCE_MODES.PREFER,
+    countries: uniqueStrings(value.countries)
+      .filter((c) => /^[A-Z]{2}$/.test(c))
+      .slice(0, AUDIENCE_LIMITS.COUNTRIES_MAX),
+    regions: placesOf(value.regions, AUDIENCE_LIMITS.REGIONS_MAX),
+    cities: placesOf(value.cities, AUDIENCE_LIMITS.CITIES_MAX),
+  };
+}
+
+/** What the API is sent: the audience, or null when it names no place. */
+const audienceInput = (audience) =>
+  hasAudience(audience)
+    ? {
+        mode: audience.mode,
+        countries: [...audience.countries],
+        regions: audience.regions.map((p) => ({ ...p })),
+        cities: audience.cities.map((p) => ({ ...p })),
+      }
+    : null;
+
 const keywordsOf = (value) =>
   mergeUnique(
     [],
@@ -69,6 +112,7 @@ export function toLocalDraft(state) {
     hashtagPlacement: state.hashtagPlacement,
     keywords: [...state.keywords],
     firstComment: state.firstComment,
+    audience: audienceInput(state.audience),
     selectedAccountIds: [...state.selectedAccountIds],
     missingMedia: state.media.map((m) => ({
       fileName: m.fileName,
@@ -100,6 +144,7 @@ export function fromLocalDraft(data) {
       hashtagPlacement: placementOf(data?.hashtagPlacement),
       keywords: keywordsOf(data?.keywords),
       firstComment: text(data?.firstComment),
+      audience: audienceOf(data?.audience),
       selectedAccountIds: uniqueStrings(data?.selectedAccountIds),
     },
     missingMedia,
@@ -144,6 +189,7 @@ export function toContentPackageInput(state, { availableAccountIds = null } = {}
       hashtagPlacement: state.hashtagPlacement,
       keywords: [...state.keywords],
       firstComment: state.firstComment,
+      audience: audienceInput(state.audience),
       media: uploaded.map((m) => ({ mediaId: m.upload.mediaId, altText: m.altText })),
       targetAccountIds: available
         ? state.selectedAccountIds.filter((id) => available.has(id))
@@ -221,6 +267,7 @@ export function fromContentPackage(contentPackage) {
     hashtagPlacement: placementOf(contentPackage?.hashtagPlacement),
     keywords: keywordsOf(contentPackage?.keywords),
     firstComment: text(contentPackage?.firstComment),
+    audience: audienceOf(contentPackage?.audience),
     media,
     selectedAccountIds: uniqueStrings(contentPackage?.targetAccountIds),
   };

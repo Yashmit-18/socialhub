@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import { z } from 'zod';
 import {
   PERMISSIONS,
+  audienceSearchQuerySchema,
   cursorPaginationSchema,
   objectIdSchema,
   selectSocialAccountsSchema,
@@ -18,6 +19,7 @@ import {
   handleDataDeletion,
   handleDeauthorize,
 } from './metaCallbacks.service.js';
+import { searchLocations } from './locationSearch.service.js';
 import { connectionDetail, listSyncRuns } from '../socialAccounts/accountManagement.service.js';
 import * as connections from './metaConnection.service.js';
 import {
@@ -99,6 +101,17 @@ export function integrationsRouter() {
 /** Workspace-scoped Meta management, mounted on the workspace router. */
 export function mountMetaWorkspaceRoutes(scoped) {
   const manage = requirePermission(PERMISSIONS.SOCIAL_CONNECTIONS_MANAGE);
+
+  // Places for a post's audience location (Facebook Pages), searched with Meta.
+  scoped.get(
+    '/meta/locations',
+    requirePermission(PERMISSIONS.CONTENT_CREATE),
+    validate({ query: audienceSearchQuerySchema }),
+    async (req, res) => {
+      res.set('Cache-Control', 'private, max-age=300');
+      res.json(await searchLocations(req.membership, req.valid.query));
+    },
+  );
 
   scoped.post(
     '/meta/authorizations',

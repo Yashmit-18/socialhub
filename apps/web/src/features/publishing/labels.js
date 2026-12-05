@@ -160,6 +160,8 @@ const WARNING_TEXT = {
   [PUBLISH_WARNINGS.HASHTAGS_NOT_SENT]:
     'The hashtags were not sent, because they were set to go in the first comment.',
   [PUBLISH_WARNINGS.ALT_TEXT_NOT_SENT]: 'The image descriptions (alt text) were not sent.',
+  [PUBLISH_WARNINGS.AUDIENCE_NOT_SENT]:
+    'The audience location was not used: only Facebook Pages support it.',
   [PUBLISH_WARNINGS.CAPTION_NOT_ATTACHED]:
     'Instagram published the post but reported that the caption could not be attached.',
   [PUBLISH_WARNINGS.PLATFORM_PARTIAL]:

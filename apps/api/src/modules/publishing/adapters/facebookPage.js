@@ -1,4 +1,9 @@
-import { MEDIA_KINDS, PUBLISH_ERROR_CODES } from '@socialhub/shared';
+import {
+  AUDIENCE_MODES,
+  MEDIA_KINDS,
+  PUBLISH_ERROR_CODES,
+  toGeoLocations,
+} from '@socialhub/shared';
 import { config } from '../../../config/env.js';
 import {
   META_ERROR_KINDS,
@@ -20,6 +25,11 @@ import { PublishError, fromMetaError } from '../publishError.js';
  *                    POST /{page-id}/feed    message, attached_media[n]       → { id }
  *   one video        POST /{page-id}/videos  file_url, description           → { id } (video)
  *                    GET  /{video-id}?fields=status,permalink_url   until processed
+ *
+ * An audience location adds one field to the request that creates the post (never to the
+ * unpublished photo uploads): `feed_targeting` = {geo_locations} (people there are more likely
+ * to see it; others may still see it) or `targeting` = {geo_locations} (only people there can
+ * see it), as Meta documents for /feed, /photos and /videos.
  *
  * Meta downloads media from the given URLs, so they must be public HTTPS URLs.
  *
@@ -66,6 +76,17 @@ function videoUrl(permalink, videoId) {
   return `https://www.facebook.com/${videoId}`;
 }
 
+/**
+ * The form field for a post's audience location: `feed_targeting` (preferred audience) or
+ * `targeting` (only these places), each `{ geo_locations }` as JSON. None without places.
+ */
+export function audienceFields(audience) {
+  const geo = toGeoLocations(audience);
+  if (!geo) return {};
+  const field = audience.mode === AUDIENCE_MODES.ONLY ? 'targeting' : 'feed_targeting';
+  return { [field]: JSON.stringify({ geo_locations: geo }) };
+}
+
 /** The id Meta returned for a created object; without one nothing is reported as published. */
 function requireId(value, what) {
   if (typeof value === 'string' || typeof value === 'number') {
@@ -82,7 +103,15 @@ export const facebookPageAdapter = Object.freeze({
   name: 'facebook-page',
   simulated: false,
 
-  async publish({ account, accessToken, caption, media, providerState, saveProviderState }) {
+  async publish({
+    account,
+    accessToken,
+    caption,
+    media,
+    audience = null,
+    providerState,
+    saveProviderState,
+  }) {
     const { appSecret } = facebookSettings();
     const root = `${META_HOSTS.facebookGraph}/${metaSettings().graphVersion}`;
     const base = `${root}/${encodeURIComponent(account.externalId)}`;
@@ -99,6 +128,7 @@ export const facebookPageAdapter = Object.freeze({
       }
     };
     const withAlt = (item) => (item.altText ? { alt_text_custom: item.altText } : {});
+    const located = audienceFields(audience);
 
     // A video upload that an earlier attempt already handed to Facebook: only check it.
     if (providerState?.videoId) {
@@ -118,11 +148,17 @@ export const facebookPageAdapter = Object.freeze({
     });
 
     if (media.length === 0) {
-      return published(requireId((await post('/feed', { message: caption }, true))?.id, 'post'));
+      return published(
+        requireId((await post('/feed', { message: caption, ...located }, true))?.id, 'post'),
+      );
     }
 
     if (media[0].kind === MEDIA_KINDS.VIDEO) {
-      const body = await post('/videos', { file_url: media[0].url, description: caption }, true);
+      const body = await post(
+        '/videos',
+        { file_url: media[0].url, description: caption, ...located },
+        true,
+      );
       const videoId = requireId(body?.id ?? body?.video_id, 'video');
       try {
         await saveProviderState({ videoId });
@@ -140,14 +176,14 @@ export const facebookPageAdapter = Object.freeze({
     if (media.length === 1) {
       const body = await post(
         '/photos',
-        { url: media[0].url, caption, ...withAlt(media[0]) },
+        { url: media[0].url, caption, ...withAlt(media[0]), ...located },
         true,
       );
       // `post_id` is the feed post ("pageid_postid"); `id` is the photo itself.
       return published(requireId(body?.post_id ?? body?.id, 'photo post'));
     }
 
-    const form = { message: caption };
+    const form = { message: caption, ...located };
     for (const [index, item] of media.entries()) {
       // Unpublished photos are invisible (Meta keeps them about 24 hours), so repeating this
       // step on a retry is harmless.

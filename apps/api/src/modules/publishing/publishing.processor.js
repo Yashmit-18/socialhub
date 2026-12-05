@@ -12,6 +12,7 @@ import {
   PUBLISH_ERROR_CODES,
   PUBLISH_JOB_STATUS,
   PUBLISH_WARNINGS,
+  SOCIAL_PLATFORMS,
   isInstagramDirectProvider,
   composeCaption,
   deriveJobStatus,
@@ -22,6 +23,7 @@ import {
   publishIssues,
 } from '@socialhub/shared';
 import { logger } from '../../config/logger.js';
+import { audienceOf } from '../../models/audienceSchema.js';
 import { postFinished } from '../notifications/notifications.service.js';
 import { randomToken } from '../../lib/crypto.js';
 import { facebookSettings, providerSettings } from '../../integrations/meta/settings.js';
@@ -566,6 +568,11 @@ async function prepare(destination, job) {
   if (content.hashtagPlacement === 'FIRST_COMMENT' && content.hashtags.length) {
     warnings.push(PUBLISH_WARNINGS.HASHTAGS_NOT_SENT);
   }
+  const audience = audienceOf(content.audience);
+  // Only Facebook Pages take an audience location; Instagram has no such option.
+  if (audience && destination.platform !== SOCIAL_PLATFORMS.FACEBOOK_PAGE) {
+    warnings.push(PUBLISH_WARNINGS.AUDIENCE_NOT_SENT);
+  }
   return {
     adapter,
     warnings,
@@ -577,6 +584,7 @@ async function prepare(destination, job) {
       attempt: destination.attemptCount,
       caption: composeCaption(content, destination.platform),
       media,
+      audience,
       providerState: destination.providerState ?? null,
       saveProviderState: async (state) => {
         await PublishDestination.updateOne(

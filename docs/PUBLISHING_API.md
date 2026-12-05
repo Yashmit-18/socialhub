@@ -698,6 +698,27 @@ Still to do with **real** accounts, with the owner's approval for each test post
    `instagram_content_publish` (or `instagram_business_*` for Instagram Login), Business
    Verification, and the app switched to Live mode.
 
+### Audience location (Facebook Pages)
+
+A draft may carry `audience` = `{ mode, countries, regions, cities }` (null = everyone). It is
+copied into the job and added to the request that creates the Facebook post (`/feed`,
+`/photos`, `/videos`; never the unpublished photo uploads of an album):
+
+- `PREFER` → `feed_targeting={"geo_locations":{...}}`: people in those places are more likely
+  to see the post; others may still see it. Reach is not guaranteed.
+- `ONLY` → `targeting={"geo_locations":{...}}`: only people in those places can see it.
+
+Countries are ISO codes. Regions and cities are the keys returned by
+`GET /workspaces/:id/meta/locations?q=&type=city|region` (`content:create`), which calls
+Meta's `GET /search?type=adgeolocation` with the token of a connected Facebook Page the person
+may use. Answers `503 LOCATION_SEARCH_UNAVAILABLE` without the Meta app or such a Page, and
+`502 LOCATION_SEARCH_FAILED` when Meta refuses. Instagram destinations ignore the audience and
+get the warning `AUDIENCE_NOT_SENT`.
+
+**Not verified against the real Graph API yet:** tested with a simulated Meta only. Meta does
+not document which permission the location search needs; if it refuses a Page token, countries
+still work (they need no search).
+
 ## 8. Known limitations
 
 - **First comments are not posted.** They need Meta permissions SocialHub does not request.

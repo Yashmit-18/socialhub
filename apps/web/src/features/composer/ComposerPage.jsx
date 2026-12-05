@@ -12,6 +12,7 @@ import {
   Eye,
   FlaskConical,
   Hash,
+  MapPin,
   MessageCircle,
   PenLine,
   Search,
@@ -58,6 +59,8 @@ import { BrandStampButton } from '../ai/BrandStampButton.jsx';
 import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
+import { AudienceLocation } from './components/audience/AudienceLocation.jsx';
+import { audienceSummary } from './components/audience/countries.js';
 import { HashtagEditor } from './components/text/HashtagEditor.jsx';
 import { KeywordEditor } from './components/text/KeywordEditor.jsx';
 import { useAccountPresets } from './hooks/useAccountPresets.js';
@@ -147,10 +150,11 @@ const FIELD_SECTIONS = {
   platformCaption: 'composer-caption',
   hashtags: 'composer-hashtags',
   firstComment: 'composer-first-comment',
+  audience: 'composer-audience',
 };
 
 /** Fields kept under "More options" (opened when an issue there is selected). */
-const MORE_OPTION_FIELDS = new Set(['hashtags', 'firstComment']);
+const MORE_OPTION_FIELDS = new Set(['hashtags', 'firstComment', 'audience']);
 
 /** Below xl, switch between the editor and the preview (side by side on xl screens). */
 function ViewSwitch({ view, onChange, issueCount }) {
@@ -588,6 +592,7 @@ function Composer() {
     state.hashtags.length > 0 &&
       `${state.hashtags.length} ${state.hashtags.length === 1 ? 'hashtag' : 'hashtags'}`,
     state.firstComment.trim() && 'first comment',
+    audienceSummary(state.audience) && `audience: ${audienceSummary(state.audience)}`,
     state.keywords.length > 0 &&
       `${state.keywords.length} ${state.keywords.length === 1 ? 'keyword' : 'keywords'}`,
   ].filter(Boolean);
@@ -595,7 +600,7 @@ function Composer() {
   const moreSummary =
     usedOptions.length > 0
       ? usedOptions.join(' · ')
-      : 'Hashtags, a first comment and internal keywords';
+      : 'Hashtags, first comment, audience location and keywords';
 
   return (
     <>
@@ -783,6 +788,19 @@ function Composer() {
               />
             </OptionGroup>
             <OptionGroup
+              id="composer-audience"
+              icon={MapPin}
+              title="Audience location"
+              hint="Reach people in chosen places"
+            >
+              <AudienceLocation
+                state={state}
+                dispatch={dispatch}
+                workspaceId={workspace.id}
+                platforms={validation.platforms}
+              />
+            </OptionGroup>
+            <OptionGroup
               id="composer-keywords"
               icon={Search}
               title="Internal SEO keywords"
@@ -894,6 +912,7 @@ function Composer() {
           warnings={accountsReady ? validation.warnings.map((issue) => issue.message) : []}
           blockers={publishBlockers}
           hasFirstComment={Boolean(state.firstComment.trim())}
+          audience={state.audience}
           hashtagsInFirstComment={
             state.hashtagPlacement === HASHTAG_PLACEMENTS.FIRST_COMMENT && state.hashtags.length > 0
           }

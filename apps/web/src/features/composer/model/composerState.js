@@ -1,5 +1,7 @@
 import {
+  AUDIENCE_MODES,
   COMPOSER_LIMITS,
+  audiencePlaceCount,
   MEDIA_KINDS as SHARED_MEDIA_KINDS,
   SOCIAL_PLATFORMS,
 } from '@socialhub/shared';
@@ -93,6 +95,8 @@ export function createInitialComposerState() {
     /** Internal SEO keywords: stored with the content, never published. */
     keywords: [],
     firstComment: '',
+    /** Facebook Pages only: where the post's audience is. No places = everyone. */
+    audience: emptyAudience(),
     media: [],
     selectedAccountIds: [],
     /**
@@ -103,6 +107,21 @@ export function createInitialComposerState() {
     appliedDefaults: null,
     revision: 0,
   };
+}
+
+/** No audience location: the post is for everyone. */
+export function emptyAudience() {
+  return { mode: AUDIENCE_MODES.PREFER, countries: [], regions: [], cities: [] };
+}
+
+const placeKeys = (list) => (list ?? []).map((p) => p.key).join(',');
+function sameAudience(a, b) {
+  return (
+    a.mode === b?.mode &&
+    (a.countries ?? []).join(',') === (b?.countries ?? []).join(',') &&
+    placeKeys(a.regions) === placeKeys(b?.regions) &&
+    placeKeys(a.cities) === placeKeys(b?.cities)
+  );
 }
 
 export const COMPOSER_ACTIONS = Object.freeze({
@@ -117,6 +136,7 @@ export const COMPOSER_ACTIONS = Object.freeze({
   ADD_KEYWORDS: 'keywords/add',
   REMOVE_KEYWORD: 'keywords/remove',
   SET_FIRST_COMMENT: 'firstComment/set',
+  SET_AUDIENCE: 'audience/set',
   ADD_MEDIA: 'media/add',
   UPDATE_MEDIA: 'media/update',
   MEDIA_UPLOAD_PROGRESS: 'media/uploadProgress',
@@ -149,6 +169,8 @@ export const composerActions = Object.freeze({
   /** Puts saved defaults into an untouched, empty post; does nothing otherwise. */
   applyDefaults: (defaults) => ({ type: A.APPLY_DEFAULTS, defaults }),
   setFirstComment: (value) => ({ type: A.SET_FIRST_COMMENT, value }),
+  /** Replace the audience location ({ mode, countries, regions, cities }). */
+  setAudience: (audience) => ({ type: A.SET_AUDIENCE, audience }),
   addMedia: (items) => ({ type: A.ADD_MEDIA, items }),
   /** Merge `patch` into a media item. `patch.upload` is merged into `item.upload`. */
   updateMedia: (id, patch) => ({ type: A.UPDATE_MEDIA, id, patch }),
@@ -274,6 +296,11 @@ export function composerReducer(state, action) {
     case A.SET_FIRST_COMMENT: {
       const firstComment = String(action.value ?? '');
       return firstComment === state.firstComment ? state : bump(state, { firstComment });
+    }
+
+    case A.SET_AUDIENCE: {
+      const audience = { ...emptyAudience(), ...(action.audience ?? {}) };
+      return sameAudience(audience, state.audience) ? state : bump(state, { audience });
     }
 
     case A.ADD_MEDIA: {
@@ -431,6 +458,7 @@ export function hasContent(state) {
     (!onlyDefaults && state.hashtags.length) ||
     (!onlyDefaults && state.keywords.length) ||
     state.firstComment.trim() ||
+    audiencePlaceCount(state.audience) > 0 ||
     state.media.length ||
     state.selectedAccountIds.length,
   );

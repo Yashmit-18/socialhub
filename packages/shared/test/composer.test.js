@@ -25,6 +25,7 @@ describe('contentPackageInputSchema', () => {
       firstComment: '',
       media: [],
       targetAccountIds: [],
+      audience: null,
     });
   });
 
@@ -38,6 +39,7 @@ describe('contentPackageInputSchema', () => {
       firstComment: 'Hi',
       media: [{ mediaId: id('a'), altText: 'A beach' }],
       targetAccountIds: [id('b'), id('c')],
+      audience: { mode: 'ONLY', countries: ['IN'], regions: [], cities: [] },
     };
     expect(contentPackageInputSchema.parse(draft)).toEqual(draft);
   });

@@ -257,6 +257,7 @@ describe('drafts', () => {
       hashtagPlacement: 'CAPTION',
       keywords: [],
       firstComment: '',
+      audience: null,
       media: [],
       targetAccountIds: ['acc-fb-1'],
     });

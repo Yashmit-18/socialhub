@@ -123,6 +123,7 @@ describe('toLocalDraft', () => {
       hashtagPlacement: HASHTAG_PLACEMENTS.FIRST_COMMENT,
       keywords: ['summer sale', 'discounts'],
       firstComment: 'Link in bio',
+      audience: null,
       selectedAccountIds: ['acc-fb-1', 'acc-ig-1'],
       missingMedia: [
         { fileName: 'm1.jpg', kind: MEDIA_KINDS.IMAGE, altText: 'Beach at sunset' },
@@ -221,6 +222,7 @@ describe('toContentPackageInput', () => {
       hashtagPlacement: HASHTAG_PLACEMENTS.FIRST_COMMENT,
       keywords: ['summer sale', 'discounts'],
       firstComment: 'Link in bio',
+      audience: null,
       media: [{ mediaId: 'med_1', altText: 'Beach at sunset' }],
       targetAccountIds: ['acc-fb-1', 'acc-ig-1'],
     });
@@ -377,6 +379,7 @@ describe('fromContentPackage', () => {
       hashtagPlacement: pkg.hashtagPlacement,
       keywords: pkg.keywords,
       firstComment: pkg.firstComment,
+      audience: null,
       media: pkg.media.map(({ mediaId, altText }) => ({ mediaId, altText })),
       targetAccountIds: pkg.targetAccountIds,
     });

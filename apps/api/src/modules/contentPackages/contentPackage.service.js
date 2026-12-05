@@ -8,6 +8,7 @@ import {
   memberCan,
 } from '@socialhub/shared';
 import { conflict, forbidden, notFound, validationError } from '../../lib/errors.js';
+import { audienceOf } from '../../models/audienceSchema.js';
 import { ContentPackage, DraftComment, MediaAsset, SocialAccount } from '../../models/index.js';
 import { recordActivity } from '../activity/activity.service.js';
 import { reviewDecided, reviewRequested } from '../notifications/notifications.service.js';
@@ -89,6 +90,7 @@ function view(pkg, visibleAccounts, assets) {
     hashtagPlacement: pkg.hashtagPlacement,
     keywords: [...pkg.keywords],
     firstComment: pkg.firstComment,
+    audience: audienceOf(pkg.audience),
     media: pkg.media
       .filter((entry) => assets.has(String(entry.media)))
       .map((entry) => ({
@@ -172,6 +174,7 @@ async function resolveInput(workspace, membership, actor, input) {
     hashtagPlacement: input.hashtagPlacement,
     keywords: input.keywords,
     firstComment: input.firstComment,
+    audience: input.audience ?? null,
     media: input.media.map((m) => ({ media: m.mediaId, altText: m.altText })),
     targetAccounts: input.targetAccountIds,
   };

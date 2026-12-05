@@ -5,6 +5,7 @@ import {
   REVIEW_STATES,
   SOCIAL_PLATFORMS,
 } from '@socialhub/shared';
+import { audienceSubschema } from './audienceSchema.js';
 import { jsonPlugin } from './plugins.js';
 
 /**
@@ -45,6 +46,8 @@ const contentPackageSchema = new mongoose.Schema(
     /** Internal SEO keywords. Never published. */
     keywords: { type: [String], default: [] },
     firstComment: { type: String, default: '' },
+    /** Facebook Pages only: the places the post is meant for. Absent/null = everyone. */
+    audience: { type: audienceSubschema, default: null },
     /** Ordered; the first item is the cover. */
     media: {
       type: [

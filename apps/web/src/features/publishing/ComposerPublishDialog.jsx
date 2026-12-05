@@ -1,15 +1,25 @@
 import {
+  AUDIENCE_MODES,
   MEDIA_KINDS,
   PUBLISHING_LIMITS,
   PUBLISHING_MODES,
   SOCIAL_PLATFORMS,
 } from '@socialhub/shared';
-import { CircleX, Film, FlaskConical, Images, TriangleAlert, UsersRound } from 'lucide-react';
+import {
+  CircleX,
+  Film,
+  FlaskConical,
+  Images,
+  MapPin,
+  TriangleAlert,
+  UsersRound,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/Button.jsx';
 import { Spinner } from '../../components/ui/Feedback.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
+import { audienceSummary } from '../composer/components/audience/countries.js';
 import { useNow } from '../composer/hooks/useNow.js';
 import { useAutoShare, useGroupCountsByPage } from '../groups/api.js';
 import { autoShareMessage } from '../groups/helpers.js';
@@ -166,6 +176,7 @@ export function ComposerPublishDialog({
   blockers = [],
   hasFirstComment = false,
   hashtagsInFirstComment = false,
+  audience = null,
   mediaCount = 0,
   media = [],
   captions = [],
@@ -248,6 +259,7 @@ export function ComposerPublishDialog({
   const facebookPages = accounts.filter(
     (account) => account.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE,
   );
+  const audiencePlaces = audienceSummary(audience);
   const groupCounts = useGroupCountsByPage(workspaceId, {
     enabled: live && facebookPages.length > 0,
   });
@@ -630,11 +642,28 @@ export function ComposerPublishDialog({
           />
         )}
 
+        {audiencePlaces && facebookPages.length > 0 && (
+          <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 dark:bg-white/[0.04] dark:text-slate-200">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
+            <span>
+              {audience.mode === AUDIENCE_MODES.ONLY
+                ? 'On Facebook, only people in '
+                : 'Facebook will show this more to people in '}
+              <span className="font-medium">{audiencePlaces}</span>
+              {audience.mode === AUDIENCE_MODES.ONLY ? ' can see it.' : '.'}
+            </span>
+          </p>
+        )}
+
         <ProblemList title="Fix these before publishing" items={blocking} tone="danger" />
         <ProblemList
           title="Worth checking"
           items={[
             ...warnings,
+            ...(audiencePlaces &&
+            accounts.some((a) => a.platform === SOCIAL_PLATFORMS.INSTAGRAM_ACCOUNT)
+              ? ['Instagram has no audience location: the post shows there as usual.']
+              : []),
             ...(hasFirstComment
               ? ['The first comment is saved with the draft but is not sent with the post yet.']
               : []),

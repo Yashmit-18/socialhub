@@ -6,6 +6,7 @@
  * platform rule (Instagram needs media, caption lengths per platform, …) blocks saving.
  */
 import { z } from 'zod';
+import { audienceSchema } from './audience.js';
 import { SOCIAL_PLATFORMS } from './enums.js';
 import { objectIdSchema } from './schemas.js';
 
@@ -141,6 +142,8 @@ export const contentPackageInputSchema = z.strictObject({
     )
     .default([]),
   targetAccountIds: destinationIdsSchema(L.TARGET_ACCOUNTS_MAX).default([]),
+  /** Facebook Pages only: the places the post is meant for. `null` = everyone. */
+  audience: audienceSchema,
 });
 
 /** PATCH body: a full save plus the version the editor last saw (optimistic concurrency). */

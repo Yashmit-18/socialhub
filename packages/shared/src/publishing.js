@@ -193,6 +193,8 @@ export const PUBLISH_WARNINGS = Object.freeze({
   /** Hashtags were set to go in the first comment, which is not sent. */
   HASHTAGS_NOT_SENT: 'HASHTAGS_NOT_SENT',
   ALT_TEXT_NOT_SENT: 'ALT_TEXT_NOT_SENT',
+  /** The post had an audience location, which only Facebook Pages take. */
+  AUDIENCE_NOT_SENT: 'AUDIENCE_NOT_SENT',
   /** Instagram published the post but reported that the caption could not be attached. */
   CAPTION_NOT_ATTACHED: 'CAPTION_NOT_ATTACHED',
   /** Instagram published the post but reported another part it could not apply. */
