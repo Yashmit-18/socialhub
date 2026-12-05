@@ -5,7 +5,17 @@ import {
   PERMISSIONS,
 } from '@socialhub/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, ImageUp, MessageSquareQuote, Palette, Plus, Save, Stamp, X } from 'lucide-react';
+import {
+  Crop,
+  Eye,
+  ImageUp,
+  MessageSquareQuote,
+  Palette,
+  Plus,
+  Save,
+  Stamp,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '../../components/layout/AppShell.jsx';
@@ -16,6 +26,8 @@ import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { api } from '../../lib/api.js';
 import { keys } from '../../lib/queries.js';
 import { cn } from '../../lib/utils.js';
+import { parseColor } from './colorCode.js';
+import { LogoCropDialog } from './LogoCropDialog.jsx';
 
 const EMPTY = {
   description: '',
@@ -36,8 +48,51 @@ const POSITION_LABELS = {
   'top-right': 'Top right',
   'top-left': 'Top left',
 };
-/** A logo file this large still fits the brand kit once encoded. */
-const LOGO_MAX_BYTES = 100 * 1024;
+/** Largest picture the cropper opens; the cropped logo is made small enough to store. */
+const LOGO_SOURCE_MAX_BYTES = 10 * 1024 * 1024;
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const DEFAULT_COLOR = '#6366F1';
+
+/**
+ * The colour code as text, editable by hand. A valid code is applied as it is typed; leaving
+ * the box with an invalid one puts the last valid colour back.
+ */
+function ColorCode({ value, onChange, disabled, label }) {
+  const [draft, setDraft] = useState(value);
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    // Changed by the picker: show the new code.
+    setShown(value);
+    setDraft(value);
+  }
+  const invalid = draft.trim() !== '' && parseColor(draft) === null;
+  return (
+    <input
+      type="text"
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      value={draft}
+      disabled={disabled}
+      spellCheck={false}
+      maxLength={20}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const parsed = parseColor(e.target.value);
+        if (parsed && parsed !== value) {
+          setShown(parsed);
+          onChange(parsed);
+        }
+      }}
+      onBlur={() => setDraft(value)}
+      className={cn(
+        'w-[5.5rem] rounded-md border bg-transparent px-1.5 py-0.5 font-mono text-xs uppercase tabular-nums text-slate-800 focus:outline-none focus:ring-2 dark:text-slate-100',
+        invalid
+          ? 'border-rose-400 focus:ring-rose-500/20'
+          : 'border-transparent hover:border-slate-200 focus:border-brand-500 focus:ring-brand-500/20 dark:hover:border-white/10',
+      )}
+    />
+  );
+}
 
 /** Ready-made signature looks, so nobody has to invent the words. */
 const STYLE_IDEAS = [
@@ -179,6 +234,10 @@ export default function BrandKitPage() {
   const [savedFor, setSavedFor] = useState(comparable(saved));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [newColor, setNewColor] = useState('');
+  const [colorError, setColorError] = useState(null);
+  /** The picture open in the crop dialog (a data URL), or null. */
+  const [cropSource, setCropSource] = useState(null);
 
   // Saved somewhere else meanwhile: show what is saved now.
   if (savedFor !== comparable(saved)) {
@@ -293,7 +352,14 @@ export default function BrandKitPage() {
                         }
                         className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0"
                       />
-                      <span className="text-xs text-muted tabular-nums">{color}</span>
+                      <ColorCode
+                        label={`Colour code ${index + 1}`}
+                        value={color}
+                        disabled={!editable}
+                        onChange={(next) =>
+                          set({ colors: kit.colors.map((c, i) => (i === index ? next : c)) })
+                        }
+                      />
                       {editable && (
                         <button
                           type="button"
@@ -307,16 +373,65 @@ export default function BrandKitPage() {
                     </span>
                   ))}
                   {editable && kit.colors.length < BRAND_KIT_LIMITS.COLORS_MAX && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => set({ colors: [...kit.colors, '#6366F1'] })}
+                    <form
+                      className="flex items-center gap-1.5"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const typed = newColor.trim();
+                        const parsed = typed ? parseColor(typed) : DEFAULT_COLOR;
+                        if (!parsed) {
+                          setColorError(
+                            'Type a colour like #1A2B3C, 1A2B3C, #ABC or rgb(26, 43, 60).',
+                          );
+                          return;
+                        }
+                        setColorError(null);
+                        setNewColor('');
+                        set({ colors: [...kit.colors, parsed] });
+                      }}
                     >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Add colour
-                    </Button>
+                      <input
+                        type="text"
+                        aria-label="New colour code"
+                        placeholder="#1A2B3C"
+                        spellCheck={false}
+                        maxLength={20}
+                        value={newColor}
+                        onChange={(e) => {
+                          setNewColor(e.target.value);
+                          setColorError(null);
+                        }}
+                        className="h-8 w-28 rounded-lg border border-slate-200 bg-white px-2 font-mono text-xs uppercase text-slate-800 placeholder:normal-case placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-100"
+                      />
+                      {parseColor(newColor) && (
+                        <span
+                          aria-hidden="true"
+                          className="h-5 w-5 rounded-full ring-1 ring-slate-900/10 dark:ring-white/20"
+                          style={{ background: parseColor(newColor) }}
+                        />
+                      )}
+                      <Button type="submit" variant="secondary" size="sm">
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Add colour
+                      </Button>
+                    </form>
                   )}
                 </div>
+                {colorError ? (
+                  <p
+                    role="alert"
+                    className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                  >
+                    {colorError}
+                  </p>
+                ) : (
+                  editable && (
+                    <p className="mt-1.5 text-xs text-muted">
+                      Pick a colour, or type its code: #1A2B3C, #ABC or rgb(26, 43, 60). Leave the
+                      box empty to add a default colour.
+                    </p>
+                  )
+                )}
               </div>
               <Check
                 checked={Boolean(kit.consistentLook)}
@@ -353,27 +468,40 @@ export default function BrandKitPage() {
                     {kit.logo ? 'Replace logo' : 'Upload logo'}
                     <input
                       type="file"
-                      accept="image/png,image/jpeg"
+                      accept={LOGO_TYPES.join(',')}
                       className="sr-only"
                       aria-label="Logo file"
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         e.target.value = '';
                         if (!file) return;
-                        if (!['image/png', 'image/jpeg'].includes(file.type)) {
+                        if (!LOGO_TYPES.includes(file.type)) {
                           setError(
-                            'Use a PNG or JPEG logo. A PNG with a transparent background looks best.',
+                            'Use a PNG, JPEG or WebP logo. A PNG with a transparent background looks best.',
                           );
                           return;
                         }
-                        if (file.size > LOGO_MAX_BYTES) {
-                          setError('The logo is larger than 100 KB. Use a smaller version of it.');
+                        if (file.size > LOGO_SOURCE_MAX_BYTES) {
+                          setError(
+                            'The picture is larger than 10 MB. Use a smaller version of it.',
+                          );
                           return;
                         }
-                        set({ logo: await readAsDataUrl(file) });
+                        setError(null);
+                        try {
+                          setCropSource(await readAsDataUrl(file));
+                        } catch (err) {
+                          setError(err.message);
+                        }
                       }}
                     />
                   </label>
+                )}
+                {editable && kit.logo && (
+                  <Button variant="secondary" size="sm" onClick={() => setCropSource(kit.logo)}>
+                    <Crop className="h-3.5 w-3.5" aria-hidden="true" />
+                    Crop or move
+                  </Button>
                 )}
                 {editable && kit.logo && (
                   <Button variant="ghost" size="sm" onClick={() => set({ logo: '' })}>
@@ -382,7 +510,8 @@ export default function BrandKitPage() {
                 )}
               </div>
               <p className="text-xs text-muted">
-                PNG or JPEG under 100 KB. A PNG with a transparent background looks best.
+                PNG, JPEG or WebP up to 10 MB. You crop and place it before it is used; a PNG with a
+                transparent background looks best.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select
@@ -462,6 +591,17 @@ export default function BrandKitPage() {
 
         <BrandPreview kit={kit} />
       </div>
+      {cropSource && (
+        <LogoCropDialog
+          key={cropSource}
+          source={cropSource}
+          onClose={() => setCropSource(null)}
+          onApply={(logo) => {
+            setCropSource(null);
+            set({ logo });
+          }}
+        />
+      )}
     </>
   );
 }
