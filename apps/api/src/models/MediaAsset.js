@@ -46,6 +46,12 @@ const mediaAssetSchema = new mongoose.Schema(
       ),
       default: undefined,
     },
+    /**
+     * Kept in the media library: the clean-up never removes it, even when no draft uses it.
+     * Absent (or null) for files that are only kept while a draft uses them.
+     */
+    savedAt: { type: Date, default: undefined },
+    savedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: undefined },
     /** When the upload slot stops accepting the file. */
     uploadExpiresAt: { type: Date, required: true },
     completedAt: { type: Date },
@@ -54,6 +60,8 @@ const mediaAssetSchema = new mongoose.Schema(
 );
 
 mediaAssetSchema.index({ workspace: 1, _id: 1 });
+// The media library: a workspace's ready files, newest first.
+mediaAssetSchema.index({ workspace: 1, status: 1, _id: -1 });
 // Clean-up of abandoned uploads and unreferenced files.
 mediaAssetSchema.index({ status: 1, uploadExpiresAt: 1 });
 mediaAssetSchema.index({ status: 1, completedAt: 1 });

@@ -241,6 +241,32 @@ export const mediaUploadRequestSchema = z
     }
   });
 
+/* ---------------------------------------------------------------- media library */
+
+/**
+ * The media library: every picture and video of the workspace the member may see. A file no
+ * draft uses is removed 24 hours after it was uploaded or created, unless someone keeps it
+ * (`saved`).
+ */
+export const MEDIA_LIBRARY_PAGE_MAX = 60;
+export const MEDIA_LIBRARY_SOURCES = Object.freeze({ AI: 'ai', UPLOAD: 'upload' });
+
+/** GET /media (query string). Newest first; `cursor` is the last id of the page before. */
+export const mediaLibraryQuerySchema = z.strictObject({
+  kind: z.enum(Object.values(MEDIA_KINDS)).optional(),
+  source: z.enum(Object.values(MEDIA_LIBRARY_SOURCES)).optional(),
+  saved: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  q: z.string().trim().max(100).optional(),
+  cursor: objectIdSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(MEDIA_LIBRARY_PAGE_MAX).default(30),
+});
+
+/** PUT /media/:mediaId/saved: keep a file in the library (true) or let it go (false). */
+export const mediaSavedSchema = z.strictObject({ saved: z.boolean() });
+
 export const accountPresetNameSchema = z
   .string({ error: 'Enter a name for the preset' })
   .transform((v) => v.replace(/\s+/g, ' ').trim())

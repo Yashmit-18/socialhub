@@ -448,6 +448,122 @@ export async function deleteMedia(workspace, membership, actor, mediaId, context
   }
 }
 
+/* ------------------------------------------------------------------ media library */
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Library entry: the file, whether it is kept, and whether drafts or posts still use it. */
+function libraryView(asset, { drafts = 0, busy = false, canManage = false, actor } = {}) {
+  const saved = Boolean(asset.savedAt);
+  const inUse = drafts > 0 || busy;
+  const own = String(asset.uploadedBy) === String(actor?._id);
+  return {
+    ...mediaView(asset),
+    saved,
+    usedInDrafts: drafts,
+    inUse,
+    canDelete: (own || canManage) && !inUse,
+    // A file nobody keeps and nothing uses is removed by the clean-up after this moment.
+    removedAfter:
+      !saved && !inUse && asset.completedAt
+        ? new Date(asset.completedAt.getTime() + UNREFERENCED_MEDIA_TTL_MS)
+        : null,
+  };
+}
+
+/** Usage of each file in `assets`: drafts that use it, and whether a post still needs it. */
+async function usageOf(workspace, assets) {
+  const ids = assets.map((a) => a._id);
+  if (!ids.length) return { drafts: new Map(), busy: new Set() };
+  const [rows, busy] = await Promise.all([
+    ContentPackage.aggregate([
+      { $match: { workspace: workspace._id, 'media.media': { $in: ids } } },
+      { $unwind: '$media' },
+      { $match: { 'media.media': { $in: ids } } },
+      { $group: { _id: '$media.media', drafts: { $addToSet: '$_id' } } },
+    ]),
+    PublishJob.distinct('content.media.media', {
+      workspace: workspace._id,
+      'content.media.media': { $in: ids },
+      status: { $in: ACTIVE_JOB_STATUSES },
+    }),
+  ]);
+  return {
+    drafts: new Map(rows.map((r) => [String(r._id), r.drafts.length])),
+    busy: new Set(busy.map(String)),
+  };
+}
+
+/**
+ * GET /media: the workspace's ready pictures and videos the member may see (the same rule as
+ * one file: everything for members who may use every account, otherwise their own files and
+ * files on drafts they can see), newest first, with the workspace's storage use.
+ */
+export async function listLibrary(workspace, membership, actor, query) {
+  const filter = { workspace: workspace._id, status: MEDIA_STATUS.READY };
+  if (query.kind) filter.kind = query.kind;
+  if (query.source === 'ai') filter['aiGenerated.provider'] = { $exists: true };
+  if (query.source === 'upload') filter['aiGenerated.provider'] = { $exists: false };
+  if (query.saved === true) filter.savedAt = { $ne: null };
+  if (query.saved === false) filter.savedAt = null;
+  if (query.q) filter.fileName = { $regex: escapeRegex(query.q), $options: 'i' };
+  if (query.cursor) filter._id = { $lt: new mongoose.Types.ObjectId(query.cursor) };
+  const restricted = await restrictedAccountIds(membership);
+  if (restricted?.length) {
+    const onVisibleDraft = await ContentPackage.distinct('media.media', {
+      workspace: workspace._id,
+      targetAccounts: { $nin: restricted },
+    });
+    filter.$or = [{ uploadedBy: actor._id }, { _id: { $in: onVisibleDraft } }];
+  }
+  const rows = await MediaAsset.find(filter)
+    .sort({ _id: -1 })
+    .limit(query.limit + 1);
+  const page = rows.slice(0, query.limit);
+  const [usage, totals] = await Promise.all([
+    usageOf(workspace, page),
+    MediaAsset.aggregate([
+      { $match: { workspace: workspace._id, status: MEDIA_STATUS.READY } },
+      { $group: { _id: null, files: { $sum: 1 }, bytes: { $sum: '$sizeBytes' } } },
+    ]),
+  ]);
+  const canManage = hasPermission(membership.role, PERMISSIONS.MEMBERS_MANAGE);
+  return {
+    items: page.map((asset) =>
+      libraryView(asset, {
+        drafts: usage.drafts.get(String(asset._id)) ?? 0,
+        busy: usage.busy.has(String(asset._id)),
+        canManage,
+        actor,
+      }),
+    ),
+    nextCursor: rows.length > query.limit ? String(page.at(-1)._id) : null,
+    storage: { files: totals[0]?.files ?? 0, bytes: totals[0]?.bytes ?? 0 },
+  };
+}
+
+/** PUT /media/:mediaId/saved: keep a file in the library, or let the clean-up remove it. */
+export async function setSaved(workspace, membership, actor, mediaId, { saved }) {
+  const asset = await findAsset(workspace, mediaId);
+  if (!(await canSeeAsset(workspace, membership, actor, asset))) throw notFound('File not found');
+  if (asset.status !== MEDIA_STATUS.READY) {
+    throw conflict('Only a file that finished uploading can be kept.');
+  }
+  const update = saved
+    ? { $set: { savedAt: new Date(), savedBy: actor._id } }
+    : { $unset: { savedAt: 1, savedBy: 1 } };
+  const updated = await MediaAsset.findOneAndUpdate({ _id: asset._id }, update, { new: true });
+  const usage = await usageOf(workspace, [updated]);
+  return {
+    media: libraryView(updated, {
+      drafts: usage.drafts.get(String(updated._id)) ?? 0,
+      busy: usage.busy.has(String(updated._id)),
+      canManage: hasPermission(membership.role, PERMISSIONS.MEMBERS_MANAGE),
+      actor,
+    }),
+  };
+}
+
 /**
  * Removes uploads that were never finished, and verified or failed files that no draft
  * uses. Run it on a schedule (`npm run media:cleanup -w @socialhub/api`).
@@ -487,6 +603,8 @@ export async function cleanupMedia({ now = new Date(), limit = 500 } = {}) {
       {
         status: { $ne: MEDIA_STATUS.PENDING_UPLOAD },
         completedAt: { $lt: new Date(now.getTime() - UNREFERENCED_MEDIA_TTL_MS) },
+        // Files kept in the media library stay.
+        savedAt: null,
       },
     ],
   })

@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { PERMISSIONS, mediaUploadRequestSchema, objectIdSchema } from '@socialhub/shared';
+import {
+  PERMISSIONS,
+  mediaLibraryQuerySchema,
+  mediaSavedSchema,
+  mediaUploadRequestSchema,
+  objectIdSchema,
+} from '@socialhub/shared';
 import { clientContext } from '../../middleware/requestContext.js';
 import { validate } from '../../middleware/validate.js';
 import { requirePermission } from '../../middleware/workspaceAccess.js';
@@ -32,6 +38,28 @@ export function mountMediaRoutes(scoped) {
           req.user,
           req.valid.params.mediaId,
           clientContext(req),
+        ),
+      );
+    },
+  );
+
+  // The media library (GET /media) and keeping a file in it.
+  scoped.get('/media', read, validate({ query: mediaLibraryQuerySchema }), async (req, res) => {
+    res.json(await media.listLibrary(req.workspace, req.membership, req.user, req.valid.query));
+  });
+
+  scoped.put(
+    '/media/:mediaId/saved',
+    write,
+    validate({ params: mediaParams, body: mediaSavedSchema }),
+    async (req, res) => {
+      res.json(
+        await media.setSaved(
+          req.workspace,
+          req.membership,
+          req.user,
+          req.valid.params.mediaId,
+          req.valid.body,
         ),
       );
     },

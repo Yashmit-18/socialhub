@@ -22,7 +22,7 @@ import {
 import { Link } from 'react-router';
 import { CalendarPlus } from 'lucide-react';
 import { dayTitle } from '../publishing/calendar.js';
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '../../components/layout/AppShell.jsx';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card.jsx';
@@ -67,6 +67,10 @@ import { useAccountPresets } from './hooks/useAccountPresets.js';
 import { useCaptionTemplates } from './hooks/useCaptionTemplates.js';
 import { useComposerDefaults } from './hooks/useComposerDefaults.js';
 import { useDraftParam } from './hooks/useDraftParam.js';
+import { useMediaParam } from './hooks/useMediaParam.js';
+import { LibraryButton } from '../media/MediaPicker.jsx';
+import { mediaItemFromAsset } from './model/serialize.js';
+import { api } from '../../lib/api.js';
 import { usePlannedDate } from './hooks/usePlannedDate.js';
 import { useLocalAutosave } from './hooks/useLocalAutosave.js';
 import { useMediaManager } from './hooks/useMediaManager.js';
@@ -296,6 +300,8 @@ function Composer() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const { plannedDate, forget: forgetPlannedDate } = usePlannedDate();
   const { draftId: requestedDraftId, forget: forgetRequestedDraft } = useDraftParam();
+  const { mediaIds: requestedMediaIds, forget: forgetRequestedMedia } =
+    useMediaParam(MEDIA_MAX_ITEMS);
   /** "More options" (hashtags, first comment, keywords): null = follow the content. */
   const [moreChoice, setMoreChoice] = useState(null);
   /** The job created by the last Publish, shown with its live per-account status. */
@@ -354,6 +360,35 @@ function Composer() {
       ),
     );
   }, [requestedDraftId, serverAvailable, accountsReady, openDraft, forgetRequestedDraft]);
+  // `?media=<ids>` ("Use in a new post" on the Media library page): those files go into the post.
+  const requestedMediaKey = requestedMediaIds.join(',');
+  const handledMediaKey = useRef('');
+  useEffect(() => {
+    if (!requestedMediaKey || handledMediaKey.current === requestedMediaKey) return;
+    handledMediaKey.current = requestedMediaKey;
+    forgetRequestedMedia();
+    Promise.all(
+      requestedMediaKey.split(',').map((id) =>
+        api
+          .get(`/workspaces/${workspace.id}/media/${id}`)
+          .then((res) => res.media)
+          .catch(() => null),
+      ),
+    ).then((assets) => {
+      const ready = assets.filter((asset) => asset?.status === 'READY' && asset.url);
+      if (ready.length) {
+        dispatch(
+          composerActions.addMedia(ready.map((asset) => mediaItemFromAsset(asset, asset.id))),
+        );
+        toast.success(
+          `${ready.length} ${ready.length === 1 ? 'file' : 'files'} from your library added`,
+        );
+      }
+      if (ready.length < assets.length) {
+        toast.error('Some files from your library could not be added: they no longer exist.');
+      }
+    });
+  }, [requestedMediaKey, forgetRequestedMedia, workspace.id]);
   const canPublishRole = can(PERMISSIONS.CONTENT_PUBLISH);
   // The open draft's review (approval), kept up to date after each review action.
   const [draftReview, setDraftReview] = useDraftReview(server.draft);
@@ -757,6 +792,7 @@ function Composer() {
                   mediaMax={MEDIA_MAX_ITEMS}
                   onAddFiles={media.uploadAvailable ? addFiles : null}
                 />
+                <LibraryButton state={state} dispatch={dispatch} mediaMax={MEDIA_MAX_ITEMS} />
                 <BrandStampButton items={state.media} media={media} onAddFiles={addFiles} />
                 <MediaDropzone
                   onFiles={addFiles}

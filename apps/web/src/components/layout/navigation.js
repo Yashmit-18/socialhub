@@ -3,6 +3,7 @@ import {
   Activity,
   BarChart3,
   CalendarClock,
+  Images,
   LayoutDashboard,
   Megaphone,
   Palette,
@@ -52,6 +53,14 @@ export function navSections(slug, can) {
           tone: 'from-violet-500 to-fuchsia-600',
           soft: 'violet',
           hint: 'Published, scheduled and failed posts',
+        },
+        can(PERMISSIONS.CONTENT_READ) && {
+          to: `${base}/media`,
+          label: 'Media library',
+          icon: Images,
+          tone: 'from-cyan-500 to-sky-600',
+          soft: 'sky',
+          hint: 'All your pictures and videos, uploaded or made with AI',
         },
         can(PERMISSIONS.CONTENT_READ) && {
           to: `${base}/groups`,
