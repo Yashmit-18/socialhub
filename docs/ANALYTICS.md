@@ -82,6 +82,7 @@ All under `/api/v1/workspaces/:workspaceId/analytics`, standard error shape.
 | GET    | `/publishing-performance` | `analytics:read` | publishing per mode plus per-day results                                                                                      |
 | GET    | `/sync-status`            | `analytics:read` | per account: last run, last successful run, whether one is active                                                             |
 | GET    | `/best-times`             | `analytics:read` | the range's published posts by weekday and 3-hour slot (workspace time zone): average of one metric, the best slot (below)    |
+| GET    | `/monthly-report?month=`  | `analytics:read` | one calendar month to print or send to a client (section 8); `month` `YYYY-MM`, optional `accountId`                          |
 | GET    | `/export?type=`           | `analytics:read` | CSV: `accounts`, `posts` or `publishing` (≤ 5,000 rows)                                                                       |
 | POST   | `/sync`                   | `analytics:sync` | body `{ accountIds? }`; `202` when something was queued, else `200`; `{ source, simulated, queued, alreadyRunning, skipped }` |
 
@@ -249,6 +250,39 @@ SocialHub in the range with the numbers last read for it, and shows how they gro
   the Page being synced when Meta confirms they are its own: the Page id at the start of a
   feed post's id, or the `from` of a video (asked only for posts published under the same
   account name). A name alone never attaches a post. At most 50 per sync.
+
+## 8. Monthly report
+
+`GET /monthly-report?month=YYYY-MM[&accountId=]` (added 2026-12-10, `monthlyReport.js`) gives one
+calendar month in the workspace time zone, for the **Monthly report** page (`/w/:slug/report`).
+That page shows the month on one sheet and prints it, or saves it as a PDF, without the app's
+menus and in light colours even in dark mode.
+
+- **Source:** SocialHub's own publishing records. Likes, comments and reach are not part of it.
+- **Which month a post belongs to:** the month it was published (or failed) in the workspace
+  time zone (`completedAt`).
+- **Same rules as every analytics read:** only the accounts the member may use, never a hidden
+  job, and a `404` for an account outside their access.
+- **Which months:** months after the current one answer `422`.
+- **Totals:** real posts published, practice posts (`simulated`, counted apart and marked in the
+  list), failed posts, and the Pages with at least one real post.
+- **On time:** the real posts with a planned time (`scheduledAt`) and those that went out within
+  15 minutes of it (`onTime`, `late`). A post published straight away has no planned time and is
+  not counted here.
+- **Compared with:** the previous month's real posts (`previous.published`).
+- **Per account:** published, practice, failed and the last real post, for every account in
+  scope, including those with no post that month.
+- **Per day and per weekday:** real posts per day of the month (`byDay`) and per weekday, Monday
+  first (`byWeekday`), in the workspace time zone.
+- **Lists:**
+  - `posts`: at most 500, oldest first, with a 160-character caption preview (the edited text
+    when the post was edited on Facebook) and the link Meta gave. There is no link for a practice
+    post or a deleted one.
+  - `failures`: at most 100, with the error code only (never the provider's message).
+- **Only for the current month:**
+  - `plannedThisMonth`: posts still planned before the month ends.
+  - `next.planned`: posts planned for the next month.
+  - `complete` is `false`.
 
 ## Verification
 

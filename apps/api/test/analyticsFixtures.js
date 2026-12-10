@@ -30,7 +30,8 @@ export const grant = (member, accounts, mode = 'SELECTED') =>
 
 /**
  * One publish job with one destination per entry:
- *   { account, state, attempts = 1, durationMs = 2000, completedAt }
+ *   { account, state, attempts = 1, durationMs = 2000, completedAt, scheduledAt?, error?,
+ *     postDeletedAt? }
  * `simulated` and `createdAt` apply to the whole job.
  */
 export async function makeJob(
@@ -81,6 +82,9 @@ export async function makeJob(
       attempts: firstStart ? [{ number: 1, startedAt: firstStart, finishedAt: completedAt }] : [],
       ...(d.externalPostId ? { externalPostId: d.externalPostId } : {}),
       ...(d.externalUrl ? { externalUrl: d.externalUrl } : {}),
+      ...(d.scheduledAt ? { scheduledAt: new Date(d.scheduledAt) } : {}),
+      ...(d.error ? { error: d.error } : {}),
+      ...(d.postDeletedAt ? { postDeletedAt: new Date(d.postDeletedAt) } : {}),
       warnings: [],
     };
   });

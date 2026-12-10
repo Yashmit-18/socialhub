@@ -1,6 +1,7 @@
 import {
   PERMISSIONS,
   analyticsExportQuerySchema,
+  analyticsMonthlyReportQuerySchema,
   analyticsPostHistoryQuerySchema,
   analyticsPostParamsSchema,
   analyticsPostsQuerySchema,
@@ -13,6 +14,7 @@ import { validate } from '../../middleware/validate.js';
 import { requirePermission } from '../../middleware/workspaceAccess.js';
 import * as analytics from './analytics.service.js';
 import { exportAnalytics } from './analytics.export.js';
+import { getMonthlyReport } from './monthlyReport.js';
 import { requestSync } from './analyticsSync.service.js';
 
 /**
@@ -56,6 +58,8 @@ export function mountAnalyticsRoutes(scoped) {
   );
   get('/analytics/sync-status', analyticsQuerySchema, analytics.getSyncStatus);
   get('/analytics/best-times', analyticsQuerySchema, analytics.getBestTimes);
+  // A calendar month to print or send to a client (monthlyReport.js).
+  get('/analytics/monthly-report', analyticsMonthlyReportQuerySchema, getMonthlyReport);
 
   scoped.get(
     '/analytics/export',

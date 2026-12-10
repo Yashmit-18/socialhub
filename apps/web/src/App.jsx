@@ -52,6 +52,7 @@ const ActivityPage = lazy(() => import('./pages/workspace/ActivityPage.jsx'));
 const SettingsPage = lazy(() => import('./pages/workspace/SettingsPage.jsx'));
 const BrandKitPage = lazy(() => import('./features/ai/BrandKitPage.jsx'));
 const MediaLibraryPage = lazy(() => import('./features/media/MediaLibraryPage.jsx'));
+const MonthlyReportPage = lazy(() => import('./features/reports/MonthlyReportPage.jsx'));
 const SetupChecklistPage = lazy(() => import('./features/setup/SetupChecklistPage.jsx'));
 const ClientReviewPage = lazy(() => import('./features/clientReview/ClientReviewPage.jsx'));
 const PostingSchedulePage = lazy(() => import('./features/publishing/PostingSchedulePage.jsx'));
@@ -116,6 +117,7 @@ export const routes = [
               },
               { path: 'publishing', element: <PublishingPage /> },
               { path: 'analytics', element: <AnalyticsPage /> },
+              { path: 'report', element: <MonthlyReportPage /> },
               { path: 'media', element: <MediaLibraryPage /> },
               { path: 'setup', element: <SetupChecklistPage /> },
               { path: 'brand', element: <BrandKitPage /> },

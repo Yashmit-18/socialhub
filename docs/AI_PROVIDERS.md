@@ -321,6 +321,26 @@ Nothing runs on a timer: AI is used only when the person presses **Write posts**
   bottom bar or a centred badge in a brand colour. The new JPEG (`…-text.jpg`) replaces the
   original. No AI and no server are involved.
 
+### Ready-made designs (added 2026-12-10, no AI)
+
+**Design a picture**, in the composer's photos section, makes a picture from a ready-made
+design: Offer or sale, Something new, Event, We're hiring, Notice or Thank you
+(`apps/web/src/features/designs/designTemplates.js`, `DesignPostButton.jsx`).
+
+- **What the person sets:**
+  - a headline (60 characters), details (120) and a bottom line (80);
+  - square 1080 × 1080 or portrait 1080 × 1350;
+  - a colour: the brand kit's colours first;
+  - a background: the colour as a gradient, or one of the post's photos, darkened so the text
+    stays readable.
+- **Example text:** each design starts with example text. Until the person types, choosing
+  another design brings its example; the dialog says the example must be changed.
+- **Drawn in the browser:** the picture is drawn on a canvas, with the brand kit's logo and frame
+  when it has them. It is added to the post as a JPEG upload like any photo. Nothing is sent
+  anywhere to make it.
+- **Text that is too long:** it is made smaller until it fits; text that still does not fit
+  ends with "…".
+
 ### Review to post (added 2026-12-10)
 
 `POST /ai/assist/review-post` takes `{ review, reviewer, source: GOOGLE|FACEBOOK|WHATSAPP|OTHER,

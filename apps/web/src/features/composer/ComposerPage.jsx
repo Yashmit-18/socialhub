@@ -57,6 +57,7 @@ import { AiCaptionHelper } from '../ai/AiCaptionHelper.jsx';
 import { AiImageButton } from '../ai/AiImageButton.jsx';
 import { BrandStampButton } from '../ai/BrandStampButton.jsx';
 import { TextOnPictureButton } from '../ai/TextOnPictureButton.jsx';
+import { DesignPostButton } from '../designs/DesignPostButton.jsx';
 import { HashtagSets } from '../hashtagSets/HashtagSets.jsx';
 import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
@@ -800,6 +801,12 @@ function Composer() {
                   items={state.media}
                   media={media}
                   onAddFiles={media.uploadAvailable ? addFiles : null}
+                />
+                <DesignPostButton
+                  items={state.media}
+                  media={media}
+                  onAddFiles={media.uploadAvailable ? addFiles : null}
+                  mediaMax={MEDIA_MAX_ITEMS}
                 />
                 <MediaDropzone
                   onFiles={addFiles}

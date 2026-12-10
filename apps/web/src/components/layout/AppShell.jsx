@@ -371,7 +371,7 @@ export function AppShell({ children, workspace: workspaceOverride, area = null }
 
   return (
     <div className="min-h-screen">
-      <aside className="sidebar-ink fixed inset-y-0 left-0 z-30 hidden w-60 lg:block dark:border-r dark:border-white/[0.06]">
+      <aside className="sidebar-ink fixed inset-y-0 left-0 z-30 hidden w-60 lg:block print:hidden dark:border-r dark:border-white/[0.06]">
         <SidebarContent workspace={workspace} can={can} sections={sections} area={area} />
       </aside>
 
@@ -402,10 +402,10 @@ export function AppShell({ children, workspace: workspaceOverride, area = null }
         </div>
       )}
 
-      <div className="relative lg:pl-60">
+      <div className="relative lg:pl-60 print:pl-0">
         <header
           className={cn(
-            'sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 transition-[border-color,background-color] duration-200 sm:gap-3 sm:px-6 lg:px-8',
+            'sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 transition-[border-color,background-color] duration-200 sm:gap-3 sm:px-6 lg:px-8 print:hidden',
             scrolled
               ? 'border-slate-200 bg-canvas/85 backdrop-blur-md dark:border-white/[0.07] dark:bg-canvas-dark/80'
               : 'border-transparent bg-transparent',
@@ -491,7 +491,7 @@ export function AppShell({ children, workspace: workspaceOverride, area = null }
           <ThemeToggle isDark={isDark} onToggle={toggle} />
           <UserMenu />
         </header>
-        <main className="relative mx-auto w-full max-w-6xl px-4 pt-6 pb-10 sm:px-6 lg:px-8">
+        <main className="relative mx-auto w-full max-w-6xl px-4 pt-6 pb-10 sm:px-6 lg:px-8 print:max-w-none print:p-0">
           <SectionToneContext.Provider value={current}>
             <div className="page-enter">{children}</div>
           </SectionToneContext.Provider>

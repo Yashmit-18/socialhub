@@ -212,6 +212,21 @@ export const analyticsTopPostsQuerySchema = z
   })
   .superRefine(checkRange);
 
+/** The monthly report (GET /analytics/monthly-report): how many posts its list shows at most. */
+export const MONTHLY_REPORT_LIMITS = Object.freeze({
+  POSTS_MAX: 500,
+  FAILURES_MAX: 100,
+  CAPTION_PREVIEW: 160,
+  /** A scheduled post that went out within this many minutes of its time counts as on time. */
+  ON_TIME_MINUTES: 15,
+});
+
+/** GET /analytics/monthly-report?month=YYYY-MM[&accountId=]: one calendar month. */
+export const analyticsMonthlyReportQuerySchema = z.strictObject({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: 'Use a month like 2026-12' }),
+  accountId: objectIdSchema.optional(),
+});
+
 /** GET /analytics/posts/:postId/history: every daily reading of one post. */
 export const analyticsPostParamsSchema = z.object({ postId: objectIdSchema });
 export const analyticsPostHistoryQuerySchema = z.strictObject({ source: filterShape.source });
