@@ -435,7 +435,7 @@ export function ShareRun({ me, canManage, onClose }) {
   }
 
   const running = Boolean(current);
-  const modeSwitch = running && remaining.length > 1 && (
+  const modeSwitch = running && (remaining.length > 1 || mode === 'all') && (
     <SegmentedControl
       label="How to share"
       model="radio"
@@ -443,7 +443,7 @@ export function ShareRun({ me, canManage, onClose }) {
       className="mb-4"
       options={[
         ['one', 'One at a time'],
-        ['all', `Open all ${remaining.length} at once`],
+        ['all', remaining.length > 1 ? `Open all ${remaining.length} at once` : 'Open all at once'],
       ]}
       value={mode}
       onChange={(next) => {

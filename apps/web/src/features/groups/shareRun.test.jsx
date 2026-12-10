@@ -247,9 +247,17 @@ describe('Share run', () => {
       ]);
     });
     expect(mock.count(`PATCH /workspaces/w1/sharing-tasks/${ids[1]}`)).toBe(0);
-    // Only Vegan Eats is left, so the run is back to one group at a time.
-    expect(await within(run).findByText('Vegan Eats')).toBeInTheDocument();
-    expect(within(run).queryByRole('radio', { name: /Open all/ })).not.toBeInTheDocument();
+    // Only Vegan Eats is left; it stays unticked, since nothing was posted there.
+    await waitFor(() =>
+      expect(within(run).queryByRole('checkbox', { name: /London Bakers/ })).toBeNull(),
+    );
+    expect(within(run).getByRole('checkbox', { name: /Vegan Eats/ })).not.toBeChecked();
+    expect(within(run).getByRole('button', { name: 'Mark 0 as shared' })).toBeDisabled();
+    // The way back to one group at a time is still there.
+    await ue.click(within(run).getByRole('radio', { name: 'One at a time' }));
+    expect(
+      await within(run).findByRole('button', { name: /Copy & open group/ }),
+    ).toBeInTheDocument();
     expect(toast.error).not.toHaveBeenCalled();
   }, 30_000);
 });

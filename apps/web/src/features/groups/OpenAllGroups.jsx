@@ -67,7 +67,7 @@ export function OpenAllGroups({ tasks, onFinished }) {
               `${failed.length} could not be marked: ${failed[0].message ?? 'please try again'}`,
             );
           }
-          setTicked({});
+          // Unticked groups stay unticked: the person said they did not post there.
         },
       },
     );
