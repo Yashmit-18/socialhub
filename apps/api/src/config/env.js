@@ -230,6 +230,8 @@ const envSchema = z.object({
     .optional(),
   /** Cloudflare API token with the "Workers AI" permission. Never shown or logged. */
   CLOUDFLARE_AI_TOKEN: z.string().trim().min(20).optional(),
+  /** Free image model: `flux-2-klein-4b` (better, falls back to FLUX.1) or `flux-1-schnell`. */
+  CLOUDFLARE_IMAGE_MODEL: z.enum(['flux-2-klein-4b', 'flux-1-schnell']).default('flux-2-klein-4b'),
 
   META_OAUTH_STATE_TTL_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
   META_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(15_000),
@@ -469,7 +471,11 @@ export function loadConfig(source = process.env) {
     // only when both values are set. Kept out of `ai`, which is compared and shown in tests.
     cloudflareAi:
       env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_AI_TOKEN
-        ? Object.freeze({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_AI_TOKEN })
+        ? Object.freeze({
+            accountId: env.CLOUDFLARE_ACCOUNT_ID,
+            token: env.CLOUDFLARE_AI_TOKEN,
+            model: env.CLOUDFLARE_IMAGE_MODEL,
+          })
         : null,
     meta: {
       graphVersion: env.META_GRAPH_API_VERSION,

@@ -236,6 +236,8 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
         caption: post.caption.slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
         ...(pageName ? { pageName } : {}),
         useBrandStyle: hasBrandStyle && useBrand,
+        // Its picture descriptions are already detailed: no extra AI call.
+        enhance: false,
       });
       let media = made.media;
       if (stampable && stamp) {

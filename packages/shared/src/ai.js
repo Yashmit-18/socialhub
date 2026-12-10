@@ -95,6 +95,8 @@ export const AI_EXECUTION_SOURCES = Object.freeze({
   POST_IDEAS: 'POST_IDEAS',
   /** "Create image with AI" in the composer: one image for a post. */
   IMAGE_CREATE: 'IMAGE_CREATE',
+  /** "Create image with AI": the person's short idea written out as a detailed description. */
+  IMAGE_PROMPT: 'IMAGE_PROMPT',
   /** "Plan my week": posts for the coming posting times, written when the person asks. */
   WEEK_PLAN: 'WEEK_PLAN',
   /** "Translate" in the composer: the caption in another language. */
@@ -445,6 +447,12 @@ export const aiImageSchema = z.strictObject({
   pageName: assistLabel,
   /** Apply the workspace's brand kit (signature style, colours, same look). Default on. */
   useBrandStyle: z.boolean().default(true),
+  /**
+   * Let the workspace's AI writer turn the description into a detailed one first (subject,
+   * setting, light, mood, framing). Default on; Plan my week sends descriptions that are
+   * already detailed, with this off.
+   */
+  enhance: z.boolean().default(true),
 });
 
 /** A usage month, `YYYY-MM` (UTC). */

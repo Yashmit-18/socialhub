@@ -1,6 +1,6 @@
-import { AI_LIMITS, PERMISSIONS } from '@socialhub/shared';
+import { AI_LIMITS, AI_PROVIDER_LABELS, PERMISSIONS } from '@socialhub/shared';
 import { useMutation } from '@tanstack/react-query';
-import { ImagePlus, RefreshCw, Wand2 } from 'lucide-react';
+import { ImagePlus, RefreshCw, Sparkles, Wand2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/Button.jsx';
@@ -12,6 +12,7 @@ import { api, resolveApiLink } from '../../lib/api.js';
 import { cn } from '../../lib/utils.js';
 import { composerActions } from '../composer/model/composerState.js';
 import { mediaItemFromAsset } from '../composer/model/serialize.js';
+import { readyProvider } from './labels.js';
 import { canStamp, stampedFile } from './stamp.js';
 import { useAiStatus } from './useAi.js';
 
@@ -20,6 +21,12 @@ const SHAPES = {
   '4:5': { label: 'Portrait', hint: 'Takes the most space in the feed' },
   '16:9': { label: 'Landscape', hint: 'Wide, like a banner' },
   '9:16': { label: 'Story', hint: 'Full screen on a phone' },
+};
+
+/** The Cloudflare model that made a free image, in words (the server reports its id). */
+const CLOUDFLARE_MODELS = {
+  '@cf/black-forest-labs/flux-2-klein-4b': 'FLUX.2',
+  '@cf/black-forest-labs/flux-1-schnell': 'FLUX.1',
 };
 
 function ShapePicker({ ratios, value, onChange, disabled }) {
@@ -71,6 +78,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
   const [description, setDescription] = useState('');
   const [shape, setShape] = useState('1:1');
   const [useBrand, setUseBrand] = useState(true);
+  const [improve, setImprove] = useState(true);
   const [stamp, setStamp] = useState(true);
   const [adding, setAdding] = useState(false);
   const create = useMutation({
@@ -84,6 +92,10 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
   const ready = images.available;
   const ratios = images.aspectRatios?.length ? images.aspectRatios : ['1:1'];
   const service = images.provider === 'CLOUDFLARE' ? 'Cloudflare Workers AI' : 'Google Gemini';
+  // The workspace's AI writer can write the short idea out in detail first (better pictures).
+  const writer = readyProvider(status.data);
+  const writerName = writer ? AI_PROVIDER_LABELS[writer.provider] : null;
+  const improving = Boolean(writer) && improve;
   const chosenShape = ratios.includes(shape) ? shape : ratios[0];
   // The workspace's signature look (the Brand kit page), applied to every image unless the
   // person switches it off for this one.
@@ -103,6 +115,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
       caption: state.caption.trim().slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
       ...(pageName ? { pageName } : {}),
       useBrandStyle: hasBrandStyle && useBrand,
+      enhance: improving,
     });
   const add = async () => {
     // With "Add my logo and frame", the stamped copy is uploaded like any photo instead.
@@ -181,7 +194,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                   onClick={ask}
                 >
                   <Wand2 className="h-4 w-4" aria-hidden="true" />
-                  {create.isPending ? 'Creating… (up to 30 s)' : 'Create image'}
+                  {create.isPending ? 'Creating… (up to a minute)' : 'Create image'}
                 </Button>
               </>
             )
@@ -205,6 +218,24 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
               >
                 Use my caption as the idea
               </button>
+            )}
+            {writer && (
+              <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-brand-600"
+                  checked={improve}
+                  disabled={create.isPending}
+                  onChange={(e) => setImprove(e.target.checked)}
+                />
+                <span>
+                  Let AI improve my description
+                  <span className="block text-xs text-muted">
+                    {writerName} writes your idea out in detail (light, setting, colours, angle)
+                    first, for a better picture.
+                  </span>
+                </span>
+              </label>
             )}
             {hasBrandStyle ? (
               <label className="flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50/60 p-3 text-sm dark:border-brand-400/20 dark:bg-brand-500/10">
@@ -257,7 +288,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
               />
             )}
             <p className="text-xs text-muted">
-              Sent to {service}: your description
+              Sent to {improving ? `${writerName} and ${service}` : service}: your description
               {state.caption.trim() ? ', your caption (as context)' : ''}
               {pageName ? ` and the Page name (${pageName})` : ''}.{' '}
               {images.free
@@ -278,8 +309,29 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                   alt={`Created with AI: ${description.trim()}`}
                   className="mx-auto max-h-80 rounded-xl border border-slate-200 object-contain dark:border-white/10"
                 />
+                {result.enhancedDescription && (
+                  <details className="rounded-xl border border-slate-200 p-3 text-sm dark:border-white/10">
+                    <summary className="flex cursor-pointer items-center gap-1.5 font-medium text-slate-900 dark:text-white">
+                      <Sparkles className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+                      AI improved your description
+                    </summary>
+                    <p className="mt-2 text-slate-700 dark:text-slate-200">
+                      {result.enhancedDescription}
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-2 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300"
+                      onClick={() => setDescription(result.enhancedDescription)}
+                    >
+                      Edit this description
+                    </button>
+                  </details>
+                )}
                 <p className="text-center text-xs text-muted">
                   {result.media.width} × {result.media.height}
+                  {CLOUDFLARE_MODELS[result.model]
+                    ? ` · Made with ${CLOUDFLARE_MODELS[result.model]}`
+                    : ''}
                   {Number.isFinite(result.remainingToday)
                     ? ` · ${result.remainingToday} more AI images allowed today`
                     : ''}

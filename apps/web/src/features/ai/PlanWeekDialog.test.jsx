@@ -157,6 +157,11 @@ describe('Plan my week', () => {
       'Bread picture 1',
       'Bread picture 2',
     ]);
+    // Already detailed: not written out again by AI.
+    expect(bodies(mock, `POST ${BASE}/ai/assist/image`).map((b) => b.enhance)).toEqual([
+      false,
+      false,
+    ]);
 
     const second = within(list).getAllByRole('listitem')[1];
     const caption = within(second).getByRole('textbox', { name: /Caption for/ });

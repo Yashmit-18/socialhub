@@ -54,6 +54,7 @@ function renderButton({
   role = 'EDITOR',
   brandKit,
   onAddFiles = vi.fn(),
+  answer = {},
 } = {}) {
   const mock = mockFetch({
     [`GET ${BASE}/ai/status`]: () => jsonResponse(200, status(providers, images)),
@@ -76,6 +77,8 @@ function renderButton({
         model: 'gemini-3.1-flash-lite-image',
         simulated: false,
         remainingToday: 29,
+        enhancedDescription: null,
+        ...answer,
       }),
   });
   const dispatch = vi.fn();
@@ -124,6 +127,8 @@ describe('Create image with AI', () => {
       pageName: 'Acme Bakery',
       // No brand kit in this workspace: nothing to apply.
       useBrandStyle: false,
+      // Gemini is ready to write, so the idea is written out in detail first (on by default).
+      enhance: true,
     });
     expect(dispatch).not.toHaveBeenCalled();
 
@@ -176,6 +181,62 @@ describe('Create image with AI', () => {
       JSON.parse(mock.calls.find((c) => c.key === `POST ${BASE}/ai/assist/image`).init.body)
         .aspectRatio,
     ).toBe('1:1');
+  });
+
+  it('lets AI write the idea out in detail, shows what it wrote and the model, and can be switched off', async () => {
+    const user = userEvent.setup();
+    const detailed =
+      'A close-up product photo of a chocolate cake on a marble counter, soft window light.';
+    const { mock } = renderButton({
+      images: { available: true, provider: 'CLOUDFLARE', free: true, aspectRatios: ['1:1'] },
+      answer: {
+        provider: 'CLOUDFLARE',
+        model: '@cf/black-forest-labs/flux-2-klein-4b',
+        enhancedDescription: detailed,
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create image with AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    const improve = within(dialog).getByRole('checkbox', { name: /Let AI improve my description/ });
+    expect(improve).toBeChecked();
+    expect(dialog).toHaveTextContent('Google Gemini writes your idea out in detail');
+    expect(dialog).toHaveTextContent('Sent to Google Gemini and Cloudflare Workers AI');
+    await user.type(within(dialog).getByLabelText('Describe the picture'), 'cake');
+    await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
+    await within(dialog).findByRole('img', { name: /Created with AI/ });
+    expect(within(dialog).getByText('AI improved your description')).toBeInTheDocument();
+    expect(within(dialog).getByText(detailed)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Made with FLUX.2');
+    await user.click(within(dialog).getByRole('button', { name: 'Edit this description' }));
+    expect(within(dialog).getByLabelText('Describe the picture')).toHaveValue(detailed);
+
+    await user.click(improve);
+    expect(dialog).toHaveTextContent('Sent to Cloudflare Workers AI: your description');
+    await user.click(within(dialog).getByRole('button', { name: /Create another/ }));
+    await waitFor(() => expect(mock.count(`POST ${BASE}/ai/assist/image`)).toBe(2));
+    const bodies = mock.calls
+      .filter((c) => c.key === `POST ${BASE}/ai/assist/image`)
+      .map((c) => JSON.parse(c.init.body));
+    expect(bodies.map((b) => b.enhance)).toEqual([true, false]);
+  });
+
+  it('offers no description help when no AI writer is ready', async () => {
+    const user = userEvent.setup();
+    const { mock } = renderButton({
+      providers: [{ ...gemini, defaultModel: null }],
+      images: { available: true, provider: 'CLOUDFLARE', free: true, aspectRatios: ['1:1'] },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create image with AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    expect(within(dialog).queryByRole('checkbox', { name: /Let AI improve/ })).toBeNull();
+    await user.type(within(dialog).getByLabelText('Describe the picture'), 'A cake');
+    await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
+    await within(dialog).findByRole('img', { name: /Created with AI/ });
+    expect(within(dialog).queryByText('AI improved your description')).toBeNull();
+    expect(
+      JSON.parse(mock.calls.find((c) => c.key === `POST ${BASE}/ai/assist/image`).init.body)
+        .enhance,
+    ).toBe(false);
   });
 
   it('uses the brand style by default, and can leave it out for one image', async () => {

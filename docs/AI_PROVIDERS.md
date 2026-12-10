@@ -165,21 +165,33 @@ When the server has `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN`, and `AI_I
 is `auto` (the default) or `cloudflare`, images are created by Cloudflare Workers AI instead of
 Gemini. This needs no Google billing.
 
-**The request:**
+**The request (FLUX.2 first since 2026-12-10):**
 
-- Model `@cf/black-forest-labs/flux-1-schnell` with 4 steps. The workspace needs no AI key, only
-  `AI_MODE` switched on.
-- `POST https://api.cloudflare.com/client/v4/accounts/{id}/ai/run/@cf/black-forest-labs/flux-1-schnell`
-  with `Authorization: Bearer <token>` and the body `{ prompt, steps }`.
-- The answer is `{ result: { image: <base64 JPEG> } }`.
-- This follows Cloudflare's model page and pricing page, read 2026-12-04.
+- The workspace needs no AI key, only `AI_MODE` switched on.
+- First `@cf/black-forest-labs/flux-2-klein-4b` (FLUX.2 [klein] 4B): it follows a description
+  more closely and draws faces, hands and products better. `POST
+https://api.cloudflare.com/client/v4/accounts/{id}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`
+  with `Authorization: Bearer <token>` and **multipart form data**: `prompt`, `width` 1024,
+  `height` 1024 and, with the brand kit's same look, `seed`.
+- Cloudflare's model page does not list the form fields (read 2026-12-10), so the usual FLUX
+  ones are sent. When Cloudflare refuses the request (400, 404, 422 or 5xx), answers without an
+  image, or answers with a picture type other than JPEG or PNG, the image is made with
+  `@cf/black-forest-labs/flux-1-schnell` instead: JSON `{ prompt, steps: 4, seed? }`, asked once
+  more without `seed` when that is refused.
+- A refused token (401, 403) or a used-up allowance (429) is reported at once, without trying
+  FLUX.1: it would fail the same way.
+- FLUX.2 gets at most 45 seconds, so a slow answer still leaves time for FLUX.1.
+- The answer is `{ result: { image: <base64 image> } }`; a plain image answer is accepted too.
+- `CLOUDFLARE_IMAGE_MODEL=flux-1-schnell` skips FLUX.2.
+- The model that made the image is saved in `aiGenerated.model` and returned as `model`.
 
 **Cost and limits:**
 
-- The Workers Free plan includes 10,000 Neurons a day. One image uses about 58, so about 150
-  images a day are free.
+- The Workers Free plan includes 10,000 Neurons a day. A 1024 × 1024 FLUX.2 [klein] image uses
+  about 104, so about 95 images a day are free; a FLUX.1 image uses about 58. A refused FLUX.2
+  request uses none.
 - Images are **square only** (1024 × 1024). Other shapes answer 422.
-- Cloudflare lists the model with zero data retention.
+- Cloudflare lists both models with zero data retention.
 
 **Credentials:** the token is the server operator's. It is never stored in the database, shown
 or logged.
@@ -192,6 +204,29 @@ with `kind: RATE_LIMITED`.
 - `GET /ai/status` includes `images: { available, provider, free, aspectRatios }`, so the
   composer offers only what the server can make.
 - The daily limit (`AI_IMAGES_PER_DAY`) counts the images created today with any service.
+
+### A detailed description first (added 2026-12-10)
+
+A short idea ("birthday cake") makes a plain picture. So, before the image is made, the
+workspace's AI writer (the same one as **Improve with AI**: Gemini, Anthropic or OpenAI, in that
+order) writes the idea out as one detailed description of 50 to 120 words: subject, setting,
+light, colours and mood, angle and framing, and style. Free with a Gemini free-tier key.
+
+- **Source:** recorded as an AI call with source `IMAGE_PROMPT` (numbers only, never the text).
+- **Input:** the idea, the Page name, the brand kit's image style and, as context, the first 500
+  characters of the caption.
+- **Rules given to the writer:** keep what was asked, add no people, brands or products that
+  were not asked for, and no words, letters, logos or watermarks unless text was asked for.
+- **Used:** the detailed description replaces the idea in the image request and is returned as
+  `enhancedDescription`, so the dialog can show it.
+- **Not used:** when `enhance: false` is sent, when no writer is ready, when the writer fails,
+  or when it answers with fewer than 30 characters. The image is then made from the person's
+  own words and `enhancedDescription` is `null`. The image is never refused because of this
+  step.
+- **Order:** the step runs after every check that could refuse the image (daily limit, storage,
+  shape, Gemini key), so no AI call is spent on a refused image.
+- **Plan my week** sends `enhance: false`: its picture descriptions are already detailed.
+- **The dialog:** a **Let AI improve my description** checkbox, on by default.
 
 ### Brand kit (added 2026-12-05)
 

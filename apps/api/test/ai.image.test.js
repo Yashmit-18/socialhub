@@ -1,9 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cloudflareImage, setCloudflareAiForTests } from '../src/integrations/ai/cloudflare.js';
 import { aiGenerateImage } from '../src/integrations/ai/index.js';
-import { setAiTransportForTests } from '../src/integrations/ai/http.js';
+import { aiResult, aiUsage, setAiTransportForTests } from '../src/integrations/ai/http.js';
+import { AiProviderError } from '../src/integrations/ai/aiError.js';
 import { setAiSettingsForTests } from '../src/integrations/ai/settings.js';
-import { simulatedPng } from '../src/integrations/ai/simulated.js';
+import { setSimulatedAiBehaviourForTests, simulatedPng } from '../src/integrations/ai/simulated.js';
 import {
   ActivityLog,
   AIExecution,
@@ -240,8 +241,27 @@ describe('the Google request (LIVE mode, test-only transport)', () => {
 
 describe('free images with Cloudflare Workers AI', () => {
   const CF = { accountId: 'a'.repeat(32), token: 'cf-test-token-0123456789abcdef' };
+  /** The server set to the older model only (CLOUDFLARE_IMAGE_MODEL=flux-1-schnell). */
+  const CF_FLUX_1 = { ...CF, model: 'flux-1-schnell' };
+  const run = (model) =>
+    `https://api.cloudflare.com/client/v4/accounts/${CF.accountId}/ai/run/@cf/black-forest-labs/${model}`;
+  const KLEIN = run('flux-2-klein-4b');
+  const SCHNELL = run('flux-1-schnell');
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
-  afterEach(() => setCloudflareAiForTests(undefined));
+  /** What a request asked for: form data for FLUX.2, JSON for FLUX.1. */
+  const fieldsOf = (init) =>
+    init.body instanceof FormData ? Object.fromEntries(init.body.entries()) : JSON.parse(init.body);
+  const jsonAnswer = (status, body) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+  const imageAnswer = (bytes) =>
+    jsonAnswer(200, { result: { image: bytes.toString('base64') }, success: true, errors: [] });
+  afterEach(() => {
+    setCloudflareAiForTests(undefined);
+    setSimulatedAiBehaviourForTests(undefined);
+  });
 
   it('is used when set up: square only, free, and offered without a Gemini key', async () => {
     setCloudflareAiForTests(CF);
@@ -265,55 +285,93 @@ describe('free images with Cloudflare Workers AI', () => {
     expect(portrait.status).toBe(422);
   });
 
-  it('sends Cloudflare the documented request and reads the image (LIVE, test-only transport)', async () => {
+  it('asks FLUX.2 [klein] with form data first, and FLUX.1 [schnell] when set to it (LIVE, test-only transport)', async () => {
     let sent;
     setCloudflareAiForTests(CF);
     setAiSettingsForTests({ mode: 'LIVE' });
     setAiTransportForTests(async (url, init) => {
-      sent = { url, init, body: JSON.parse(init.body) };
-      return new Response(
-        JSON.stringify({ result: { image: jpeg.toString('base64') }, success: true, errors: [] }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
+      sent = { url, init, fields: fieldsOf(init) };
+      return imageAnswer(jpeg);
     });
     const image = await cloudflareImage({ prompt: 'A cake' });
-    expect(sent.url).toBe(
-      `https://api.cloudflare.com/client/v4/accounts/${CF.accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
-    );
+    expect(sent.url).toBe(KLEIN);
     expect(sent.init.method).toBe('POST');
     expect(sent.init.headers.authorization).toBe(`Bearer ${CF.token}`);
-    expect(sent.body).toEqual({ prompt: 'A cake', steps: 4 });
+    // fetch writes the multipart content type with its boundary itself.
+    expect(sent.init.headers['content-type']).toBeUndefined();
+    expect(sent.init.body).toBeInstanceOf(FormData);
+    expect(sent.fields).toEqual({ prompt: 'A cake', width: '1024', height: '1024' });
+    expect(image.model).toBe('@cf/black-forest-labs/flux-2-klein-4b');
     expect(Buffer.compare(image.bytes, jpeg)).toBe(0);
+
+    setCloudflareAiForTests(CF_FLUX_1);
+    const older = await cloudflareImage({ prompt: 'A cake' });
+    expect(sent.url).toBe(SCHNELL);
+    expect(sent.init.headers['content-type']).toBe('application/json');
+    expect(sent.fields).toEqual({ prompt: 'A cake', steps: 4 });
+    expect(older.model).toBe('@cf/black-forest-labs/flux-1-schnell');
+  });
+
+  it('makes the image with FLUX.1 when Cloudflare refuses FLUX.2 or answers with another picture type', async () => {
+    setCloudflareAiForTests(CF);
+    setAiSettingsForTests({ mode: 'LIVE' });
+    const webp = Buffer.concat([
+      Buffer.from('RIFF'),
+      Buffer.from([0, 0, 0, 0]),
+      Buffer.from('WEBPVP8 '),
+    ]);
+    for (const klein of [
+      () => jsonAnswer(400, { success: false, errors: [{ code: 5006, message: 'Unknown field' }] }),
+      () =>
+        jsonAnswer(500, { success: false, errors: [{ code: 3043, message: 'Internal error' }] }),
+      () => jsonAnswer(200, { result: {}, success: true }),
+      () => imageAnswer(webp),
+    ]) {
+      const urls = [];
+      setAiTransportForTests(async (url) => {
+        urls.push(url);
+        return url === KLEIN ? klein() : imageAnswer(jpeg);
+      });
+      const image = await cloudflareImage({ prompt: 'A cake' });
+      expect(urls).toEqual([KLEIN, SCHNELL]);
+      expect(image.model).toBe('@cf/black-forest-labs/flux-1-schnell');
+      expect(Buffer.compare(image.bytes, jpeg)).toBe(0);
+    }
   });
 
   it('explains a refused token and a used-up daily allowance, without the token', async () => {
     setCloudflareAiForTests(CF);
     setAiSettingsForTests({ mode: 'LIVE' });
-    const answer = (status, errors) =>
-      setAiTransportForTests(
-        async () =>
-          new Response(JSON.stringify({ success: false, errors }), {
-            status,
-            headers: { 'content-type': 'application/json' },
-          }),
-      );
+    let urls;
+    const answer = (status, errors) => {
+      urls = [];
+      setAiTransportForTests(async (url) => {
+        urls.push(url);
+        return jsonAnswer(status, { success: false, errors });
+      });
+    };
+    // Neither is tried again with FLUX.1: it would be refused the same way.
     answer(401, [{ code: 10000, message: 'Authentication error' }]);
     const auth = await cloudflareImage({ prompt: 'A cake' }).catch((err) => err);
     expect(auth.status).toBe(502);
     expect(auth.message).toMatch(/refused the token \(401\)/);
     expect(JSON.stringify(auth)).not.toContain(CF.token);
+    expect(urls).toEqual([KLEIN]);
 
     answer(429, [{ code: 3036, message: 'daily free allocation exceeded' }]);
     const used = await cloudflareImage({ prompt: 'A cake' }).catch((err) => err);
     expect(used.details).toMatchObject({ kind: 'RATE_LIMITED', provider: 'CLOUDFLARE' });
+    expect(urls).toEqual([KLEIN]);
 
+    // Refused by both: the reason FLUX.1 gave is shown.
     answer(400, [{ code: 5006, message: 'prompt too long' }]);
     const bad = await cloudflareImage({ prompt: 'A cake' }).catch((err) => err);
     expect(bad.message).toBe('Cloudflare could not create the image: prompt too long.');
+    expect(urls).toEqual([KLEIN, SCHNELL]);
   });
 
-  it('asks again without the seed when Cloudflare refuses it, and accepts a plain picture answer', async () => {
-    setCloudflareAiForTests(CF);
+  it('asks FLUX.1 again without the seed when Cloudflare refuses it, and accepts a plain picture answer', async () => {
+    setCloudflareAiForTests(CF_FLUX_1);
     setAiSettingsForTests({ mode: 'LIVE' });
     const bodies = [];
     setAiTransportForTests(async (_url, init) => {
@@ -362,15 +420,12 @@ describe('free images with Cloudflare Workers AI', () => {
     setAiSettingsForTests({ mode: 'LIVE' });
     const sent = [];
     setAiTransportForTests(async (url, init) => {
-      sent.push(JSON.parse(init.body));
-      return new Response(
-        JSON.stringify({ result: { image: jpegBytes(64, 64).toString('base64') }, success: true }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
+      sent.push(fieldsOf(init));
+      return imageAnswer(jpegBytes(64, 64));
     });
     expect((await create(team.editor.token, { description: 'Croissants' })).status).toBe(201);
     expect((await create(team.editor.token, { description: 'A cake' })).status).toBe(201);
-    expect(sent.map((body) => body.seed)).toEqual([4242, 4242]);
+    expect(sent.map((body) => body.seed)).toEqual(['4242', '4242']);
     expect(sent[0].prompt).toContain(
       'Signature brand style and background, used for every image of this brand: plain cream background, soft warm light.',
     );
@@ -382,5 +437,145 @@ describe('free images with Cloudflare Workers AI', () => {
     await create(team.editor.token, { description: 'Something else', useBrandStyle: false });
     expect(sent[2].seed).toBeUndefined();
     expect(sent[2].prompt).not.toContain('Signature brand style');
+  });
+});
+
+describe('a detailed description written by AI before the image is made', () => {
+  const CF = { accountId: 'a'.repeat(32), token: 'cf-test-token-0123456789abcdef' };
+  const DETAILED =
+    'A close-up professional product photo of a two-layer chocolate birthday cake on a white marble counter, soft morning light from a window on the left, warm cream and brown colours, shot from slightly above, square frame.';
+  let writes;
+  let images;
+
+  /** The AI writer answers with `json`; image requests get the usual made-up picture. */
+  function writerAnswers(json) {
+    setSimulatedAiBehaviourForTests((request) => {
+      if (request.image) {
+        images.push(request.prompt);
+        return undefined;
+      }
+      writes.push(request);
+      if (json instanceof Error) throw json;
+      return aiResult({
+        text: JSON.stringify(json),
+        usage: aiUsage({ inputTokens: 200, outputTokens: 80 }),
+        finishReason: 'STOP',
+        model: request.model,
+        requestId: 'sim-test',
+        jsonSchema: request.jsonSchema,
+      });
+    });
+  }
+
+  async function writerReady() {
+    await saveGemini();
+    await as(team.owner.token)
+      .patch(wsUrl('/ai/providers/gemini'))
+      .send({ defaultModel: 'sim-structured' });
+  }
+
+  beforeEach(() => {
+    writes = [];
+    images = [];
+    setCloudflareAiForTests(CF);
+  });
+  afterEach(() => {
+    setCloudflareAiForTests(undefined);
+    setSimulatedAiBehaviourForTests(undefined);
+  });
+
+  it('writes the short idea out in detail, makes the image from it and says so', async () => {
+    await writerReady();
+    writerAnswers({ description: `  ${DETAILED.replace(', soft', ',\n soft')}  ` });
+    const res = await create(team.editor.token, {
+      description: 'birthday cake',
+      caption: 'Order your birthday cake today',
+      pageName: 'Acme Bakery',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.enhancedDescription).toBe(DETAILED);
+    expect(writes).toHaveLength(1);
+    expect(writes[0].system).toContain('descriptions of pictures for an AI image generator');
+    expect(writes[0].prompt).toContain('Idea for the picture: birthday cake');
+    expect(writes[0].prompt).toContain('Business name: Acme Bakery');
+    expect(writes[0].prompt).toContain(
+      'The post will say (context only): Order your birthday cake',
+    );
+    expect(images).toHaveLength(1);
+    expect(images[0]).toContain(`Description of the image: ${DETAILED}`);
+    expect(images[0]).not.toContain('Description of the image: birthday cake');
+    const recorded = await AIExecution.findOne({ source: 'IMAGE_PROMPT' }).lean();
+    expect(recorded).toMatchObject({ provider: 'GEMINI', simulated: true });
+  });
+
+  it('uses the person’s own words when switched off, when no writer is ready or when it fails', async () => {
+    // No AI writer set up in this workspace.
+    writerAnswers({ description: DETAILED });
+    const plain = await create(team.editor.token, { description: 'birthday cake' });
+    expect(plain.status).toBe(201);
+    expect(plain.body.enhancedDescription).toBeNull();
+    expect(writes).toHaveLength(0);
+
+    await writerReady();
+    const off = await create(team.editor.token, { description: 'birthday cake', enhance: false });
+    expect(off.body.enhancedDescription).toBeNull();
+    expect(writes).toHaveLength(0);
+
+    writerAnswers({ description: 'cake' });
+    const short = await create(team.editor.token, { description: 'birthday cake' });
+    expect(short.status).toBe(201);
+    expect(short.body.enhancedDescription).toBeNull();
+
+    writerAnswers(new AiProviderError({ kind: 'OVERLOADED', provider: 'GEMINI', model: 'x' }));
+    const failed = await create(team.editor.token, { description: 'birthday cake' });
+    expect(failed.status).toBe(201);
+    expect(failed.body.enhancedDescription).toBeNull();
+    expect(images.slice(-4)).toEqual(
+      Array(4).fill(expect.stringContaining('Description of the image: birthday cake')),
+    );
+  });
+
+  it('spends no AI call on an image that is refused', async () => {
+    await writerReady();
+    writerAnswers({ description: DETAILED });
+    const portrait = await create(team.editor.token, { description: 'cake', aspectRatio: '4:5' });
+    expect(portrait.status).toBe(422);
+    expect(writes).toHaveLength(0);
+  });
+});
+
+describe('the model that made a free image', () => {
+  const CF = { accountId: 'a'.repeat(32), token: 'cf-test-token-0123456789abcdef' };
+  afterEach(() => setCloudflareAiForTests(undefined));
+
+  it('is saved with the image: FLUX.2, or FLUX.1 when Cloudflare refused FLUX.2', async () => {
+    setCloudflareAiForTests(CF);
+    setAiSettingsForTests({ mode: 'LIVE', imagesPerDay: 30 });
+    let refuseKlein = false;
+    setAiTransportForTests(async (url) => {
+      if (refuseKlein && url.endsWith('flux-2-klein-4b')) {
+        return new Response(JSON.stringify({ success: false, errors: [] }), {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({ result: { image: jpegBytes(64, 64).toString('base64') }, success: true }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    const klein = await create(team.editor.token, { description: 'A cake' });
+    expect(klein.status).toBe(201);
+    expect(klein.body.model).toBe('@cf/black-forest-labs/flux-2-klein-4b');
+    const saved = await MediaAsset.findById(klein.body.media.id).lean();
+    expect(saved.aiGenerated).toMatchObject({
+      provider: 'CLOUDFLARE',
+      model: '@cf/black-forest-labs/flux-2-klein-4b',
+      simulated: false,
+    });
+    refuseKlein = true;
+    const schnell = await create(team.editor.token, { description: 'A cake' });
+    expect(schnell.status).toBe(201);
+    expect(schnell.body.model).toBe('@cf/black-forest-labs/flux-1-schnell');
   });
 });
