@@ -45,7 +45,7 @@ export function stampLayout({ width, height, logoWidth, logoHeight, position, si
   };
 }
 
-const bitmapOf = async (blob) => {
+export const bitmapOf = async (blob) => {
   if (typeof createImageBitmap === 'function') return createImageBitmap(blob);
   // Older browsers: decode through an <img>.
   const url = URL.createObjectURL(blob);

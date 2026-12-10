@@ -261,6 +261,20 @@ Nothing runs on a timer: AI is used only when the person presses **Write posts**
 
 **Weekly themes** (added 2026-12-10): `Workspace.weeklyThemes` holds `[{ weekday 0-6, theme }]`, set on the Posting schedule page by owners and admins. The website sends each time's theme as `themes[]`, and the prompt asks for each post to fit its theme.
 
+### Translate and text on pictures (added 2026-12-10)
+
+- **Translate:** `POST /ai/assist/translate` (`ai:use` + `content:create`) takes
+  `{ text, language }`, with one of the 15 languages in `AI_LANGUAGES`. It sends only the caption
+  and the brand's tone of voice, and answers `{ text }`. The prompt keeps names, prices,
+  numbers, links, emojis and line breaks. The composer's **Translate** puts the translation
+  below the caption, or in its place, and offers Undo. The call is recorded as `TRANSLATE`.
+- **Plan my week language:** Plan my week takes an optional `language` ("Language of the
+  posts").
+- **Text on a picture:** the composer's **Add text to a picture** draws a short headline (at most
+  60 characters) on one photo in the browser (`features/ai/textOverlay.js`), as a top bar, a
+  bottom bar or a centred badge in a brand colour. The new JPEG (`…-text.jpg`) replaces the
+  original. No AI and no server are involved.
+
 **Claude and OpenAI answer formats:** Anthropic's structured outputs and OpenAI's strict mode
 need `additionalProperties: false` on every object. `strictJsonSchema` (`integrations/ai/http.js`)
 adds it to the schema those two adapters send. Gemini requests are unchanged.

@@ -97,6 +97,8 @@ export const AI_EXECUTION_SOURCES = Object.freeze({
   IMAGE_CREATE: 'IMAGE_CREATE',
   /** "Plan my week": posts for the coming posting times, written when the person asks. */
   WEEK_PLAN: 'WEEK_PLAN',
+  /** "Translate" in the composer: the caption in another language. */
+  TRANSLATE: 'TRANSLATE',
   STUDIO: 'STUDIO',
   WORKFLOW: 'WORKFLOW',
 });
@@ -338,6 +340,29 @@ export const aiPostIdeasSchema = z.strictObject({
 });
 
 /**
+ * Languages the AI can translate a caption into, or write Plan my week in (code → name). Indian
+ * languages first: most SocialHub businesses post for Indian audiences.
+ */
+export const AI_LANGUAGES = Object.freeze({
+  hi: 'Hindi',
+  mr: 'Marathi',
+  gu: 'Gujarati',
+  bn: 'Bengali',
+  ta: 'Tamil',
+  te: 'Telugu',
+  kn: 'Kannada',
+  ml: 'Malayalam',
+  pa: 'Punjabi',
+  ur: 'Urdu',
+  en: 'English',
+  ar: 'Arabic',
+  es: 'Spanish',
+  fr: 'French',
+  de: 'German',
+});
+const languageSchema = z.enum(Object.keys(AI_LANGUAGES), { error: 'Choose a language' });
+
+/**
  * POST /ai/assist/week ("Plan my week"): one post for each coming posting time. Sent to the
  * provider: the notes typed here, the goal, the Page name, the brand kit, the day and time of
  * each post, and (unless switched off) the first lines of the workspace's latest posts so the
@@ -356,8 +381,20 @@ export const aiWeekPlanSchema = z.strictObject({
     .min(1, { error: 'There is no free posting time to plan' })
     .max(L.WEEK_PLAN_POSTS_MAX, { error: `Plan at most ${L.WEEK_PLAN_POSTS_MAX} posts at once` }),
   avoidRecent: z.boolean().default(true),
+  /** Write every post in this language (empty: the language of the notes, or English). */
+  language: languageSchema.optional(),
   /** The weekly theme of each time, in the same order (empty: no theme). */
   themes: z.array(z.string().trim().max(80)).max(L.WEEK_PLAN_POSTS_MAX).default([]),
+});
+
+/** POST /ai/assist/translate: the caption, in another language. Only the caption is sent. */
+export const aiTranslateSchema = z.strictObject({
+  text: z
+    .string()
+    .trim()
+    .min(1, { error: 'Write a caption first' })
+    .max(L.ASSIST_TEXT_MAX, { error: `Use at most ${L.ASSIST_TEXT_MAX} characters` }),
+  language: languageSchema,
 });
 
 /** Shapes an AI image can have: square, portrait (feed), landscape and story. */

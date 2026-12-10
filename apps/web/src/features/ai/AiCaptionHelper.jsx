@@ -1,6 +1,6 @@
 import { AI_ASSIST_GOALS, AI_PROVIDER_LABELS, PERMISSIONS } from '@socialhub/shared';
 import { useMutation } from '@tanstack/react-query';
-import { Lightbulb, Sparkles } from 'lucide-react';
+import { Languages, Lightbulb, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '../../components/ui/Badge.jsx';
@@ -14,6 +14,7 @@ import { cn } from '../../lib/utils.js';
 import { composerActions } from '../composer/model/composerState.js';
 import { readyProvider } from './labels.js';
 import { PostIdeasDialog } from './PostIdeasDialog.jsx';
+import { TranslateDialog } from './TranslateDialog.jsx';
 import { useAiStatus } from './useAi.js';
 
 const GOALS = [
@@ -48,6 +49,7 @@ export function AiCaptionHelper({ state, dispatch, platform, pageName, className
   const status = useAiStatus(workspace.id);
   const [open, setOpen] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
+  const [translateOpen, setTranslateOpen] = useState(false);
   const [goal, setGoal] = useState(AI_ASSIST_GOALS.REACH);
   const improve = useMutation({
     mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/caption`, body),
@@ -106,6 +108,15 @@ export function AiCaptionHelper({ state, dispatch, platform, pageName, className
         <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
         Get post ideas
       </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={!caption || !provider}
+        onClick={() => setTranslateOpen(true)}
+      >
+        <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+        Translate
+      </Button>
       {!provider ? (
         <span className="text-xs text-muted">
           {can(PERMISSIONS.AI_PROVIDERS_MANAGE)
@@ -120,6 +131,25 @@ export function AiCaptionHelper({ state, dispatch, platform, pageName, className
         )
       )}
 
+      {translateOpen && provider && (
+        <TranslateDialog
+          workspaceId={workspace.id}
+          provider={provider}
+          caption={caption}
+          onClose={() => setTranslateOpen(false)}
+          onUse={(text) => {
+            const before = state.caption;
+            dispatch(composerActions.setCaption(text));
+            setTranslateOpen(false);
+            toast.success('The translation is in your caption', {
+              action: {
+                label: 'Undo',
+                onClick: () => dispatch(composerActions.setCaption(before)),
+              },
+            });
+          }}
+        />
+      )}
       {ideasOpen && provider && (
         <PostIdeasDialog
           workspaceId={workspace.id}

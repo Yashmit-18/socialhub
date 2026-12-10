@@ -1,6 +1,7 @@
 import {
   isRepeatedCaption,
   AI_ASSIST_GOALS,
+  AI_LANGUAGES,
   AI_LIMITS,
   AI_PROVIDER_LABELS,
   COMPOSER_LIMITS,
@@ -171,6 +172,7 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
   const [count, setCount] = useState(null);
   const [notes, setNotes] = useState('');
   const [goal, setGoal] = useState(AI_ASSIST_GOALS.REACH);
+  const [language, setLanguage] = useState('');
   const [makeImages, setMakeImages] = useState(true);
   const [useBrand, setUseBrand] = useState(true);
   const [stamp, setStamp] = useState(true);
@@ -279,6 +281,7 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
       {
         times: chosen.map(slotLongLabel),
         themes: chosen.map(themeOf),
+        ...(language ? { language } : {}),
         notes: notes.trim(),
         goal,
         ...(pageName ? { pageName } : {}),
@@ -598,6 +601,19 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
               {GOALS.map((g) => (
                 <option key={g.value} value={g.value}>
                   {g.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label="Language of the posts"
+              value={language}
+              disabled={write.isPending}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              <option value="">Same as my notes (or English)</option>
+              {Object.entries(AI_LANGUAGES).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
                 </option>
               ))}
             </Select>

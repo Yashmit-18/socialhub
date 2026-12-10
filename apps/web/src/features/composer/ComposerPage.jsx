@@ -56,6 +56,7 @@ import { SavedCaptions } from './components/text/SavedCaptions.jsx';
 import { AiCaptionHelper } from '../ai/AiCaptionHelper.jsx';
 import { AiImageButton } from '../ai/AiImageButton.jsx';
 import { BrandStampButton } from '../ai/BrandStampButton.jsx';
+import { TextOnPictureButton } from '../ai/TextOnPictureButton.jsx';
 import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
@@ -794,6 +795,11 @@ function Composer() {
                 />
                 <LibraryButton state={state} dispatch={dispatch} mediaMax={MEDIA_MAX_ITEMS} />
                 <BrandStampButton items={state.media} media={media} onAddFiles={addFiles} />
+                <TextOnPictureButton
+                  items={state.media}
+                  media={media}
+                  onAddFiles={media.uploadAvailable ? addFiles : null}
+                />
                 <MediaDropzone
                   onFiles={addFiles}
                   count={state.media.length}

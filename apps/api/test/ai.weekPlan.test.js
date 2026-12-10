@@ -244,6 +244,46 @@ describe('weekly themes in Plan my week', () => {
   });
 });
 
+describe('Translate', () => {
+  const translate = (token, body) => as(token).post(wsUrl('/ai/assist/translate')).send(body);
+
+  it('translates the caption, keeping the facts, and records the call', async () => {
+    await geminiReady();
+    answerWith({ text: 'ताज़ी ब्रेड, हर सुबह! ₹499' });
+    const res = await translate(team.editor.token, {
+      text: 'Fresh bread, every morning! ₹499',
+      language: 'hi',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      text: 'ताज़ी ब्रेड, हर सुबह! ₹499',
+      language: 'hi',
+      provider: 'GEMINI',
+    });
+    expect(requests[0].prompt).toContain('Translate into: Hindi');
+    expect(requests[0].prompt).toContain('<caption>\nFresh bread, every morning! ₹499\n</caption>');
+    expect(requests[0].system).toContain('Keep every fact exactly');
+    expect(await AIExecution.countDocuments({ source: 'TRANSLATE' })).toBe(1);
+  });
+
+  it('checks the request and who asks, and says when nothing came back', async () => {
+    await geminiReady();
+    answerWith({ text: '  ' });
+    expect((await translate(team.owner.token, { text: '', language: 'hi' })).status).toBe(422);
+    expect((await translate(team.owner.token, { text: 'Hi', language: 'xx' })).status).toBe(422);
+    expect((await translate(team.viewer.token, { text: 'Hi', language: 'hi' })).status).toBe(403);
+    const none = await translate(team.owner.token, { text: 'Hi', language: 'hi' });
+    expect(none.status).toBe(502);
+  });
+
+  it('writes Plan my week in the chosen language', async () => {
+    await geminiReady();
+    answerWith({ posts: [post(1, 'नमस्ते')] });
+    await plan(team.owner.token, { times: TIMES.slice(0, 1), language: 'mr' });
+    expect(requests[0].prompt).toContain('Language: write every post in Marathi');
+  });
+});
+
 describe('strict JSON schemas for Claude and OpenAI', () => {
   it('adds additionalProperties:false to every object and keeps explicit values', () => {
     const schema = {

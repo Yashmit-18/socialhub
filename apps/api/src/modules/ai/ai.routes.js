@@ -6,6 +6,7 @@ import {
   aiImageSchema,
   aiPostIdeasSchema,
   aiWeekPlanSchema,
+  aiTranslateSchema,
   aiExecutionQuerySchema,
   objectIdSchema,
   aiProviderFromSlug,
@@ -58,6 +59,16 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
     validate({ body: aiPostIdeasSchema }),
     async (req, res) => {
       res.json(await assist.suggestPostIdeas(req.workspace, req.user, req.valid.body));
+    },
+  );
+
+  scoped.post(
+    '/ai/assist/translate',
+    use,
+    requirePermission(PERMISSIONS.CONTENT_CREATE),
+    validate({ body: aiTranslateSchema }),
+    async (req, res) => {
+      res.json(await assist.translateCaption(req.workspace, req.user, req.valid.body));
     },
   );
 

@@ -17,3 +17,8 @@ export function parseHashtags(text) {
 
 /** A caption that still asks for a detail, like "[price]". */
 export const hasPlaceholder = (caption) => /\[[^\]\n]{1,40}\]/.test(String(caption ?? ''));
+
+/** The caption with its translation, as it will go into the post. */
+export function translatedCaption(original, translation, mode) {
+  return mode === 'replace' ? translation : `${original.trim()}\n\n${translation.trim()}`;
+}
