@@ -53,7 +53,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderButton({ simulatedMode = true, postingSlots = EVERY_DAY, routes = {} } = {}) {
+function renderButton({
+  simulatedMode = true,
+  postingSlots = EVERY_DAY,
+  routes = {},
+  weeklyThemes = [],
+} = {}) {
   let images = 0;
   let drafts = 0;
   let jobs = 0;
@@ -108,7 +113,7 @@ function renderButton({ simulatedMode = true, postingSlots = EVERY_DAY, routes =
   render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
-        <WorkspaceProvider workspace={{ ...workspace('OWNER'), postingSlots }}>
+        <WorkspaceProvider workspace={{ ...workspace('OWNER'), postingSlots, weeklyThemes }}>
           <PlanWeekButton simulatedMode={simulatedMode} />
         </WorkspaceProvider>
       </QueryClientProvider>
@@ -244,6 +249,34 @@ describe('repeated posts in Plan my week', () => {
       .map((c) => JSON.parse(c.init.body));
     expect(ask).toEqual({ captions: ['Caption 1', 'Caption 2'], socialAccountIds: [PAGE] });
     expect(within(dialog).getAllByText(/Facebook shows repeated posts/)).toHaveLength(1);
+  });
+});
+
+describe('weekly themes in Plan my week', () => {
+  it('shows each time’s theme and sends it to the AI', async () => {
+    const user = userEvent.setup();
+    const themes = Array.from({ length: 7 }, (_, weekday) => ({
+      weekday,
+      theme: `Theme ${weekday}`,
+    }));
+    const mock = renderButton({ weeklyThemes: themes });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    await user.selectOptions(await within(dialog).findByLabelText(/How many posts\?/), '2');
+    const times = within(dialog).getByRole('list', { name: 'Posting times' });
+    expect(within(times).getAllByRole('listitem')[0]).toHaveTextContent(/· Theme \d/);
+    expect(within(dialog).getByRole('link', { name: 'Change weekly themes' })).toHaveAttribute(
+      'href',
+      '/w/acme/schedule',
+    );
+    await user.click(within(dialog).getByRole('checkbox', { name: /Create a picture/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Write 2 posts/ }));
+    await within(dialog).findByRole('list', { name: 'Planned posts' });
+    const [week] = mock.calls
+      .filter((c) => c.key === `POST ${BASE}/ai/assist/week`)
+      .map((c) => JSON.parse(c.init.body));
+    expect(week.themes).toHaveLength(2);
+    expect(week.themes.every((t) => /^Theme \d$/.test(t))).toBe(true);
   });
 });
 

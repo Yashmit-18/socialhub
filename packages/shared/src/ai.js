@@ -356,6 +356,8 @@ export const aiWeekPlanSchema = z.strictObject({
     .min(1, { error: 'There is no free posting time to plan' })
     .max(L.WEEK_PLAN_POSTS_MAX, { error: `Plan at most ${L.WEEK_PLAN_POSTS_MAX} posts at once` }),
   avoidRecent: z.boolean().default(true),
+  /** The weekly theme of each time, in the same order (empty: no theme). */
+  themes: z.array(z.string().trim().max(80)).max(L.WEEK_PLAN_POSTS_MAX).default([]),
 });
 
 /** Shapes an AI image can have: square, portrait (feed), landscape and story. */

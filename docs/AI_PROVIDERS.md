@@ -259,6 +259,8 @@ imagePrompt, needsDetails }], usedRecentPosts }`. It sends:
 
 Nothing runs on a timer: AI is used only when the person presses **Write posts**.
 
+**Weekly themes** (added 2026-12-10): `Workspace.weeklyThemes` holds `[{ weekday 0-6, theme }]`, set on the Posting schedule page by owners and admins. The website sends each time's theme as `themes[]`, and the prompt asks for each post to fit its theme.
+
 **Claude and OpenAI answer formats:** Anthropic's structured outputs and OpenAI's strict mode
 need `additionalProperties: false` on every object. `strictJsonSchema` (`integrations/ai/http.js`)
 adds it to the schema those two adapters send. Gemini requests are unchanged.

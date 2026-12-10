@@ -30,7 +30,7 @@ const NOT_TAKING_A_SLOT = new Set([DESTINATION_STATES.FAILED, DESTINATION_STATES
 const isoDay = (date) => date.toISOString().slice(0, 10);
 const addDays = (day, n) => isoDay(new Date(new Date(`${day}T00:00:00Z`).getTime() + n * DAY_MS));
 /** Monday = 0 … Sunday = 6 for a "YYYY-MM-DD". */
-const weekdayOf = (day) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+export const weekdayOf = (day) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
 
 /**
  * Every slot moment from `now` (plus the scheduling lead time) over the next `days` days, in

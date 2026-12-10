@@ -255,6 +255,38 @@ export const brandKitSchema = z.strictObject({
 });
 
 /**
+ * Weekly themes: what kind of post each weekday is for (Monday = 0). "Plan my week" writes each
+ * day's post to fit its theme. Days without a theme get a varied post.
+ */
+export const WEEKLY_THEME_MAX = 80;
+export const WEEKLY_THEME_SUGGESTIONS = Object.freeze([
+  'A practical tip',
+  'Behind the scenes',
+  'Product or service highlight',
+  'Special offer',
+  'Question for followers',
+  'Customer story or review',
+  'Meet the team',
+  'Fun or seasonal post',
+]);
+export const weeklyThemesSchema = z
+  .array(
+    z.strictObject({
+      weekday: z.int().min(0).max(6),
+      theme: z
+        .string()
+        .trim()
+        .min(1)
+        .max(WEEKLY_THEME_MAX, { error: `Themes can be at most ${WEEKLY_THEME_MAX} characters` }),
+    }),
+  )
+  .max(7)
+  .refine((list) => new Set(list.map((t) => t.weekday)).size === list.length, {
+    error: 'Each day can have one theme',
+  })
+  .transform((list) => [...list].sort((a, b) => a.weekday - b.weekday));
+
+/**
  * How late a scheduled post may still go out (minutes after its planned time). A post that
  * would be later is held back and its author is told. `null`: always post it, however late.
  */
@@ -270,6 +302,7 @@ export const updateWorkspaceSchema = z
     brandKit: brandKitSchema.optional(),
     /** Editors send drafts for review; owners and admins review and publish them. */
     approvalRequired: z.boolean().optional(),
+    weeklyThemes: weeklyThemesSchema.optional(),
     latePostLimitMinutes: z
       .number()
       .int()

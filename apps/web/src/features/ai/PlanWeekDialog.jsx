@@ -40,7 +40,12 @@ import {
   uploadFileToStorage,
 } from '../composer/services/composerApi.js';
 import { errorMessages, newIdempotencyKey } from '../publishing/labels.js';
-import { slotLabel, slotLongLabel, useFreePostingSlots } from '../publishing/postingSlots.js';
+import {
+  slotLabel,
+  slotLongLabel,
+  useFreePostingSlots,
+  weekdayOf,
+} from '../publishing/postingSlots.js';
 import { PlatformIcon } from '../publishing/PublishingBadges.jsx';
 import { RealPostConfirmation } from '../publishing/RealPostConfirmation.jsx';
 import { publishingKeys } from '../publishing/usePublishing.js';
@@ -197,6 +202,10 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
   const howMany = Math.min(count ?? DEFAULT_POSTS, maxPosts);
   const chosen = free.slots.slice(0, howMany);
   const real = !simulatedMode;
+  // Weekly themes (Posting schedule page): what each weekday's post is about.
+  const themeByDay = new Map((workspace.weeklyThemes ?? []).map((t) => [t.weekday, t.theme]));
+  const hasThemes = themeByDay.size > 0;
+  const themeOf = (slot) => themeByDay.get(weekdayOf(slot.date)) ?? '';
 
   const write = useMutation({
     mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/week`, body),
@@ -269,6 +278,7 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
     write.mutate(
       {
         times: chosen.map(slotLongLabel),
+        themes: chosen.map(themeOf),
         notes: notes.trim(),
         goal,
         ...(pageName ? { pageName } : {}),
@@ -528,11 +538,36 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
                     </option>
                   ))}
                 </Select>
-                <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+                <div className="flex items-start gap-2 text-xs text-muted">
                   <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />
-                  {chosen.map((slot) => (
-                    <span key={slot.instant.getTime()}>{slotLabel(slot)}</span>
-                  ))}
+                  <ul
+                    className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted"
+                    aria-label="Posting times"
+                  >
+                    {chosen.map((slot) => (
+                      <li key={slot.instant.getTime()}>
+                        {slotLabel(slot)}
+                        {themeOf(slot) && (
+                          <span className="text-brand-700 dark:text-brand-300">
+                            {' '}
+                            · {themeOf(slot)}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <p className="text-xs text-muted">
+                  {hasThemes
+                    ? 'Each post follows its day’s theme. '
+                    : 'Give each weekday a theme so the week is balanced. '}
+                  <Link
+                    to={`/w/${workspace.slug}/schedule`}
+                    className="font-medium text-brand-700 hover:underline dark:text-brand-300"
+                    onClick={onClose}
+                  >
+                    {hasThemes ? 'Change weekly themes' : 'Set weekly themes'}
+                  </Link>
                 </p>
               </>
             )}
@@ -606,7 +641,7 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
 
           <p className="text-xs text-muted">
             Sent to {writerName}: your notes, the goal, the Page name, your brand kit, the day and
-            time of each post
+            time of each post{hasThemes ? ' with its theme' : ''}
             {avoidRecent ? ' and the first lines of your last 10 posts' : ''}.
             {imagesReady && makeImages
               ? ` Each picture description goes to ${

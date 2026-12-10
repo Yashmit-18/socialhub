@@ -75,6 +75,19 @@ const workspaceSchema = new mongoose.Schema(
      * is held back (TOO_LATE) and its author is told. null: always post it, however late.
      */
     latePostLimitMinutes: { type: Number, default: DEFAULT_LATE_POST_LIMIT_MINUTES },
+    /** What kind of post each weekday is for (Monday = 0); "Plan my week" follows it. */
+    weeklyThemes: {
+      type: [
+        new mongoose.Schema(
+          {
+            weekday: { type: Number, required: true, min: 0, max: 6 },
+            theme: { type: String, required: true, trim: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
   },
   { timestamps: true },
 );

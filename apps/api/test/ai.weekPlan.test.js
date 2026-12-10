@@ -204,6 +204,46 @@ with a second line`,
   });
 });
 
+describe('weekly themes in Plan my week', () => {
+  it("tells the AI each time's theme", async () => {
+    await geminiReady();
+    answerWith({ posts: [post(1, 'A tip'), post(2, 'An offer')] });
+    const res = await plan(team.owner.token, {
+      times: TIMES.slice(0, 2),
+      themes: ['A practical tip', ''],
+    });
+    expect(res.status).toBe(200);
+    expect(requests[0].prompt).toContain('1. Tuesday 9 December, 10:00 (theme: A practical tip)');
+    expect(requests[0].prompt).toContain('2. Thursday 11 December, 18:30\n');
+    expect(requests[0].system).toContain('write that post to fit its theme');
+  });
+
+  it("saves the workspace's themes, one per day", async () => {
+    const save = (weeklyThemes) =>
+      as(team.owner.token).patch(`/api/v1/workspaces/${ws}`).send({ weeklyThemes });
+    const res = await save([
+      { weekday: 4, theme: 'Special offer' },
+      { weekday: 0, theme: 'A practical tip' },
+    ]);
+    expect(res.body.workspace.weeklyThemes).toEqual([
+      { weekday: 0, theme: 'A practical tip' },
+      { weekday: 4, theme: 'Special offer' },
+    ]);
+    expect(
+      (
+        await save([
+          { weekday: 1, theme: 'x' },
+          { weekday: 1, theme: 'y' },
+        ])
+      ).status,
+    ).toBe(422);
+    const editor = await as(team.editor.token)
+      .patch(`/api/v1/workspaces/${ws}`)
+      .send({ weeklyThemes: [] });
+    expect(editor.status).toBe(403);
+  });
+});
+
 describe('strict JSON schemas for Claude and OpenAI', () => {
   it('adds additionalProperties:false to every object and keeps explicit values', () => {
     const schema = {

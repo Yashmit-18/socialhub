@@ -19,6 +19,7 @@ import { useWorkspaces } from '../../lib/queries.js';
 import { storage } from '../../lib/utils.js';
 import { LAST_WORKSPACE_KEY } from '../../components/layout/WorkspaceLayout.jsx';
 import { EmailNotificationsCard } from './EmailNotificationsCard.jsx';
+import { InstallAppCard } from './InstallAppCard.jsx';
 
 function ProfileCard() {
   const { user, updateUser } = useAuth();
@@ -197,6 +198,7 @@ export default function AccountPage() {
       <div className="max-w-3xl space-y-6">
         <ProfileCard />
         <EmailNotificationsCard />
+        <InstallAppCard />
         <PasswordCard />
         <SessionsCard />
       </div>

@@ -141,3 +141,26 @@ describe('posting schedule', () => {
     }
   });
 });
+
+describe('weekly themes', () => {
+  it('keeps one theme per day, sorted by day', async () => {
+    const { weeklyThemesSchema } = await import('../src/index.js');
+    expect(
+      weeklyThemesSchema.parse([
+        { weekday: 4, theme: ' Special offer ' },
+        { weekday: 0, theme: 'A practical tip' },
+      ]),
+    ).toEqual([
+      { weekday: 0, theme: 'A practical tip' },
+      { weekday: 4, theme: 'Special offer' },
+    ]);
+    expect(
+      weeklyThemesSchema.safeParse([
+        { weekday: 0, theme: 'a' },
+        { weekday: 0, theme: 'b' },
+      ]).success,
+    ).toBe(false);
+    expect(weeklyThemesSchema.safeParse([{ weekday: 7, theme: 'a' }]).success).toBe(false);
+    expect(weeklyThemesSchema.safeParse([{ weekday: 1, theme: '' }]).success).toBe(false);
+  });
+});

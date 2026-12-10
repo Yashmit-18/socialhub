@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from '../../components/ui/Card.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { useNow } from '../composer/hooks/useNow.js';
 import { LatePostSetting } from './LatePostSetting.jsx';
+import { WeeklyThemesCard } from './WeeklyThemesCard.jsx';
 import { PostingScheduleSettings } from './PostingScheduleSettings.jsx';
 import {
   POSTING_SLOT_GAP_MS,
@@ -137,6 +138,7 @@ export default function PostingSchedulePage() {
         <div className="space-y-6">
           <WeekOverview slots={slots} />
           <ComingUp workspace={workspace} slots={slots} />
+          <WeeklyThemesCard />
           <LatePostSetting />
         </div>
       </div>

@@ -18,7 +18,13 @@
       content="Plan, review, schedule and publish posts to your Facebook Pages together, with approvals, comments and clear roles."
     />
     <meta name="twitter:card" content="summary" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <!-- Installable as an app on phones and computers ("Add to Home Screen"). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="SocialHub" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <!-- External (not inline) so it satisfies the API's Content-Security-Policy. -->
     <script src="/theme-init.js"></script>
   </head>

@@ -397,6 +397,7 @@ const WEEK_SYSTEM = [
   '- Never invent facts about the business: no prices, discounts, dates, opening hours, addresses, phone numbers, awards, events or claims that are not in the business details or the notes.',
   '- Never write placeholders such as [price] or [opening hours]. Write the post so that it does not need the missing detail.',
   '- Do not mention holidays, festivals or special days unless the notes do.',
+  '- When a time has a theme, write that post to fit its theme; vary the posts without a theme.',
   '- Do not repeat the topics or openings of the recent posts listed.',
   '- Sound natural and human. No clickbait and no engagement bait (such as "like if", "share if", "tag 3 friends").',
   '- Use emojis sparingly (at most two per caption). Do not put hashtags in the caption; list them separately, without the # sign.',
@@ -487,7 +488,9 @@ export async function planWeek(workspace, membership, actor, input) {
   const prompt = [
     `<business>\n${details.join('\n')}\n</business>`,
     `<notes>\n${input.notes || 'No notes: plan a varied set of posts for this business.'}\n</notes>`,
-    `<times>\n${input.times.map((time, i) => `${i + 1}. ${time}`).join('\n')}\n</times>`,
+    `<times>\n${input.times
+      .map((time, i) => `${i + 1}. ${time}${input.themes[i] ? ` (theme: ${input.themes[i]})` : ''}`)
+      .join('\n')}\n</times>`,
     recent.length
       ? `<recent_posts>\n${recent.map((text) => `- ${text}`).join('\n')}\n</recent_posts>`
       : null,
