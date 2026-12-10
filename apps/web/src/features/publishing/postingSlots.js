@@ -83,6 +83,72 @@ export function nextFreeSlot(
   return null;
 }
 
+/**
+ * Up to `count` upcoming slots that none of `accountIds` already uses, in time order, as
+ * `{ date, time, timeZone, instant }`. A slot picked here also takes the slots within half an
+ * hour of it, so two planned posts never land next to each other.
+ */
+export function freeSlots(
+  slots,
+  timeZone,
+  entries = [],
+  { now = new Date(), accountIds = [], count = Infinity, days = POSTING_SLOT_LOOKAHEAD_DAYS } = {},
+) {
+  const accounts = new Set(accountIds);
+  const taken = entries
+    .filter((entry) => !NOT_TAKING_A_SLOT.has(entry.state))
+    .filter((entry) => accounts.size === 0 || accounts.has(entry.socialAccountId))
+    .map((entry) => new Date(entry.at).getTime());
+  const out = [];
+  for (const slot of upcomingSlots(slots, timeZone, now, days)) {
+    if (out.length >= count) break;
+    const at = slot.instant.getTime();
+    if (taken.some((time) => Math.abs(time - at) < POSTING_SLOT_GAP_MS)) continue;
+    taken.push(at);
+    out.push(slot);
+  }
+  return out;
+}
+
+/** "Tuesday 9 December, 10:00" for a slot: the day and time as the AI is told them. */
+export function slotLongLabel(slot) {
+  const { instant } = zonedToInstant(slot);
+  if (!instant) return `${slot.date} ${slot.time}`;
+  const day = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: slot.timeZone,
+  }).format(instant);
+  return `${day}, ${slot.time}`;
+}
+
+/**
+ * The free posting times of the next `days` days for `accountIds`:
+ * `{ slots, loading, hasSchedule }`. `slots` is empty while the calendar loads.
+ */
+export function useFreePostingSlots(
+  workspace,
+  { accountIds = [], days = 7, now = new Date(), enabled = true } = {},
+) {
+  const schedule = workspace?.postingSlots ?? [];
+  const timeZone = workspace?.timezone || 'UTC';
+  const from = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000 - POSTING_SLOT_GAP_MS);
+  const to = new Date(from.getTime() + (days + 2) * DAY_MS);
+  const calendar = usePublishCalendar(workspace?.id, {
+    from,
+    to,
+    enabled: enabled && schedule.length > 0,
+  });
+  if (!schedule.length) return { slots: [], loading: false, hasSchedule: false };
+  if (!calendar.data) return { slots: [], loading: calendar.isPending, hasSchedule: true };
+  return {
+    slots: freeSlots(schedule, timeZone, calendar.data.entries ?? [], { now, accountIds, days }),
+    loading: false,
+    hasSchedule: true,
+  };
+}
+
 /** "Tue 9 Dec, 10:00" for a `{ date, time, timeZone }`. */
 export function slotLabel(schedule) {
   const { instant } = zonedToInstant(schedule);

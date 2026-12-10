@@ -24,6 +24,7 @@ import { JobList } from './JobList.jsx';
 import { PostAgainButton } from './PostAgainButton.jsx';
 import { getComposerCapabilities } from '../composer/services/capabilities.js';
 import { BulkUploadDialog } from './BulkUploadDialog.jsx';
+import { PlanWeekButton } from '../ai/PlanWeekDialog.jsx';
 import { BulkActionsBar, BulkCancelDialog, BulkMoveDialog } from './BulkScheduledActions.jsx';
 import { PostFilters } from './PostFilters.jsx';
 import { PublishDraftDialog } from './PublishDraftDialog.jsx';
@@ -210,7 +211,10 @@ export default function PublishingPage() {
         actions={
           canPublishNow && (
             <div className="flex flex-wrap gap-2">
-              {/* Bulk upload saves each row as a team draft first. */}
+              {/* "Plan my week" and Bulk upload save each post as a team draft first. */}
+              {composeHref && getComposerCapabilities().serverDrafts && (
+                <PlanWeekButton simulatedMode={simulatedMode} />
+              )}
               {composeHref && getComposerCapabilities().serverDrafts && (
                 <Button variant="secondary" onClick={() => setBulkOpen(true)}>
                   <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />

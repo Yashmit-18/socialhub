@@ -95,6 +95,8 @@ export const AI_EXECUTION_SOURCES = Object.freeze({
   POST_IDEAS: 'POST_IDEAS',
   /** "Create image with AI" in the composer: one image for a post. */
   IMAGE_CREATE: 'IMAGE_CREATE',
+  /** "Plan my week": posts for the coming posting times, written when the person asks. */
+  WEEK_PLAN: 'WEEK_PLAN',
   STUDIO: 'STUDIO',
   WORKFLOW: 'WORKFLOW',
 });
@@ -207,6 +209,10 @@ export const AI_LIMITS = Object.freeze({
   ASSIST_TOPIC_MAX: 500,
   /** Longest description of an image to create. */
   IMAGE_DESCRIPTION_MAX: 1000,
+  /** How many posts "Plan my week" writes in one request (one per posting time). */
+  WEEK_PLAN_POSTS_MAX: 14,
+  /** Longest label of one posting time sent with it ("Tuesday 9 December, 10:00"). */
+  WEEK_PLAN_TIME_LABEL_MAX: 60,
   /** Longest page name or group detail passed along. */
   ASSIST_LABEL_MAX: 120,
 });
@@ -329,6 +335,27 @@ export const aiPostIdeasSchema = z.strictObject({
   platform: z.enum(['FACEBOOK_PAGE', 'INSTAGRAM_ACCOUNT']).default('FACEBOOK_PAGE'),
   pageName: assistLabel,
   count: z.int().min(L.ASSIST_IDEAS_MIN).max(L.ASSIST_IDEAS_MAX).default(6),
+});
+
+/**
+ * POST /ai/assist/week ("Plan my week"): one post for each coming posting time. Sent to the
+ * provider: the notes typed here, the goal, the Page name, the brand kit, the day and time of
+ * each post, and (unless switched off) the first lines of the workspace's latest posts so the
+ * new ones do not repeat them. Nothing is saved or published by this request.
+ */
+export const aiWeekPlanSchema = z.strictObject({
+  notes: z
+    .string()
+    .trim()
+    .max(L.ASSIST_TOPIC_MAX, { error: `Use at most ${L.ASSIST_TOPIC_MAX} characters` })
+    .default(''),
+  goal: z.enum(Object.values(AI_ASSIST_GOALS)).default(AI_ASSIST_GOALS.REACH),
+  pageName: assistLabel,
+  times: z
+    .array(z.string().trim().min(1).max(L.WEEK_PLAN_TIME_LABEL_MAX))
+    .min(1, { error: 'There is no free posting time to plan' })
+    .max(L.WEEK_PLAN_POSTS_MAX, { error: `Plan at most ${L.WEEK_PLAN_POSTS_MAX} posts at once` }),
+  avoidRecent: z.boolean().default(true),
 });
 
 /** Shapes an AI image can have: square, portrait (feed), landscape and story. */

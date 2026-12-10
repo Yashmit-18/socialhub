@@ -1,0 +1,226 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { aiResult, aiUsage, strictJsonSchema } from '../src/integrations/ai/http.js';
+import { setAiSettingsForTests } from '../src/integrations/ai/settings.js';
+import { setSimulatedAiBehaviourForTests } from '../src/integrations/ai/simulated.js';
+import {
+  AIExecution,
+  AIProviderConfig,
+  AutomationUsage,
+  Membership,
+  PublishDestination,
+  PublishJob,
+} from '../src/models/index.js';
+import { AI_TEST_KEYS } from './fakeAi.js';
+import { DEFAULT_PASSWORD, as, seedSocialAccounts, seedTeam } from './helpers.js';
+
+/**
+ * "Plan my week" (POST /ai/assist/week): one ready-to-edit post per posting time. SIMULATED AI
+ * only, with scripted answers: no AI provider is contacted, nothing is saved or published.
+ */
+const wsUrl = (suffix) => `/api/v1/workspaces/${ws}${suffix}`;
+const plan = (token, body) => as(token).post(wsUrl('/ai/assist/week')).send(body);
+const TIMES = [
+  'Tuesday 9 December, 10:00',
+  'Thursday 11 December, 18:30',
+  'Saturday 13 December, 09:00',
+];
+
+let team;
+let ws;
+let requests;
+
+function answerWith(json) {
+  setSimulatedAiBehaviourForTests((request) => {
+    requests.push(request);
+    return aiResult({
+      text: JSON.stringify(json),
+      usage: aiUsage({ inputTokens: 300, outputTokens: 200 }),
+      finishReason: 'STOP',
+      model: request.model,
+      requestId: 'sim-test',
+      jsonSchema: request.jsonSchema,
+    });
+  });
+}
+
+async function geminiReady() {
+  await as(team.owner.token).put(wsUrl('/ai/providers/gemini')).send({
+    apiKey: AI_TEST_KEYS.GEMINI,
+    password: DEFAULT_PASSWORD,
+    acknowledgeDataSharing: true,
+  });
+  await as(team.owner.token)
+    .patch(wsUrl('/ai/providers/gemini'))
+    .send({ defaultModel: 'sim-structured' });
+}
+
+const post = (time, caption, extra = {}) => ({
+  time,
+  title: `Post ${time}`,
+  caption,
+  hashtags: ['bakery'],
+  imagePrompt: 'Fresh bread on a wooden table in morning light',
+  ...extra,
+});
+
+beforeAll(async () => {
+  await Promise.all([AIProviderConfig, AIExecution, AutomationUsage].map((M) => M.init()));
+});
+
+beforeEach(async () => {
+  team = await seedTeam();
+  ws = team.workspace.id;
+  requests = [];
+  setAiSettingsForTests({ mode: 'SIMULATED' });
+});
+
+afterEach(() => {
+  setAiSettingsForTests(undefined);
+  setSimulatedAiBehaviourForTests(undefined);
+});
+
+describe('Plan my week', () => {
+  it('writes one post per time, in time order, and records the call', async () => {
+    await geminiReady();
+    answerWith({
+      posts: [
+        post(3, 'Weekend treat: our cinnamon rolls are back! 🥐\n\n#weekend #bakery'),
+        post(1, 'Good morning! What is your favourite bread?', {
+          hashtags: ['#Fresh Bread', 'pune'],
+        }),
+        post(2, 'Behind the oven: how our sourdough rises overnight.'),
+      ],
+    });
+    const res = await plan(team.editor.token, {
+      times: TIMES,
+      notes: 'Cinnamon rolls are back on Saturday',
+      goal: 'ENGAGEMENT',
+      pageName: 'Acme Bakery',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ provider: 'GEMINI', simulated: true, usedRecentPosts: 0 });
+    expect(res.body.posts.map((p) => p.time)).toEqual([0, 1, 2]);
+    expect(res.body.posts[0]).toEqual({
+      time: 0,
+      title: 'Post 1',
+      caption: 'Good morning! What is your favourite bread?',
+      hashtags: ['FreshBread', 'pune'],
+      imagePrompt: 'Fresh bread on a wooden table in morning light',
+      needsDetails: false,
+    });
+    // Hashtags written at the end of a caption are moved to the list.
+    expect(res.body.posts[2].caption).toBe('Weekend treat: our cinnamon rolls are back! 🥐');
+    expect(res.body.posts[2].hashtags).toEqual(['bakery', 'weekend']);
+
+    const [request] = requests;
+    expect(request.prompt).toContain('1. Tuesday 9 December, 10:00');
+    expect(request.prompt).toContain('3. Saturday 13 December, 09:00');
+    expect(request.prompt).toContain('<notes>\nCinnamon rolls are back on Saturday\n</notes>');
+    expect(request.prompt).toContain('Business or Page name: Acme Bakery');
+    expect(request.prompt).toContain('Write 3 posts, one for each numbered time.');
+    expect(request.system).toContain('Never write placeholders');
+    expect(await AIExecution.countDocuments({ source: 'WEEK_PLAN' })).toBe(1);
+  });
+
+  it('fills open times in order, skips empty posts and flags placeholders', async () => {
+    await geminiReady();
+    answerWith({
+      posts: [
+        post(7, 'Our [price] special is here'),
+        post(1, '   '),
+        post(1, 'A second post for the first time'),
+      ],
+    });
+    const res = await plan(team.owner.token, { times: TIMES });
+    expect(res.status).toBe(200);
+    // Time 1 went to the empty post (dropped); the others fill times 2 and 3 in order.
+    expect(res.body.posts.map((p) => [p.time, p.needsDetails])).toEqual([
+      [1, true],
+      [2, false],
+    ]);
+  });
+
+  it('shows the AI the latest posts of Pages the member can use, unless switched off', async () => {
+    await geminiReady();
+    const { accounts } = await seedSocialAccounts(ws, team.owner.user.id, {
+      pages: 2,
+      instagram: 0,
+    });
+    for (const [i, account] of accounts.entries()) {
+      const { insertedId } = await PublishJob.collection.insertOne({
+        workspace: team.workspace._id ?? new PublishJob.base.Types.ObjectId(ws),
+        content: {
+          caption: `Old post number ${i}
+with a second line`,
+          media: [],
+        },
+        createdAt: new Date(Date.now() + i),
+        createdBy: team.owner.user._id ?? team.owner.user.id,
+        idempotencyKey: `old-post-key-${i}-000000000`,
+      });
+      const job = { _id: insertedId, workspace: new PublishJob.base.Types.ObjectId(ws) };
+      await PublishDestination.collection.insertOne({
+        workspace: job.workspace,
+        job: job._id,
+        socialAccount: account._id,
+        createdAt: new Date(Date.now() + i),
+      });
+    }
+    // The editor may use only the first Page.
+    await Membership.updateOne(
+      { _id: team.editor.membershipId },
+      { $set: { accountAccess: { mode: 'SELECTED', socialAccounts: [accounts[0]._id] } } },
+    );
+    answerWith({ posts: [post(1, 'New post')] });
+    const res = await plan(team.editor.token, { times: TIMES.slice(0, 1) });
+    expect(res.body.usedRecentPosts).toBe(1);
+    expect(requests[0].prompt).toContain(
+      '<recent_posts>\n- Old post number 0 with a second line\n</recent_posts>',
+    );
+    expect(requests[0].prompt).not.toContain('Old post number 1');
+
+    await plan(team.editor.token, { times: TIMES.slice(0, 1), avoidRecent: false });
+    expect(requests[1].prompt).not.toContain('<recent_posts>');
+  });
+
+  it('checks the request and who asks, and says when nothing is usable', async () => {
+    await geminiReady();
+    answerWith({ posts: [] });
+    expect((await plan(team.owner.token, { times: [] })).status).toBe(422);
+    expect((await plan(team.owner.token, { times: Array(15).fill('Monday, 10:00') })).status).toBe(
+      422,
+    );
+    expect((await plan(team.owner.token, { times: TIMES, extra: 1 })).status).toBe(422);
+    expect((await plan(team.viewer.token, { times: TIMES })).status).toBe(403);
+    const none = await plan(team.owner.token, { times: TIMES });
+    expect(none.status).toBe(502);
+    expect(none.body.error.details.reason).toBe('UNUSABLE_ANSWER');
+  });
+
+  it('needs a ready AI provider', async () => {
+    const res = await plan(team.owner.token, { times: TIMES });
+    expect(res.status).toBe(409);
+    expect(res.body.error.details.reason).toBe('NO_PROVIDER_READY');
+  });
+});
+
+describe('strict JSON schemas for Claude and OpenAI', () => {
+  it('adds additionalProperties:false to every object and keeps explicit values', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        list: { type: 'array', items: { type: 'object', properties: { a: { type: 'string' } } } },
+        free: { type: 'object', properties: {}, additionalProperties: true },
+      },
+      required: ['list'],
+    };
+    const strict = strictJsonSchema(schema);
+    expect(strict.additionalProperties).toBe(false);
+    expect(strict.properties.list.items.additionalProperties).toBe(false);
+    expect(strict.properties.free.additionalProperties).toBe(true);
+    expect(strict.required).toEqual(['list']);
+    // The original is not changed (Gemini gets it as it is).
+    expect(schema.additionalProperties).toBeUndefined();
+    expect(schema.properties.list.items.additionalProperties).toBeUndefined();
+  });
+});

@@ -229,6 +229,40 @@ used by every AI feature so posts and images look and sound the same. It is edit
 - **Request size:** `PATCH /workspaces/:id` accepts bodies up to 256 KB for the logo; other
   routes stay at 100 KB.
 
+### Plan my week (added 2026-12-10)
+
+The **Plan my week** button on the Posts page fills the free posting times of the next 7 days.
+It is shown to members who may use AI, create content and publish now, when AI is switched on.
+
+1. The website works out the free posting times from the workspace's posting schedule and the
+   publish calendar for the chosen Pages (`freeSlots` in `features/publishing/postingSlots.js`),
+   at most 14.
+2. `POST /ai/assist/week` (`ai:use` + `content:create`, body `aiWeekPlanSchema`) asks the
+   workspace's AI writer for one post per time: `{ posts: [{ time, title, caption, hashtags,
+imagePrompt, needsDetails }], usedRecentPosts }`. It sends:
+   - the person's notes and goal, the Page name and the brand kit;
+   - the day and time of each post;
+   - with `avoidRecent` (default on), the first 140 characters of the latest 10 posts on Pages
+     the member may use, so the new posts do not repeat them.
+
+   The prompt forbids invented facts and `[placeholders]`. A caption that still has one is
+   flagged with `needsDetails`. The call is recorded with source `WEEK_PLAN`. Nothing is saved.
+
+3. With **Create a picture for each post**, the website asks `POST /ai/assist/image` for each
+   post's picture, one after the other, with the brand style. It stamps the logo and frame in
+   the browser when the brand kit has them and uploads are on. Once the daily image limit is
+   reached, the remaining posts are left without a picture.
+4. The person edits or unticks posts, then **Schedule N posts** saves each one as a team draft
+   and creates a publish job at its time. Each job has its own idempotency key and the
+   explicit accounts, the same flow as Bulk upload. A LIVE workspace needs the real-post
+   confirmation; engine code never sets `confirmRealPost`.
+
+Nothing runs on a timer: AI is used only when the person presses **Write posts**.
+
+**Claude and OpenAI answer formats:** Anthropic's structured outputs and OpenAI's strict mode
+need `additionalProperties: false` on every object. `strictJsonSchema` (`integrations/ai/http.js`)
+adds it to the schema those two adapters send. Gemini requests are unchanged.
+
 ## 7. Before switching `AI_MODE=live` on a public server
 
 - Check each provider once with a real key of your own: save it, choose a model, test.

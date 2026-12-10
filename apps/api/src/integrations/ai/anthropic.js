@@ -64,6 +64,7 @@ import {
   aiUsage,
   providerToken,
   retryAfterMs,
+  strictJsonSchema,
   tokenCount,
 } from './http.js';
 
@@ -232,7 +233,11 @@ export const anthropicAdapter = Object.freeze({
       ...(system ? { system } : {}),
       messages: [{ role: 'user', content: prompt }],
       ...(jsonSchema
-        ? { output_config: { format: { type: 'json_schema', schema: jsonSchema } } }
+        ? {
+            output_config: {
+              format: { type: 'json_schema', schema: strictJsonSchema(jsonSchema) },
+            },
+          }
         : {}),
     };
     const res = await aiHttp({

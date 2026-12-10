@@ -5,6 +5,7 @@ import {
   aiCaptionAssistSchema,
   aiImageSchema,
   aiPostIdeasSchema,
+  aiWeekPlanSchema,
   aiExecutionQuerySchema,
   objectIdSchema,
   aiProviderFromSlug,
@@ -57,6 +58,16 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
     validate({ body: aiPostIdeasSchema }),
     async (req, res) => {
       res.json(await assist.suggestPostIdeas(req.workspace, req.user, req.valid.body));
+    },
+  );
+
+  scoped.post(
+    '/ai/assist/week',
+    use,
+    requirePermission(PERMISSIONS.CONTENT_CREATE),
+    validate({ body: aiWeekPlanSchema }),
+    async (req, res) => {
+      res.json(await assist.planWeek(req.workspace, req.membership, req.user, req.valid.body));
     },
   );
 

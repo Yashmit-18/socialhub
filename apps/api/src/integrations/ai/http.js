@@ -388,6 +388,29 @@ export function aiOutputCap(provider, maxOutputTokens) {
 }
 
 /**
+ * A copy of a JSON schema with `additionalProperties: false` on every object that lists its
+ * properties (an explicit value is kept). Anthropic's structured outputs and OpenAI's strict
+ * mode require it on every object; Gemini does not, so its requests are sent unchanged.
+ */
+export function strictJsonSchema(schema) {
+  if (Array.isArray(schema)) return schema.map(strictJsonSchema);
+  if (!schema || typeof schema !== 'object') return schema;
+  const copy = {};
+  for (const [key, value] of Object.entries(schema)) {
+    copy[key] =
+      key === 'properties' || key === '$defs' || key === 'definitions'
+        ? Object.fromEntries(Object.entries(value ?? {}).map(([k, v]) => [k, strictJsonSchema(v)]))
+        : ['items', 'anyOf', 'oneOf', 'allOf', 'prefixItems'].includes(key)
+          ? strictJsonSchema(value)
+          : value;
+  }
+  if (copy.properties && typeof copy.properties === 'object' && !('additionalProperties' in copy)) {
+    copy.additionalProperties = false;
+  }
+  return copy;
+}
+
+/**
  * A token count as the provider reported it, or null when it reported none. Only a whole,
  * non-negative number is a count: anything else is never stored and never added up.
  */

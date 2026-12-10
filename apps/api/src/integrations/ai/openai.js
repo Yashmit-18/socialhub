@@ -69,6 +69,7 @@ import {
   aiUsage,
   providerToken,
   retryAfterMs,
+  strictJsonSchema,
 } from './http.js';
 
 const PROVIDER = AI_PROVIDERS.OPENAI;
@@ -229,7 +230,12 @@ export const openaiAdapter = Object.freeze({
       ...(jsonSchema
         ? {
             text: {
-              format: { type: 'json_schema', name: SCHEMA_NAME, strict: true, schema: jsonSchema },
+              format: {
+                type: 'json_schema',
+                name: SCHEMA_NAME,
+                strict: true,
+                schema: strictJsonSchema(jsonSchema),
+              },
             },
           }
         : {}),

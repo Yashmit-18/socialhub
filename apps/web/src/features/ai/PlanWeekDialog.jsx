@@ -1,0 +1,726 @@
+import {
+  AI_ASSIST_GOALS,
+  AI_LIMITS,
+  AI_PROVIDER_LABELS,
+  COMPOSER_LIMITS,
+  MEDIA_KINDS,
+  PERMISSIONS,
+  SOCIAL_PLATFORMS,
+} from '@socialhub/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  CalendarRange,
+  CheckCircle2,
+  ImageOff,
+  ImagePlus,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { toast } from 'sonner';
+import { Button } from '../../components/ui/Button.jsx';
+import { Callout } from '../../components/ui/Callout.jsx';
+import { Spinner } from '../../components/ui/Feedback.jsx';
+import { FormError, Input, Select, Textarea } from '../../components/ui/Field.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
+import { useWorkspace } from '../../context/WorkspaceContext.jsx';
+import { api, resolveApiLink } from '../../lib/api.js';
+import { useSocialAccounts } from '../../lib/queries.js';
+import { cn } from '../../lib/utils.js';
+import { normalizeAccounts } from '../composer/model/accounts.js';
+import { getComposerCapabilities } from '../composer/services/capabilities.js';
+import {
+  completeMediaUpload,
+  createDraft,
+  createMediaUpload,
+  getMedia,
+  uploadFileToStorage,
+} from '../composer/services/composerApi.js';
+import { errorMessages, newIdempotencyKey } from '../publishing/labels.js';
+import { slotLabel, slotLongLabel, useFreePostingSlots } from '../publishing/postingSlots.js';
+import { PlatformIcon } from '../publishing/PublishingBadges.jsx';
+import { RealPostConfirmation } from '../publishing/RealPostConfirmation.jsx';
+import { publishingKeys } from '../publishing/usePublishing.js';
+import { readyProvider } from './labels.js';
+import { hasPlaceholder, parseHashtags } from './planWeek.js';
+import { canStamp, stampedFile } from './stamp.js';
+import { useAiStatus } from './useAi.js';
+
+const GOALS = [
+  { value: AI_ASSIST_GOALS.REACH, label: 'Reach more people' },
+  { value: AI_ASSIST_GOALS.ENGAGEMENT, label: 'Get more comments' },
+  { value: AI_ASSIST_GOALS.SALES, label: 'Get enquiries and orders' },
+];
+/** The plan looks this many days ahead. */
+const PLAN_DAYS = 7;
+const DEFAULT_POSTS = 7;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Uploads a stamped picture like any photo and waits until the server has checked it. */
+async function uploadImage(workspaceId, file) {
+  const { media, upload } = await createMediaUpload(workspaceId, {
+    fileName: file.name,
+    mimeType: file.type,
+    sizeBytes: file.size,
+    kind: MEDIA_KINDS.IMAGE,
+  });
+  await uploadFileToStorage(upload, file);
+  let { media: current } = await completeMediaUpload(workspaceId, media.id);
+  for (let i = 0; current.status === 'PROCESSING' && i < 20; i += 1) {
+    await pause(1000);
+    ({ media: current } = await getMedia(workspaceId, media.id));
+  }
+  if (current.status !== 'READY') throw new Error('The picture with your logo could not be saved.');
+  return current;
+}
+
+function Check({ checked, onChange, disabled, title, hint }) {
+  return (
+    <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+      <input
+        type="checkbox"
+        className="mt-0.5 h-4 w-4 accent-brand-600"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>
+        <span className="font-medium text-slate-900 dark:text-white">{title}</span>
+        {hint && <span className="mt-0.5 block text-xs text-muted">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
+function PostImage({ image, title, disabled, onRetry, onRemove, onAdd }) {
+  const box =
+    'flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]';
+  if (image.state === 'ready') {
+    return (
+      <div className="space-y-1.5">
+        <img
+          src={resolveApiLink(image.media.url) ?? image.media.url}
+          alt={`Picture for ${title}`}
+          className={cn(box, 'object-cover')}
+        />
+        <div className="flex gap-1">
+          <Button variant="ghost" size="sm" disabled={disabled} onClick={onRetry}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sr-only">New picture for {title}</span>
+          </Button>
+          <Button variant="ghost" size="sm" disabled={disabled} onClick={onRemove}>
+            <ImageOff className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sr-only">Remove the picture of {title}</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  if (image.state === 'creating' || image.state === 'waiting') {
+    return (
+      <div className={box}>
+        <Spinner label={image.state === 'creating' ? 'Creating picture' : 'Waiting'} />
+      </div>
+    );
+  }
+  return (
+    <div className="w-28 space-y-1.5">
+      <div className={cn(box, 'text-center text-xs text-muted')}>
+        {image.state === 'failed' ? 'No picture' : 'Text only'}
+      </div>
+      {image.error && <p className="text-xs text-rose-700 dark:text-rose-300">{image.error}</p>}
+      {onAdd && (
+        <Button variant="ghost" size="sm" disabled={disabled} onClick={onAdd}>
+          <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+          Picture
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Plan my week" (Posts page): the workspace's AI writer drafts one post for each free posting
+ * time of the next 7 days, from the person's notes, goal, brand kit and Page name, and the
+ * free image service makes a matching picture for each. Everything is shown and editable; the
+ * posts are only scheduled when the person confirms them all at once, with the same real-post
+ * confirmation as Bulk upload. Each post is saved as a team draft, then scheduled with its own
+ * idempotency key, so trying again after a failure never creates a post twice.
+ */
+export function PlanWeekDialog({ simulatedMode, onClose }) {
+  const { workspace, can } = useWorkspace();
+  const queryClient = useQueryClient();
+  const status = useAiStatus(workspace.id);
+  const accountsQuery = useSocialAccounts(workspace.id);
+  const pages = normalizeAccounts(accountsQuery.data ?? []).filter(
+    (account) => account.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE && account.publishable,
+  );
+  const [picked, setPicked] = useState(null); // null: every Page
+  const accountIds = picked ?? pages.map((p) => p.id);
+  const free = useFreePostingSlots(workspace, { accountIds, days: PLAN_DAYS });
+  const [count, setCount] = useState(null);
+  const [notes, setNotes] = useState('');
+  const [goal, setGoal] = useState(AI_ASSIST_GOALS.REACH);
+  const [makeImages, setMakeImages] = useState(true);
+  const [useBrand, setUseBrand] = useState(true);
+  const [stamp, setStamp] = useState(true);
+  const [avoidRecent, setAvoidRecent] = useState(true);
+  const [posts, setPosts] = useState(null);
+  const [results, setResults] = useState({});
+  const [confirmed, setConfirmed] = useState(false);
+  const [sending, setSending] = useState(false);
+  const busy = useRef(false);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  const provider = readyProvider(status.data);
+  const writerName = provider ? AI_PROVIDER_LABELS[provider.provider] : 'AI';
+  const images = status.data?.images;
+  const imagesReady = Boolean(images?.available);
+  const brandKit = workspace.brandKit ?? {};
+  const hasBrandStyle = Boolean(brandKit.imageStyle?.trim() || brandKit.colors?.length);
+  // A stamped picture is uploaded like a photo, so stamping needs uploads.
+  const stampable = canStamp(brandKit) && getComposerCapabilities().mediaUpload;
+  const pageNames = pages.filter((p) => accountIds.includes(p.id)).map((p) => p.name);
+  const pageName = pageNames[0]?.slice(0, AI_LIMITS.ASSIST_LABEL_MAX);
+  const maxPosts = Math.min(AI_LIMITS.WEEK_PLAN_POSTS_MAX, free.slots.length);
+  const howMany = Math.min(count ?? DEFAULT_POSTS, maxPosts);
+  const chosen = free.slots.slice(0, howMany);
+  const real = !simulatedMode;
+
+  const write = useMutation({
+    mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/week`, body),
+  });
+
+  const updatePost = (index, patch) =>
+    setPosts((current) =>
+      current?.map((post, i) =>
+        i === index ? { ...post, ...(typeof patch === 'function' ? patch(post) : patch) } : post,
+      ),
+    );
+
+  async function createPicture(index, post) {
+    updatePost(index, { image: { state: 'creating' } });
+    try {
+      const made = await api.post(`/workspaces/${workspace.id}/ai/assist/image`, {
+        description: (post.imagePrompt || post.title).slice(0, AI_LIMITS.IMAGE_DESCRIPTION_MAX),
+        aspectRatio: '1:1',
+        caption: post.caption.slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
+        ...(pageName ? { pageName } : {}),
+        useBrandStyle: hasBrandStyle && useBrand,
+      });
+      let media = made.media;
+      if (stampable && stamp) {
+        const file = await stampedFile(
+          resolveApiLink(media.url) ?? media.url,
+          brandKit,
+          media.fileName,
+        );
+        media = await uploadImage(workspace.id, file);
+      }
+      if (open.current) updatePost(index, { image: { state: 'ready', media } });
+      return true;
+    } catch (error) {
+      const limit = error?.status === 429;
+      if (open.current) {
+        updatePost(index, {
+          image: {
+            state: 'failed',
+            error: limit
+              ? 'Today’s AI picture limit is reached.'
+              : errorMessages(error).join(' ') || 'The picture could not be made.',
+          },
+        });
+      }
+      return !limit;
+    }
+  }
+
+  async function createPictures(list) {
+    for (const [index, post] of list.entries()) {
+      if (!open.current) return;
+      const goOn = await createPicture(index, post);
+      if (!goOn) {
+        setPosts((current) =>
+          current?.map((p) =>
+            p.image.state === 'waiting'
+              ? { ...p, image: { state: 'failed', error: 'Today’s AI picture limit is reached.' } }
+              : p,
+          ),
+        );
+        return;
+      }
+    }
+  }
+
+  function writePosts() {
+    setResults({});
+    setConfirmed(false);
+    write.mutate(
+      {
+        times: chosen.map(slotLongLabel),
+        notes: notes.trim(),
+        goal,
+        ...(pageName ? { pageName } : {}),
+        avoidRecent,
+      },
+      {
+        onSuccess: (answer) => {
+          const list = answer.posts.map((post) => ({
+            key: `${post.time}-${chosen[post.time].instant.getTime()}`,
+            slot: chosen[post.time],
+            title: post.title,
+            caption: post.caption,
+            hashtagsText: post.hashtags.map((t) => `#${t}`).join(' '),
+            imagePrompt: post.imagePrompt,
+            needsDetails: post.needsDetails,
+            include: true,
+            image: { state: makeImages && imagesReady ? 'waiting' : 'none' },
+          }));
+          setPosts(list);
+          if (makeImages && imagesReady) createPictures(list);
+        },
+      },
+    );
+  }
+
+  const included = (posts ?? []).filter((p) => p.include && p.caption.trim());
+  const left = included.filter((p) => !results[p.key]?.jobId);
+  const picturesBusy = (posts ?? []).some(
+    (p) => p.include && (p.image.state === 'creating' || p.image.state === 'waiting'),
+  );
+  const canSend =
+    !sending && !picturesBusy && left.length > 0 && accountIds.length > 0 && (!real || confirmed);
+
+  async function schedule() {
+    if (busy.current || !canSend) return;
+    busy.current = true;
+    setSending(true);
+    const next = { ...results };
+    let failed = false;
+    for (const post of left) {
+      const state = { ...next[post.key], error: null };
+      try {
+        if (!state.draftId) {
+          const media =
+            post.image.state === 'ready'
+              ? [
+                  {
+                    mediaId: post.image.media.id,
+                    altText: post.imagePrompt.slice(0, COMPOSER_LIMITS.ALT_TEXT_MAX),
+                  },
+                ]
+              : [];
+          const { contentPackage } = await createDraft(workspace.id, {
+            caption: post.caption.trim(),
+            hashtags: parseHashtags(post.hashtagsText),
+            media,
+            targetAccountIds: accountIds,
+          });
+          state.draftId = contentPackage.id;
+        }
+        state.idempotencyKey ??= newIdempotencyKey();
+        const { publishJob } = await api.post(`/workspaces/${workspace.id}/publish-jobs`, {
+          contentPackageId: state.draftId,
+          idempotencyKey: state.idempotencyKey,
+          socialAccountIds: accountIds,
+          scheduledAt: post.slot.instant.toISOString(),
+          ...(real && confirmed ? { confirmRealPost: true } : {}),
+        });
+        state.jobId = publishJob.id;
+      } catch (error) {
+        state.error = errorMessages(error).join(' ');
+        failed = true;
+      }
+      next[post.key] = state;
+      setResults({ ...next });
+      if (failed) break;
+    }
+    await queryClient.invalidateQueries({ queryKey: publishingKeys.all(workspace.id) });
+    busy.current = false;
+    setSending(false);
+    if (!failed) {
+      const n = included.length;
+      toast.success(
+        `${n} ${n === 1 ? 'post' : 'posts'} ${simulatedMode ? 'scheduled as simulations' : 'scheduled'}`,
+        {
+          description: simulatedMode
+            ? 'Nothing will be posted to Facebook.'
+            : 'You can change or cancel them on the Posts page until they go out.',
+        },
+      );
+      onClose();
+    }
+  }
+
+  const done = included.length - left.length;
+  const reviewing = posts !== null;
+  const togglePage = (id) => {
+    setPicked((current) => {
+      const base = current ?? pages.map((p) => p.id);
+      return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+    });
+  };
+
+  if (!can(PERMISSIONS.AI_USE) || !can(PERMISSIONS.CONTENT_CREATE)) return null;
+
+  return (
+    <Modal
+      open
+      onClose={sending || write.isPending ? undefined : onClose}
+      dismissible={!sending && !write.isPending}
+      size="lg"
+      title="Plan my week with AI"
+      description={`${writerName} writes a post for each free posting time in the next ${PLAN_DAYS} days. You check and change them, then schedule them all at once. ${
+        simulatedMode ? 'Simulation mode: nothing will be sent to Facebook.' : ''
+      }`}
+      footer={
+        reviewing ? (
+          <>
+            <Button
+              variant="secondary"
+              disabled={sending || done > 0}
+              onClick={() => {
+                setPosts(null);
+                setResults({});
+              }}
+            >
+              Back
+            </Button>
+            <Button
+              disabled={!canSend}
+              loading={sending}
+              onClick={schedule}
+              title={picturesBusy ? 'Wait until the pictures are ready' : undefined}
+            >
+              {sending
+                ? `Scheduling ${Math.min(done + 1, included.length)} of ${included.length}`
+                : picturesBusy
+                  ? 'Creating pictures…'
+                  : done > 0
+                    ? `Schedule the other ${left.length}`
+                    : `Schedule ${left.length} ${left.length === 1 ? 'post' : 'posts'}`}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={onClose} disabled={write.isPending}>
+              Close
+            </Button>
+            <Button
+              loading={write.isPending}
+              disabled={!provider || chosen.length === 0 || accountIds.length === 0}
+              onClick={writePosts}
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              {write.isPending ? 'Writing… (up to a minute)' : `Write ${howMany || ''} posts`}
+            </Button>
+          </>
+        )
+      }
+    >
+      {!reviewing ? (
+        <div className="space-y-5">
+          {!provider && !status.isPending && (
+            <Callout tone="warning">
+              {can(PERMISSIONS.AI_PROVIDERS_MANAGE)
+                ? 'Add an AI key and choose a default model in Settings › AI providers first.'
+                : 'An owner or admin needs to switch on an AI provider in Settings › AI providers first.'}
+            </Callout>
+          )}
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              1. Facebook Pages
+            </h3>
+            {accountsQuery.isPending ? (
+              <Spinner label="Loading Pages" />
+            ) : pages.length === 0 ? (
+              <p className="text-sm text-muted">
+                No Facebook Page is ready for posting. Connect one on the Social accounts page.
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {pages.map((page) => (
+                  <li key={page.id}>
+                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-white/10">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-brand-600"
+                        checked={accountIds.includes(page.id)}
+                        disabled={write.isPending}
+                        onChange={() => togglePage(page.id)}
+                      />
+                      <PlatformIcon platform={page.platform} />
+                      <span className="min-w-0 truncate">{page.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              2. Posting times
+            </h3>
+            {!free.hasSchedule ? (
+              <Callout tone="info">
+                Set your weekly posting times first, so the AI knows when to post.{' '}
+                <Link
+                  to={`/w/${workspace.slug}/schedule`}
+                  className="font-medium underline"
+                  onClick={onClose}
+                >
+                  Set posting times
+                </Link>
+              </Callout>
+            ) : free.loading ? (
+              <Spinner label="Checking your calendar" />
+            ) : free.slots.length === 0 ? (
+              <p className="text-sm text-muted">
+                Every posting time in the next {PLAN_DAYS} days already has a post on these Pages.
+              </p>
+            ) : (
+              <>
+                <Select
+                  label={`How many posts? (${free.slots.length} free posting ${
+                    free.slots.length === 1 ? 'time' : 'times'
+                  } in the next ${PLAN_DAYS} days)`}
+                  value={String(howMany)}
+                  disabled={write.isPending}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                >
+                  {Array.from({ length: maxPosts }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? 'post' : 'posts'}
+                    </option>
+                  ))}
+                </Select>
+                <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+                  <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />
+                  {chosen.map((slot) => (
+                    <span key={slot.instant.getTime()}>{slotLabel(slot)}</span>
+                  ))}
+                </p>
+              </>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">3. This week</h3>
+            <Textarea
+              label={
+                <>
+                  What&apos;s happening this week?{' '}
+                  <span className="font-normal text-muted">(optional)</span>
+                </>
+              }
+              rows={3}
+              maxLength={AI_LIMITS.ASSIST_TOPIC_MAX}
+              placeholder="For example: new winter menu from Friday, 10% off cakes on Sunday, we are hiring"
+              value={notes}
+              disabled={write.isPending}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+            <Select
+              label="What should the posts do?"
+              value={goal}
+              disabled={write.isPending}
+              onChange={(e) => setGoal(e.target.value)}
+            >
+              {GOALS.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
+            </Select>
+            <div className="space-y-2.5">
+              {imagesReady && (
+                <Check
+                  checked={makeImages}
+                  onChange={setMakeImages}
+                  disabled={write.isPending}
+                  title="Create a picture for each post"
+                  hint={images.free ? 'Free, square pictures.' : 'Billed by Google per picture.'}
+                />
+              )}
+              {imagesReady && makeImages && hasBrandStyle && (
+                <Check
+                  checked={useBrand}
+                  onChange={setUseBrand}
+                  disabled={write.isPending}
+                  title="Use my brand style"
+                  hint={brandKit.imageStyle?.trim() || 'Your brand colours'}
+                />
+              )}
+              {imagesReady && makeImages && stampable && (
+                <Check
+                  checked={stamp}
+                  onChange={setStamp}
+                  disabled={write.isPending}
+                  title={`Add my logo${brandKit.frame ? ' and frame' : ''}`}
+                  hint="From your Brand kit."
+                />
+              )}
+              <Check
+                checked={avoidRecent}
+                onChange={setAvoidRecent}
+                disabled={write.isPending}
+                title="Don’t repeat my recent posts"
+                hint="The AI sees the first lines of your last 10 posts."
+              />
+            </div>
+          </section>
+
+          <p className="text-xs text-muted">
+            Sent to {writerName}: your notes, the goal, the Page name, your brand kit, the day and
+            time of each post
+            {avoidRecent ? ' and the first lines of your last 10 posts' : ''}.
+            {imagesReady && makeImages
+              ? ` Each picture description goes to ${
+                  images.provider === 'CLOUDFLARE' ? 'Cloudflare' : 'Google'
+                }.`
+              : ''}{' '}
+            Nothing is posted until you confirm.
+          </p>
+          {write.error && <FormError message={write.error.message} />}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {write.data?.simulated && (
+            <Callout tone="violet" size="sm">
+              Simulated answer: no AI provider was contacted.
+            </Callout>
+          )}
+          <p className="text-sm text-muted">
+            Read every post and change what you like. Untick a post to leave it out. AI can make
+            mistakes: check names, prices and dates.
+          </p>
+          <ul className="space-y-3" aria-label="Planned posts">
+            {posts.map((post, index) => {
+              const result = results[post.key];
+              const locked = sending || Boolean(result?.draftId);
+              return (
+                <li
+                  key={post.key}
+                  className={cn(
+                    'rounded-xl border p-3.5 dark:border-white/10',
+                    post.include ? 'border-slate-200' : 'border-dashed border-slate-200 opacity-60',
+                  )}
+                >
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-brand-600"
+                        checked={post.include}
+                        disabled={locked}
+                        onChange={(e) => updatePost(index, { include: e.target.checked })}
+                        aria-label={`Include ${post.title}`}
+                      />
+                      {slotLabel(post.slot)} · {post.title}
+                    </label>
+                    {result?.jobId ? (
+                      <span className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Scheduled
+                      </span>
+                    ) : result?.error ? (
+                      <span className="text-xs text-rose-700 dark:text-rose-300">
+                        Not scheduled: {result.error}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <PostImage
+                      image={post.image}
+                      title={post.title}
+                      disabled={locked || picturesBusy}
+                      onRetry={() => createPicture(index, post)}
+                      onRemove={() => updatePost(index, { image: { state: 'none' } })}
+                      onAdd={imagesReady ? () => createPicture(index, post) : null}
+                    />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Textarea
+                        label={`Caption for ${slotLabel(post.slot)}`}
+                        rows={5}
+                        maxLength={COMPOSER_LIMITS.CAPTION_MAX}
+                        value={post.caption}
+                        disabled={locked}
+                        onChange={(e) => updatePost(index, { caption: e.target.value })}
+                      />
+                      <Input
+                        label="Hashtags"
+                        value={post.hashtagsText}
+                        disabled={locked}
+                        onChange={(e) => updatePost(index, { hashtagsText: e.target.value })}
+                      />
+                      {hasPlaceholder(post.caption) && (
+                        <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-200">
+                          <AlertTriangle
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          Fill in the part in [square brackets] before you schedule.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {real && left.length > 0 && accountIds.length > 0 && (
+            <RealPostConfirmation
+              accountNames={pageNames}
+              scheduled
+              postCount={left.length}
+              severalText="Each one is published as its own post"
+              scheduledText=" at the times shown above"
+              checked={confirmed}
+              disabled={sending}
+              onChange={setConfirmed}
+            />
+          )}
+          {done > 0 && !sending && left.length > 0 && (
+            <Callout tone="warning" role="status">
+              {done} of {included.length} posts are scheduled. The rest were not: see the posts
+              above, then try again. Posts already scheduled are not created twice.
+            </Callout>
+          )}
+          <p className="text-xs text-muted">
+            Facebook may show AI pictures as “AI info”, and shows realistic-looking AI pictures to
+            fewer people when they are not labelled.
+          </p>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** "Plan my week" on the Posts page: shown when AI is switched on for this workspace. */
+export function PlanWeekButton({ simulatedMode }) {
+  const { workspace, can } = useWorkspace();
+  const status = useAiStatus(workspace.id);
+  const [open, setOpen] = useState(false);
+  if (!can(PERMISSIONS.AI_USE) || !can(PERMISSIONS.CONTENT_CREATE) || !status.data?.enabled) {
+    return null;
+  }
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        <Sparkles className="h-4 w-4" aria-hidden="true" />
+        Plan my week
+      </Button>
+      {open && <PlanWeekDialog simulatedMode={simulatedMode} onClose={() => setOpen(false)} />}
+    </>
+  );
+}

@@ -1,0 +1,217 @@
+// "Plan my week" on the Posts page, with the API mocked by fetch: no server, no AI provider and
+// nothing reaches Meta.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
+import { WorkspaceProvider } from '../../context/WorkspaceContext.jsx';
+import { setAccessToken } from '../../lib/api.js';
+import { jsonResponse, mockFetch } from '../../test/fetchMock.js';
+import { BASE, workspace } from './fixtures.js';
+import { PlanWeekButton } from './PlanWeekDialog.jsx';
+import { parseHashtags } from './planWeek.js';
+
+vi.setConfig({ testTimeout: 30_000 });
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+}));
+
+const PAGE = '1'.repeat(24);
+const EVERY_DAY = Array.from({ length: 7 }, (_, weekday) => ({ weekday, time: '10:00' }));
+const status = {
+  mode: 'LIVE',
+  enabled: true,
+  simulated: false,
+  providers: [
+    {
+      provider: 'GEMINI',
+      slug: 'gemini',
+      configured: true,
+      enabled: true,
+      defaultModel: 'gemini-3.6-flash',
+    },
+  ],
+  images: { available: true, provider: 'CLOUDFLARE', free: true, aspectRatios: ['1:1'] },
+};
+const media = (n) => ({
+  id: String(n).repeat(24),
+  kind: 'IMAGE',
+  status: 'READY',
+  fileName: `ai-${n}.jpg`,
+  url: `https://cdn.example.test/ai-${n}.jpg`,
+});
+
+beforeEach(() => {
+  setAccessToken('test-token');
+  vi.stubEnv('VITE_COMPOSER_SERVER_DRAFTS', 'true');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+function renderButton({ simulatedMode = true, postingSlots = EVERY_DAY } = {}) {
+  let images = 0;
+  let drafts = 0;
+  let jobs = 0;
+  const mock = mockFetch({
+    [`GET ${BASE}/ai/status`]: () => jsonResponse(200, status),
+    [`GET ${BASE}/social-accounts`]: () =>
+      jsonResponse(200, {
+        items: [
+          {
+            id: PAGE,
+            name: 'Acme Bakery',
+            platform: 'FACEBOOK_PAGE',
+            connectionStatus: 'ACTIVE',
+            publishingStatus: 'READY',
+            health: { readiness: 'READY', readinessReasons: [], needsAttention: false },
+          },
+        ],
+      }),
+    [`GET ${BASE}/publish-jobs/calendar`]: () => jsonResponse(200, { entries: [] }),
+    [`POST ${BASE}/ai/assist/week`]: ({ init }) => {
+      const body = JSON.parse(init.body);
+      return jsonResponse(200, {
+        posts: body.times.map((_, time) => ({
+          time,
+          title: `Idea ${time + 1}`,
+          caption: `Caption ${time + 1}`,
+          hashtags: ['bakery'],
+          imagePrompt: `Bread picture ${time + 1}`,
+          needsDetails: false,
+        })),
+        usedRecentPosts: 0,
+        provider: 'GEMINI',
+        model: 'gemini-3.6-flash',
+        simulated: false,
+      });
+    },
+    [`POST ${BASE}/ai/assist/image`]: () => {
+      images += 1;
+      return jsonResponse(201, { media: media(images), provider: 'CLOUDFLARE', simulated: false });
+    },
+    [`POST ${BASE}/content-packages`]: () => {
+      drafts += 1;
+      return jsonResponse(201, { contentPackage: { id: `p${drafts}` } });
+    },
+    [`POST ${BASE}/publish-jobs`]: () => {
+      jobs += 1;
+      return jsonResponse(201, { publishJob: { id: `j${jobs}` }, created: true });
+    },
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceProvider workspace={{ ...workspace('OWNER'), postingSlots }}>
+          <PlanWeekButton simulatedMode={simulatedMode} />
+        </WorkspaceProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  return mock;
+}
+
+const bodies = (mock, key) =>
+  mock.calls.filter((c) => c.key === key).map((c) => JSON.parse(c.init.body));
+
+describe('Plan my week', () => {
+  it('writes posts for free posting times, makes pictures, and schedules what the person kept', async () => {
+    const user = userEvent.setup();
+    const mock = renderButton();
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    const howMany = await within(dialog).findByLabelText(/How many posts\?/);
+    await user.selectOptions(howMany, '2');
+    await user.type(within(dialog).getByLabelText(/What's happening this week\?/), 'New cakes');
+    await user.click(within(dialog).getByRole('button', { name: /Write 2 posts/ }));
+
+    const list = await within(dialog).findByRole('list', { name: 'Planned posts' });
+    const [week] = bodies(mock, `POST ${BASE}/ai/assist/week`);
+    expect(week).toMatchObject({
+      notes: 'New cakes',
+      goal: 'REACH',
+      pageName: 'Acme Bakery',
+      avoidRecent: true,
+    });
+    expect(week.times).toHaveLength(2);
+    expect(week.times[0]).toMatch(/^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+, 10:00$/);
+
+    // Pictures are made one after the other, from each post's picture description.
+    await waitFor(() => expect(within(list).getAllByRole('img')).toHaveLength(2));
+    expect(bodies(mock, `POST ${BASE}/ai/assist/image`).map((b) => b.description)).toEqual([
+      'Bread picture 1',
+      'Bread picture 2',
+    ]);
+
+    const second = within(list).getAllByRole('listitem')[1];
+    const caption = within(second).getByRole('textbox', { name: /Caption for/ });
+    await user.clear(caption);
+    await user.type(caption, 'My own words');
+    await user.click(within(list).getAllByRole('checkbox', { name: /Include/ })[0]);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Schedule 1 post' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [draft] = bodies(mock, `POST ${BASE}/content-packages`);
+    expect(draft).toEqual({
+      caption: 'My own words',
+      hashtags: ['bakery'],
+      media: [{ mediaId: media(2).id, altText: 'Bread picture 2' }],
+      targetAccountIds: [PAGE],
+    });
+    const [job] = bodies(mock, `POST ${BASE}/publish-jobs`);
+    expect(job).toMatchObject({ contentPackageId: 'p1', socialAccountIds: [PAGE] });
+    expect(new Date(job.scheduledAt).getUTCHours()).toBe(10);
+    // A simulated workspace sends no real-post confirmation.
+    expect(job.confirmRealPost).toBeUndefined();
+  });
+
+  it('needs the real-post confirmation in a live workspace', async () => {
+    const user = userEvent.setup();
+    const mock = renderButton({ simulatedMode: false });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    await user.selectOptions(await within(dialog).findByLabelText(/How many posts\?/), '1');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Create a picture/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Write 1 posts/ }));
+    await within(dialog).findByRole('list', { name: 'Planned posts' });
+    const schedule = within(dialog).getByRole('button', { name: 'Schedule 1 post' });
+    expect(schedule).toBeDisabled();
+    expect(within(dialog).getByText('This creates a REAL public post.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('checkbox', { name: /I understand/ }));
+    await user.click(schedule);
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [job] = bodies(mock, `POST ${BASE}/publish-jobs`);
+    expect(job.confirmRealPost).toBe(true);
+    expect(bodies(mock, `POST ${BASE}/ai/assist/image`)).toHaveLength(0);
+    expect(bodies(mock, `POST ${BASE}/content-packages`)[0].media).toEqual([]);
+  });
+
+  it('asks for posting times first', async () => {
+    const user = userEvent.setup();
+    renderButton({ postingSlots: [] });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    expect(within(dialog).getByRole('link', { name: 'Set posting times' })).toHaveAttribute(
+      'href',
+      '/w/acme/schedule',
+    );
+    expect(within(dialog).getByRole('button', { name: /Write/ })).toBeDisabled();
+  });
+});
+
+describe('parseHashtags', () => {
+  it('keeps valid, unique tags without #', () => {
+    expect(parseHashtags('#bread, cake  #Pune #bread not-valid #ಕನ್ನಡ')).toEqual([
+      'bread',
+      'cake',
+      'Pune',
+      'ಕನ್ನಡ',
+    ]);
+    expect(parseHashtags('')).toEqual([]);
+  });
+});
