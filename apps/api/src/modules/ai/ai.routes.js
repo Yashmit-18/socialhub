@@ -7,6 +7,7 @@ import {
   aiPostIdeasSchema,
   aiWeekPlanSchema,
   aiTranslateSchema,
+  aiReviewPostSchema,
   aiExecutionQuerySchema,
   objectIdSchema,
   aiProviderFromSlug,
@@ -59,6 +60,16 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
     validate({ body: aiPostIdeasSchema }),
     async (req, res) => {
       res.json(await assist.suggestPostIdeas(req.workspace, req.user, req.valid.body));
+    },
+  );
+
+  scoped.post(
+    '/ai/assist/review-post',
+    use,
+    requirePermission(PERMISSIONS.CONTENT_CREATE),
+    validate({ body: aiReviewPostSchema }),
+    async (req, res) => {
+      res.json(await assist.reviewToPost(req.workspace, req.user, req.valid.body));
     },
   );
 

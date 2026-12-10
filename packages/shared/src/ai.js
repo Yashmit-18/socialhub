@@ -99,6 +99,8 @@ export const AI_EXECUTION_SOURCES = Object.freeze({
   WEEK_PLAN: 'WEEK_PLAN',
   /** "Translate" in the composer: the caption in another language. */
   TRANSLATE: 'TRANSLATE',
+  /** "Review to post": a thank-you post from a customer's review. */
+  REVIEW_POST: 'REVIEW_POST',
   STUDIO: 'STUDIO',
   WORKFLOW: 'WORKFLOW',
 });
@@ -395,6 +397,34 @@ export const aiTranslateSchema = z.strictObject({
     .min(1, { error: 'Write a caption first' })
     .max(L.ASSIST_TEXT_MAX, { error: `Use at most ${L.ASSIST_TEXT_MAX} characters` }),
   language: languageSchema,
+});
+
+/** Where a customer's review came from (shown on the quote picture). */
+export const AI_REVIEW_SOURCES = Object.freeze({
+  GOOGLE: 'Google',
+  FACEBOOK: 'Facebook',
+  WHATSAPP: 'WhatsApp',
+  OTHER: '',
+});
+export const AI_REVIEW_LIMITS = Object.freeze({ TEXT_MAX: 2000, NAME_MAX: 80, QUOTE_MAX: 160 });
+
+/**
+ * POST /ai/assist/review-post: a customer's review → a thank-you post and a short quote for a
+ * picture. Only the review, the name as it should be shown, its source, the Page name and the
+ * brand kit are sent.
+ */
+export const aiReviewPostSchema = z.strictObject({
+  review: z
+    .string()
+    .trim()
+    .min(10, { error: 'Paste the review (at least a few words)' })
+    .max(AI_REVIEW_LIMITS.TEXT_MAX, {
+      error: `Use at most ${AI_REVIEW_LIMITS.TEXT_MAX} characters`,
+    }),
+  reviewer: z.string().trim().max(AI_REVIEW_LIMITS.NAME_MAX).default(''),
+  source: z.enum(Object.keys(AI_REVIEW_SOURCES)).default('OTHER'),
+  pageName: assistLabel,
+  language: languageSchema.optional(),
 });
 
 /** Shapes an AI image can have: square, portrait (feed), landscape and story. */

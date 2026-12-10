@@ -286,6 +286,23 @@ Nothing runs on a timer: AI is used only when the person presses **Write posts**
   bottom bar or a centred badge in a brand colour. The new JPEG (`…-text.jpg`) replaces the
   original. No AI and no server are involved.
 
+### Review to post (added 2026-12-10)
+
+`POST /ai/assist/review-post` takes `{ review, reviewer, source: GOOGLE|FACEBOOK|WHATSAPP|OTHER,
+pageName?, language? }` (`ai:use` + `content:create`). It sends the review, the name as it
+should be shown, the source, the Page name and the brand kit. It answers
+`{ caption, hashtags, quote }`.
+
+- **The quote:** it must be an exact excerpt of the review. `reviewQuote` checks this, and
+  otherwise uses the review's first sentence, at most 160 characters. AI never puts words in
+  the customer's mouth.
+- **The picture:** `features/ai/quoteCard.js` draws a 1080 × 1080 quote picture in the browser,
+  in the brand colours, with the brand kit's logo and frame. It is uploaded and kept in the media
+  library.
+- **Consent:** the person confirms that the customer agreed to be shared before **Use in my
+  post** is enabled.
+- **Record:** the call is recorded as `REVIEW_POST`.
+
 **Claude and OpenAI answer formats:** Anthropic's structured outputs and OpenAI's strict mode
 need `additionalProperties: false` on every object. `strictJsonSchema` (`integrations/ai/http.js`)
 adds it to the schema those two adapters send. Gemini requests are unchanged.

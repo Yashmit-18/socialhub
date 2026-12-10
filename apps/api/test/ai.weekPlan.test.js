@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { aiResult, aiUsage, strictJsonSchema } from '../src/integrations/ai/http.js';
+import { reviewQuote } from '../src/modules/ai/assist.service.js';
 import { setAiSettingsForTests } from '../src/integrations/ai/settings.js';
 import { setSimulatedAiBehaviourForTests } from '../src/integrations/ai/simulated.js';
 import {
@@ -284,6 +285,58 @@ describe('Translate', () => {
   });
 });
 
+describe('Review to post', () => {
+  const reviewPost = (token, body) => as(token).post(wsUrl('/ai/assist/review-post')).send(body);
+  const REVIEW =
+    'We ordered a birthday cake and it was perfect. The staff were so kind and helpful! Will order again.';
+
+  it('writes a thank-you post with an exact quote from the review', async () => {
+    await geminiReady();
+    answerWith({
+      caption: 'Thank you, Priya S.! 🎂 So happy the birthday cake was perfect.\n\n#thankyou',
+      hashtags: ['bakery'],
+      quote: 'The staff were so kind and helpful!',
+    });
+    const res = await reviewPost(team.editor.token, {
+      review: REVIEW,
+      reviewer: 'Priya S.',
+      source: 'GOOGLE',
+      pageName: 'Acme Bakery',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      caption: 'Thank you, Priya S.! 🎂 So happy the birthday cake was perfect.',
+      hashtags: ['bakery', 'thankyou'],
+      quote: 'The staff were so kind and helpful!',
+      reviewer: 'Priya S.',
+      source: 'Google',
+    });
+    expect(requests[0].prompt).toContain('Show the customer as: Priya S.');
+    expect(requests[0].prompt).toContain('The review was posted on Google');
+    expect(requests[0].prompt).toContain(`<review>\n${REVIEW}\n</review>`);
+    expect(await AIExecution.countDocuments({ source: 'REVIEW_POST' })).toBe(1);
+  });
+
+  it('never puts words in the customer’s mouth: a quote not in the review is replaced', async () => {
+    await geminiReady();
+    answerWith({ caption: 'Thanks!', hashtags: [], quote: 'Best bakery in the whole world!' });
+    const res = await reviewPost(team.owner.token, { review: REVIEW });
+    expect(res.body.quote).toBe('We ordered a birthday cake and it was perfect.');
+    expect(res.body.source).toBeNull();
+    expect(requests[0].prompt).toContain('Show the customer as: no name given');
+  });
+
+  it('checks the request and who asks', async () => {
+    await geminiReady();
+    answerWith({ caption: 'Thanks!', hashtags: [], quote: '' });
+    expect((await reviewPost(team.owner.token, { review: 'Nice' })).status).toBe(422);
+    expect((await reviewPost(team.owner.token, { review: REVIEW, source: 'YELP' })).status).toBe(
+      422,
+    );
+    expect((await reviewPost(team.viewer.token, { review: REVIEW })).status).toBe(403);
+  });
+});
+
 describe('strict JSON schemas for Claude and OpenAI', () => {
   it('adds additionalProperties:false to every object and keeps explicit values', () => {
     const schema = {
@@ -302,5 +355,16 @@ describe('strict JSON schemas for Claude and OpenAI', () => {
     // The original is not changed (Gemini gets it as it is).
     expect(schema.additionalProperties).toBeUndefined();
     expect(schema.properties.list.items.additionalProperties).toBeUndefined();
+  });
+});
+
+describe('reviewQuote', () => {
+  it('keeps a real excerpt, trims quote marks, and shortens long sentences', () => {
+    expect(reviewQuote('Great  coffee. Lovely staff!', '“lovely staff!”')).toBe('lovely staff!');
+    expect(reviewQuote('Great coffee', 'Amazing')).toBe('Great coffee');
+    const long = `${'very '.repeat(60)}good.`;
+    const short = reviewQuote(long, '');
+    expect([...short].length).toBeLessThanOrEqual(160);
+    expect(short.endsWith('…')).toBe(true);
   });
 });

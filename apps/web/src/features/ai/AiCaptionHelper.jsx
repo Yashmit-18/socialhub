@@ -1,6 +1,6 @@
 import { AI_ASSIST_GOALS, AI_PROVIDER_LABELS, PERMISSIONS } from '@socialhub/shared';
 import { useMutation } from '@tanstack/react-query';
-import { Languages, Lightbulb, Sparkles } from 'lucide-react';
+import { Languages, Lightbulb, MessageSquareQuote, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '../../components/ui/Badge.jsx';
@@ -15,6 +15,7 @@ import { composerActions } from '../composer/model/composerState.js';
 import { readyProvider } from './labels.js';
 import { PostIdeasDialog } from './PostIdeasDialog.jsx';
 import { TranslateDialog } from './TranslateDialog.jsx';
+import { ReviewPostDialog } from './ReviewPostDialog.jsx';
 import { useAiStatus } from './useAi.js';
 
 const GOALS = [
@@ -50,6 +51,7 @@ export function AiCaptionHelper({ state, dispatch, platform, pageName, className
   const [open, setOpen] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [goal, setGoal] = useState(AI_ASSIST_GOALS.REACH);
   const improve = useMutation({
     mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/caption`, body),
@@ -117,6 +119,10 @@ export function AiCaptionHelper({ state, dispatch, platform, pageName, className
         <Languages className="h-3.5 w-3.5" aria-hidden="true" />
         Translate
       </Button>
+      <Button variant="ghost" size="sm" disabled={!provider} onClick={() => setReviewOpen(true)}>
+        <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
+        Review to post
+      </Button>
       {!provider ? (
         <span className="text-xs text-muted">
           {can(PERMISSIONS.AI_PROVIDERS_MANAGE)
@@ -131,6 +137,16 @@ export function AiCaptionHelper({ state, dispatch, platform, pageName, className
         )
       )}
 
+      {reviewOpen && provider && (
+        <ReviewPostDialog
+          workspaceId={workspace.id}
+          provider={provider}
+          state={state}
+          dispatch={dispatch}
+          pageName={pageName}
+          onClose={() => setReviewOpen(false)}
+        />
+      )}
       {translateOpen && provider && (
         <TranslateDialog
           workspaceId={workspace.id}
