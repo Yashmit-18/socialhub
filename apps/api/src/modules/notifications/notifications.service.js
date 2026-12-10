@@ -99,6 +99,15 @@ function emailContent(type, actorName, fields) {
         quotes: [caption, { label: `${who} wrote`, text: fields.message }],
         ctaLabel: 'Reply',
       };
+    case T.CLIENT_FEEDBACK:
+      return {
+        subject:
+          fields.decision === 'APPROVED'
+            ? `${fields.actorName ?? 'Your client'} approved a post`
+            : `${fields.actorName ?? 'Your client'} asked for changes to a post`,
+        quotes: [caption, { label: 'Comment', text: fields.message }],
+        ctaLabel: 'Open the post',
+      };
     case T.POST_FAILED:
       // Simulated posts never reach Facebook: the bell is enough for those.
       if (fields.simulated) return null;
@@ -130,9 +139,10 @@ async function emailCopies({ workspace, users, type, actor, fields, emailKind })
   const people = await User.find({ _id: { $in: users }, status: 'ACTIVE' })
     .select('email emailNotifications')
     .lean();
+  const tab = type === T.POST_FAILED ? (fields.published ? 'partial' : 'failed') : 'scheduled';
   const url = fields.draft
     ? `${config.appUrl}/w/${ws.slug}/compose?draft=${idOf(fields.draft)}`
-    : `${config.appUrl}/w/${ws.slug}/publishing?tab=${fields.published ? 'partial' : 'failed'}&post=${idOf(fields.job)}`;
+    : `${config.appUrl}/w/${ws.slug}/publishing?tab=${tab}&post=${idOf(fields.job)}`;
   for (const person of people) {
     if (person.emailNotifications?.[emailKind] === false) continue;
     await sendNotificationEmail({
@@ -257,6 +267,7 @@ function view(row) {
     failed: row.failed ?? null,
     published: row.published ?? null,
     viaPublish: Boolean(row.viaPublish),
+    decision: row.decision ?? null,
     simulated: Boolean(row.simulated),
     read: Boolean(row.readAt),
     createdAt: row.createdAt,

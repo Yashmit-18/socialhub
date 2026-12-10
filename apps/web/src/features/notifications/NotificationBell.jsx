@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   MessageSquareText,
   MessagesSquare,
+  UserCheck,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Menu } from '../../components/ui/Menu.jsx';
@@ -28,6 +29,7 @@ const ICONS = {
   },
   [T.POST_FAILED]: { icon: CircleAlert, tone: 'text-rose-600 dark:text-rose-400' },
   [T.COMMENT_ADDED]: { icon: MessagesSquare, tone: 'text-sky-600 dark:text-sky-400' },
+  [T.CLIENT_FEEDBACK]: { icon: UserCheck, tone: 'text-teal-600 dark:text-teal-400' },
 };
 
 function Item({ notification: n, onOpen }) {

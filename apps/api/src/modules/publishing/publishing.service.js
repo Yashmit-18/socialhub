@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 import {
+  REPEATED_POSTS,
+  captionSimilarity,
   CALENDAR_MAX_ENTRIES,
   CANCELLABLE_DESTINATION_STATES,
   CONNECTION_STATUS,
@@ -1447,4 +1449,73 @@ export async function setPublishingMode(
     );
   }
   return getStatus(workspace);
+}
+
+/* ------------------------------------------------------------------ repeated posts */
+
+/**
+ * POST /publish-jobs/similar: for each caption, the recent posts (last REPEATED_POSTS.DAYS
+ * days) on the given accounts, or every account the member may use, whose caption is the same
+ * or almost the same. Failed and cancelled sends do not count. Only posts the member may see
+ * are compared, so nothing hidden is revealed.
+ */
+export async function findSimilarPosts(
+  workspace,
+  membership,
+  { captions, socialAccountIds },
+  { now = new Date() } = {},
+) {
+  const accountFilter = socialAccountIds?.length
+    ? { $and: [accessibleAccountFilter(membership), { _id: { $in: socialAccountIds } }] }
+    : accessibleAccountFilter(membership);
+  const accounts = await SocialAccount.find(accountFilter).select('_id').lean();
+  const empty = { results: captions.map(() => ({ matches: [] })) };
+  if (accounts.length === 0) return empty;
+  const since = new Date(now.getTime() - REPEATED_POSTS.DAYS * 86_400_000);
+  const destinations = await PublishDestination.find({
+    workspace: workspace._id,
+    socialAccount: { $in: accounts.map((a) => a._id) },
+    state: { $nin: [D.FAILED, D.CANCELLED] },
+    $or: [
+      { completedAt: { $gte: since } },
+      { scheduledAt: { $gte: since } },
+      { createdAt: { $gte: since } },
+    ],
+  })
+    .sort({ _id: -1 })
+    .limit(500)
+    .select('job accountName completedAt scheduledAt createdAt')
+    .lean();
+  if (destinations.length === 0) return empty;
+  const hidden = new Set((await hiddenJobIds(workspace, membership)).map(String));
+  const jobIds = [...new Set(destinations.map((d) => String(d.job)))].filter(
+    (id) => !hidden.has(id),
+  );
+  const jobs = await PublishJob.find({ _id: { $in: jobIds }, workspace: workspace._id })
+    .select('content.caption')
+    .lean();
+  const captionOf = new Map(jobs.map((job) => [String(job._id), job.content?.caption ?? '']));
+  return {
+    results: captions.map((caption) => {
+      const matches = [];
+      const seen = new Set();
+      for (const d of destinations) {
+        const jobId = String(d.job);
+        const key = `${jobId}:${d.accountName}`;
+        if (!captionOf.has(jobId) || seen.has(key)) continue;
+        const similarity = captionSimilarity(caption, captionOf.get(jobId));
+        if (similarity < REPEATED_POSTS.THRESHOLD) continue;
+        seen.add(key);
+        matches.push({
+          jobId,
+          accountName: d.accountName,
+          at: d.completedAt ?? d.scheduledAt ?? d.createdAt,
+          preview: [...captionOf.get(jobId).replace(/\s+/g, ' ').trim()].slice(0, 100).join(''),
+          similarity: Math.round(similarity * 100) / 100,
+        });
+      }
+      matches.sort((a, b) => b.similarity - a.similarity || new Date(b.at) - new Date(a.at));
+      return { matches: matches.slice(0, REPEATED_POSTS.MATCHES_MAX) };
+    }),
+  };
 }

@@ -20,6 +20,7 @@ import { QuickActions } from '../../features/home/QuickActions.jsx';
 import { RECENT_POSTS_LIMIT, RecentPosts } from '../../features/home/RecentPosts.jsx';
 import { YourPages } from '../../features/home/YourPages.jsx';
 import { ReviewQueue } from '../../features/review/ReviewQueue.jsx';
+import { SetupReminder } from '../../features/setup/SetupReminder.jsx';
 import { useSharingTasks } from '../../features/groups/api.js';
 import { addDays, startOfDay, todayIn } from '../../features/publishing/calendar.js';
 import { defaultTimeZone } from '../../features/publishing/schedule.js';
@@ -212,6 +213,7 @@ export default function OverviewPage() {
       />
 
       <div className="space-y-8">
+        <SetupReminder />
         <QuickActions actions={actions} />
 
         <ReviewQueue userId={user?.id} />

@@ -27,6 +27,8 @@ const notificationSchema = new mongoose.Schema(
     published: { type: Number },
     /** Approved by publishing it (REVIEW_APPROVED). */
     viaPublish: { type: Boolean },
+    /** CLIENT_FEEDBACK: APPROVED or CHANGES_REQUESTED. */
+    decision: { type: String },
     simulated: { type: Boolean },
     readAt: { type: Date, default: null },
   },

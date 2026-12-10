@@ -3,6 +3,7 @@ import {
   Activity,
   BarChart3,
   CalendarClock,
+  ClipboardList,
   Images,
   LayoutDashboard,
   Megaphone,
@@ -130,6 +131,14 @@ export function navSections(slug, can) {
           tone: 'from-amber-400 to-amber-600',
           soft: 'amber',
           hint: 'Audit trail of every change',
+        },
+        can(PERMISSIONS.WORKSPACE_UPDATE) && {
+          to: `${base}/setup`,
+          label: 'Setup checklist',
+          icon: ClipboardList,
+          tone: 'from-emerald-500 to-teal-600',
+          soft: 'teal',
+          hint: 'What SocialHub needs to run by itself, and what to fix',
         },
         {
           to: `${base}/settings`,

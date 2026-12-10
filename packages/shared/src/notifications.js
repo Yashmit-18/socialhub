@@ -16,6 +16,8 @@ export const NOTIFICATION_TYPES = Object.freeze({
   POST_FAILED: 'POST_FAILED',
   /** A teammate commented on a draft the person wrote, sent, reviewed or commented on. */
   COMMENT_ADDED: 'COMMENT_ADDED',
+  /** A client approved a post, or asked for changes, through a client review link. */
+  CLIENT_FEEDBACK: 'CLIENT_FEEDBACK',
 });
 
 export const NOTIFICATION_KEEP_DAYS = 60;
@@ -55,6 +57,7 @@ export const EMAIL_KIND_BY_NOTIFICATION = Object.freeze({
   [NOTIFICATION_TYPES.REVIEW_CHANGES_REQUESTED]: EMAIL_PREFERENCE_KEYS.REVIEWS,
   [NOTIFICATION_TYPES.COMMENT_ADDED]: EMAIL_PREFERENCE_KEYS.COMMENTS,
   [NOTIFICATION_TYPES.POST_FAILED]: EMAIL_PREFERENCE_KEYS.FAILURES,
+  [NOTIFICATION_TYPES.CLIENT_FEEDBACK]: EMAIL_PREFERENCE_KEYS.REVIEWS,
 });
 
 export const emailPreferencesSchema = z

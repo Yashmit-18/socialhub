@@ -53,7 +53,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderButton({ simulatedMode = true, postingSlots = EVERY_DAY } = {}) {
+function renderButton({ simulatedMode = true, postingSlots = EVERY_DAY, routes = {} } = {}) {
   let images = 0;
   let drafts = 0;
   let jobs = 0;
@@ -102,6 +102,7 @@ function renderButton({ simulatedMode = true, postingSlots = EVERY_DAY } = {}) {
       jobs += 1;
       return jsonResponse(201, { publishJob: { id: `j${jobs}` }, created: true });
     },
+    ...routes,
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -201,6 +202,48 @@ describe('Plan my week', () => {
       '/w/acme/schedule',
     );
     expect(within(dialog).getByRole('button', { name: /Write/ })).toBeDisabled();
+  });
+});
+
+describe('repeated posts in Plan my week', () => {
+  it('warns about a caption close to a recent post', async () => {
+    const user = userEvent.setup();
+    const mock = renderButton({
+      routes: {
+        [`POST ${BASE}/publish-jobs/similar`]: ({ init }) => {
+          const { captions } = JSON.parse(init.body);
+          return jsonResponse(200, {
+            results: captions.map((_, i) => ({
+              matches:
+                i === 0
+                  ? [
+                      {
+                        jobId: 'j0',
+                        accountName: 'Acme Bakery',
+                        at: '2026-12-03T10:00:00.000Z',
+                        preview: 'Caption 1',
+                        similarity: 1,
+                      },
+                    ]
+                  : [],
+            })),
+          });
+        },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    await user.selectOptions(await within(dialog).findByLabelText(/How many posts\?/), '2');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Create a picture/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Write 2 posts/ }));
+    expect(
+      await within(dialog).findByText(/Very close to a post on Acme Bakery on 3 Dec\./),
+    ).toBeInTheDocument();
+    const [ask] = mock.calls
+      .filter((c) => c.key === `POST ${BASE}/publish-jobs/similar`)
+      .map((c) => JSON.parse(c.init.body));
+    expect(ask).toEqual({ captions: ['Caption 1', 'Caption 2'], socialAccountIds: [PAGE] });
+    expect(within(dialog).getAllByText(/Facebook shows repeated posts/)).toHaveLength(1);
   });
 });
 

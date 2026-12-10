@@ -733,6 +733,37 @@ time is not sent. It fails with `TOO_LATE` (not retryable): the worker checks th
 - **Telling the author:** the POST_FAILED notification carries the reason. For real posts, an
   email goes out too (the new `failures` email preference, on by default).
 
+### Repeated posts (added 2026-12-10)
+
+`POST /publish-jobs/similar` (`content:read`) takes `{ captions: [..up to 14], socialAccountIds? }`
+and answers `{ results: [{ matches: [{ jobId, accountName, at, preview, similarity }] }] }`. A
+match is a post from the last 30 days on those accounts (or every account the member may use)
+whose words are the same, or almost the same (`captionSimilarity` >= 0.7 in
+`packages/shared/src/similarity.js`). Failed and cancelled sends do not count, and hidden posts
+are never compared. The publish dialog and Plan my week show the warning. Nothing is blocked.
+
+### Client review links (added 2026-12-10)
+
+A member with `content:publish` makes a link with `POST /client-review-links`
+`{ label, days: 7|14|30, expiresInDays: 7|14|30, socialAccountIds? }`.
+
+- **What it shows:** the posts SCHEDULED in the next `days` that the member may see (at most
+  50).
+- **The token:** the answer has the URL `APP_URL/review/<token>` once. Only a SHA-256 of the
+  token is stored. `GET /client-review-links` lists links without tokens, and
+  `DELETE /client-review-links/:id` switches one off.
+- **The client's side (no sign-in, rate limited):**
+  - `GET /api/v1/client-review/:token` shows the posts: time, Pages, caption, signed media links,
+    and the latest answer.
+  - `POST /api/v1/client-review/:token/feedback` `{ jobId, decision: APPROVED|CHANGES_REQUESTED,
+comment, name }` records an answer. A comment is required for changes.
+- **When a link stops working:** a wrong, expired or revoked token, or a maker who is no
+  longer an active member, all answer the same 404. Posts the maker can no longer see are left
+  out.
+- **What an answer does:** it notifies the maker and the post's author (`CLIENT_FEEDBACK`, also
+  emailed under "reviews"). It shows in the post's details via
+  `GET /publish-jobs/:id/client-feedback`. It never publishes, cancels or changes a post.
+
 ## 8. Known limitations
 
 - **First comments are not posted.** They need Meta permissions SocialHub does not request.

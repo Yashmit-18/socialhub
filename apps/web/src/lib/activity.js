@@ -320,6 +320,20 @@ export function describeActivity(entry) {
         actor,
         text: `deleted the file ${entry.target?.label ?? ''}`.trim(),
       };
+    case ACTIVITY_ACTIONS.CLIENT_REVIEW_LINK_CREATED:
+      return {
+        icon: Share2,
+        tone: 'brand',
+        actor,
+        text: `made a client review link${entry.target?.label ? ` for ${entry.target.label}` : ''}`,
+      };
+    case ACTIVITY_ACTIONS.CLIENT_REVIEW_LINK_REVOKED:
+      return {
+        icon: Trash2,
+        tone: 'danger',
+        actor,
+        text: `switched off the client review link${entry.target?.label ? ` for ${entry.target.label}` : ''}`,
+      };
     case ACTIVITY_ACTIONS.ACCOUNT_PRESET_CREATED:
       return {
         icon: KeyRound,

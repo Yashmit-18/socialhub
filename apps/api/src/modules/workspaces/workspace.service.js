@@ -30,6 +30,10 @@ import {
   AnalyticsSyncRun,
   AutomationUsage,
   CaptionTemplate,
+  ClientFeedback,
+  ClientReviewLink,
+  DraftComment,
+  Notification,
   FacebookGroup,
   ComposerDefaults,
   PostInsight,
@@ -297,6 +301,11 @@ const WORKSPACE_SCOPED_MODELS = [
   AIProviderConfig,
   AIExecution,
   AutomationUsage,
+  // Draft comments and the bell (added 2026-12-05) and client review links (2026-12-10).
+  DraftComment,
+  Notification,
+  ClientReviewLink,
+  ClientFeedback,
 ];
 
 export async function deleteWorkspace(workspace, actor, { confirmation, password }) {

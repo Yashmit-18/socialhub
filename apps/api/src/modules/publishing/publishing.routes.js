@@ -11,6 +11,7 @@ import {
   updatePublishingModeSchema,
   publishJobSummaryQuerySchema,
   publishCalendarQuerySchema,
+  similarPostsSchema,
 } from '@socialhub/shared';
 import { clientContext } from '../../middleware/requestContext.js';
 import { validate } from '../../middleware/validate.js';
@@ -60,6 +61,16 @@ export function mountPublishingRoutes(scoped, { sensitiveLimiter = passThrough }
     validate({ query: publishJobSummaryQuerySchema }),
     async (req, res) => {
       res.json(await publishing.getSummary(req.workspace, req.membership, req.valid.query));
+    },
+  );
+
+  // Recent posts with the same (or almost the same) caption: "repeated post" warnings.
+  scoped.post(
+    '/publish-jobs/similar',
+    read,
+    validate({ body: similarPostsSchema }),
+    async (req, res) => {
+      res.json(await publishing.findSimilarPosts(req.workspace, req.membership, req.valid.body));
     },
   );
 

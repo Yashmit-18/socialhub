@@ -25,6 +25,7 @@ import { PostAgainButton } from './PostAgainButton.jsx';
 import { getComposerCapabilities } from '../composer/services/capabilities.js';
 import { BulkUploadDialog } from './BulkUploadDialog.jsx';
 import { PlanWeekButton } from '../ai/PlanWeekDialog.jsx';
+import { ClientReviewButton } from '../clientReview/ClientReviewLinks.jsx';
 import { BulkActionsBar, BulkCancelDialog, BulkMoveDialog } from './BulkScheduledActions.jsx';
 import { PostFilters } from './PostFilters.jsx';
 import { PublishDraftDialog } from './PublishDraftDialog.jsx';
@@ -215,6 +216,7 @@ export default function PublishingPage() {
               {composeHref && getComposerCapabilities().serverDrafts && (
                 <PlanWeekButton simulatedMode={simulatedMode} />
               )}
+              <ClientReviewButton />
               {composeHref && getComposerCapabilities().serverDrafts && (
                 <Button variant="secondary" onClick={() => setBulkOpen(true)}>
                   <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />

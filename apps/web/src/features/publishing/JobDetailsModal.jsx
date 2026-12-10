@@ -10,6 +10,7 @@ import { FormError, Textarea } from '../../components/ui/Field.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { timeAgo } from '../../lib/utils.js';
 import { ShareInGroupsButton } from '../groups/ShareInGroupsButton.jsx';
+import { ClientFeedbackList } from '../clientReview/ClientReviewLinks.jsx';
 import { CaptionPreview, ScheduledTime } from './JobList.jsx';
 import {
   DestinationStateBadge,
@@ -539,6 +540,8 @@ export function JobDetailsModal({
             {query.error && (
               <FormError message="We could not refresh this post just now. The details below may be out of date." />
             )}
+
+            <ClientFeedbackList workspaceId={workspaceId} jobId={jobId} />
 
             <section aria-label="Accounts">
               <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">

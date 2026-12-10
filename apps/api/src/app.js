@@ -23,6 +23,7 @@ import { healthSnapshot } from './modules/admin/systemStatus.js';
 import { authRouter, usersRouter } from './modules/auth/auth.routes.js';
 import { invitationsRouter } from './modules/invitations/invitation.routes.js';
 import { integrationsRouter, metaPublicRouter } from './modules/meta/meta.routes.js';
+import { clientReviewPublicRouter } from './modules/clientReview/clientReview.routes.js';
 import { crossWorkspaceAccountsRouter } from './modules/socialAccounts/socialAccount.routes.js';
 import { workspacesRouter } from './modules/workspaces/workspace.routes.js';
 import { getStorage } from './storage/index.js';
@@ -205,6 +206,13 @@ export function createApp(overrides = {}) {
   });
   v1.use('/users', usersRouter({ sensitiveLimiter }));
   v1.use('/invitations', invitationsRouter());
+  // Client review links: opened by people without an account (the link's token is the key).
+  v1.use(
+    '/client-review',
+    clientReviewPublicRouter({
+      limiter: createAuthLimiter({ windowMs: rateLimit.authWindowMs, max: rateLimit.authMax * 10 }),
+    }),
+  );
   v1.use('/workspaces', workspacesRouter({ sensitiveLimiter }));
   v1.use('/integrations', integrationsRouter());
   v1.use('/social-accounts', crossWorkspaceAccountsRouter());

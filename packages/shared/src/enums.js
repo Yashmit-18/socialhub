@@ -121,6 +121,9 @@ export const ACTIVITY_ACTIONS = Object.freeze({
   CONTENT_REVIEW_WITHDRAWN: 'content_review.withdrawn',
   MEDIA_UPLOADED: 'media.uploaded',
   MEDIA_DELETED: 'media.deleted',
+  /** A private link for a client to review upcoming posts was made, or switched off. */
+  CLIENT_REVIEW_LINK_CREATED: 'client_review_link.created',
+  CLIENT_REVIEW_LINK_REVOKED: 'client_review_link.revoked',
   ACCOUNT_PRESET_CREATED: 'account_preset.created',
   ACCOUNT_PRESET_DELETED: 'account_preset.deleted',
   /** Saved captions: reusable caption text shared by the workspace's composers. */

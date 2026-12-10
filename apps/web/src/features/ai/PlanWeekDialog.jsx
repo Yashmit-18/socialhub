@@ -1,4 +1,5 @@
 import {
+  isRepeatedCaption,
   AI_ASSIST_GOALS,
   AI_LIMITS,
   AI_PROVIDER_LABELS,
@@ -45,6 +46,8 @@ import { RealPostConfirmation } from '../publishing/RealPostConfirmation.jsx';
 import { publishingKeys } from '../publishing/usePublishing.js';
 import { readyProvider } from './labels.js';
 import { hasPlaceholder, parseHashtags } from './planWeek.js';
+import { repeatText, useSimilarPosts } from '../publishing/similarPosts.js';
+import { useDebounced } from '../composer/components/audience/api.js';
 import { canStamp, stampedFile } from './stamp.js';
 import { useAiStatus } from './useAi.js';
 
@@ -362,6 +365,27 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
 
   const done = included.length - left.length;
   const reviewing = posts !== null;
+  // Repeated posts: each caption against the last 30 days on these Pages, and against the
+  // other posts of this plan. Checked again a moment after the person stops typing.
+  const captionsNow = (posts ?? []).map((p) => p.caption);
+  // Compared as text, so a new list with the same captions does not restart the wait.
+  const settledCaptions = JSON.parse(useDebounced(JSON.stringify(captionsNow), 600));
+  const similar = useSimilarPosts(workspace.id, {
+    captions: settledCaptions,
+    accountIds,
+    enabled: reviewing && settledCaptions.length > 0,
+  });
+  const repeatOf = (index) => {
+    const recent = similar.data?.results?.[index]?.matches?.[0];
+    if (recent) return `Very close to ${repeatText(recent)}.`;
+    const twin = (posts ?? []).findIndex(
+      (other, i) =>
+        i < index && other.include && isRepeatedCaption(other.caption, posts[index].caption),
+    );
+    return twin >= 0
+      ? `Very close to the post for ${slotLabel(posts[twin].slot)} in this plan.`
+      : null;
+  };
   const togglePage = (id) => {
     setPicked((current) => {
       const base = current ?? pages.map((p) => p.id);
@@ -663,6 +687,16 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
                         disabled={locked}
                         onChange={(e) => updatePost(index, { hashtagsText: e.target.value })}
                       />
+                      {post.include && repeatOf(index) && (
+                        <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-200">
+                          <AlertTriangle
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          {repeatOf(index)} Facebook shows repeated posts to fewer people: change
+                          the wording a little.
+                        </p>
+                      )}
                       {hasPlaceholder(post.caption) && (
                         <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-200">
                           <AlertTriangle

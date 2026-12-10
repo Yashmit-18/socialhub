@@ -65,6 +65,10 @@ export function notificationText(n) {
       return `${who(n, 'A reviewer')} asked for changes to your post`;
     case T.COMMENT_ADDED:
       return `${who(n, 'A teammate')} commented on a post`;
+    case T.CLIENT_FEEDBACK:
+      return n.decision === 'APPROVED'
+        ? `${who(n, 'Your client')} approved a post`
+        : `${who(n, 'Your client')} asked for changes to a post`;
     case T.POST_FAILED: {
       const accounts = n.failed === 1 ? '1 account' : `${n.failed} accounts`;
       const base = n.published
@@ -81,7 +85,7 @@ export function notificationText(n) {
 export function notificationHref(n, slug) {
   if (n.draftId) return `/w/${slug}/compose?draft=${n.draftId}`;
   if (n.jobId) {
-    const tab = n.published ? 'partial' : 'failed';
+    const tab = n.type === T.CLIENT_FEEDBACK ? 'scheduled' : n.published ? 'partial' : 'failed';
     return `/w/${slug}/publishing?tab=${tab}&post=${n.jobId}`;
   }
   return `/w/${slug}`;

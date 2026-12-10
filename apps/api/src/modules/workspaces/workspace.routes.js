@@ -32,6 +32,8 @@ import { mountMetaWorkspaceRoutes } from '../meta/meta.routes.js';
 import { mountNotificationRoutes } from '../notifications/notifications.routes.js';
 import { mountPublishingRoutes } from '../publishing/publishing.routes.js';
 import { mountSocialAccountRoutes } from '../socialAccounts/socialAccount.routes.js';
+import { mountSetupRoutes } from '../setup/setup.routes.js';
+import { mountClientReviewRoutes } from '../clientReview/clientReview.routes.js';
 import { listConnections } from '../socialAccounts/socialAccount.service.js';
 import * as workspaces from './workspace.service.js';
 
@@ -290,6 +292,8 @@ export function workspacesRouter({ sensitiveLimiter = passThrough } = {}) {
   // Analytics & Publishing Intelligence (docs/ANALYTICS.md).
   mountAnalyticsRoutes(scoped);
   mountAiRoutes(scoped, { sensitiveLimiter });
+  mountSetupRoutes(scoped);
+  mountClientReviewRoutes(scoped);
 
   return router;
 }

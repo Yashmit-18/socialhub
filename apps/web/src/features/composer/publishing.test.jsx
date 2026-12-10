@@ -215,7 +215,10 @@ describe('publishing from the composer (simulation mode)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start simulation' }));
     await waitFor(() => expect(api.state.jobs).toHaveLength(1));
     // The draft is saved first, so the server publishes exactly what is on screen.
-    const order = mock.calls.map((c) => c.key).filter((k) => k.startsWith('POST /workspaces'));
+    // The repeated-post check is a POST that only reads; it is not part of saving and sending.
+    const order = mock.calls
+      .map((c) => c.key)
+      .filter((k) => k.startsWith('POST /workspaces') && !k.endsWith('/publish-jobs/similar'));
     expect(order).toEqual([`POST ${PACKAGES}`, `POST ${JOBS}`]);
     expect(api.state.saved).toMatchObject({ caption: 'Launch day', targetAccountIds: [ACCOUNT] });
     expect(api.state.jobs[0]).toMatchObject({ contentPackageId: ID, socialAccountIds: [ACCOUNT] });

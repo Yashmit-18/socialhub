@@ -32,3 +32,5 @@ export { AIExecution } from './AIExecution.js';
 export { AutomationUsage } from './AutomationUsage.js';
 export { Notification } from './Notification.js';
 export { DraftComment } from './DraftComment.js';
+export { ClientReviewLink } from './ClientReviewLink.js';
+export { ClientFeedback } from './ClientFeedback.js';

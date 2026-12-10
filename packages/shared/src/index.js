@@ -10,3 +10,5 @@ export * from './platform.js';
 export * from './ai.js';
 export * from './notifications.js';
 export * from './audience.js';
+export * from './similarity.js';
+export * from './clientReview.js';

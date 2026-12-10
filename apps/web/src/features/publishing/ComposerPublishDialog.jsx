@@ -37,6 +37,7 @@ import {
 } from './labels.js';
 import { useBestTimeSuggestion } from './bestTime.js';
 import { useNextPostingSlot } from './postingSlots.js';
+import { repeatText, useSimilarPosts } from './similarPosts.js';
 import { useOptionalWorkspace } from '../../context/WorkspaceContext.jsx';
 import { defaultTimeZone, resolveSchedule, suggestedSchedule } from './schedule.js';
 import { useIdempotencyKeys } from './useIdempotencyKeys.js';
@@ -260,6 +261,17 @@ export function ComposerPublishDialog({
     (account) => account.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE,
   );
   const audiencePlaces = audienceSummary(audience);
+  // Repeated posts: the same (or almost the same) caption on these accounts in the last 30 days.
+  const repeatCaption =
+    captions.find((c) => c.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE)?.text ??
+    captions[0]?.text ??
+    '';
+  const similar = useSimilarPosts(workspaceId, {
+    captions: [repeatCaption],
+    accountIds: accounts.map((account) => account.id),
+    enabled: accounts.length > 0,
+  });
+  const repeat = similar.data?.results?.[0]?.matches?.[0];
   const groupCounts = useGroupCountsByPage(workspaceId, {
     enabled: live && facebookPages.length > 0,
   });
@@ -660,6 +672,11 @@ export function ComposerPublishDialog({
           title="Worth checking"
           items={[
             ...warnings,
+            ...(repeat
+              ? [
+                  `This caption is the same as, or very close to, ${repeatText(repeat)}. Facebook shows repeated posts to fewer people: change the wording a little.`,
+                ]
+              : []),
             ...(audiencePlaces &&
             accounts.some((a) => a.platform === SOCIAL_PLATFORMS.INSTAGRAM_ACCOUNT)
               ? ['Instagram has no audience location: the post shows there as usual.']
