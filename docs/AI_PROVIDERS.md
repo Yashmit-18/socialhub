@@ -155,7 +155,7 @@ aspect_ratio, image_size: 1K }` and `store: false`. This follows Google's image-
 
 **Limits:**
 
-- At most `AI_IMAGES_PER_DAY` successful images per workspace per UTC day; the default is 30,
+- At most `AI_IMAGES_PER_DAY` successful images per workspace per UTC day; the default is 60,
   and 0 switches image creation off. The limit answers `429` with reason `DAILY_IMAGE_LIMIT`.
 - Without storage the answer is `503`, and Google is not asked.
 
@@ -258,6 +258,17 @@ imagePrompt, needsDetails }], usedRecentPosts }`. It sends:
    confirmation; engine code never sets `confirmRealPost`.
 
 Nothing runs on a timer: AI is used only when the person presses **Write posts**.
+
+**Editors and hashtag sets** (added 2026-12-10):
+
+- **Editors who need approval:** members without `content:publish` (editors in an approval
+  workspace) can use Plan my week too. **Send N posts for review** saves each post as a draft
+  and sends it for review (`POST /content-packages/:id/review`) with the note "Planned with Plan
+  my week for <day, time>". No publish job is created and no real-post confirmation is shown.
+- **Hashtag sets:** saved with `GET/POST/PATCH/DELETE /hashtag-sets`, plus
+  `POST /hashtag-sets/:id/use`; `content:create`. Only the creator or an admin may change or
+  delete a set. In the composer, one click adds a whole set. Plan my week's **Add a hashtag
+  set to every post** merges a set into every post's hashtags.
 
 **Weekly themes** (added 2026-12-10): `Workspace.weeklyThemes` holds `[{ weekday 0-6, theme }]`, set on the Posting schedule page by owners and admins. The website sends each time's theme as `themes[]`, and the prompt asks for each post to fit its theme.
 

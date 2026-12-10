@@ -210,23 +210,26 @@ export default function PublishingPage() {
         title="Posts"
         description="Everything you published or scheduled, and how it went on each account."
         actions={
-          canPublishNow && (
+          (canPublishNow || (composeHref && !canAct)) && (
             <div className="flex flex-wrap gap-2">
-              {/* "Plan my week" and Bulk upload save each post as a team draft first. */}
+              {/* "Plan my week" and Bulk upload save each post as a team draft first. Editors
+                  who need approval plan too: their posts go to review instead. */}
               {composeHref && getComposerCapabilities().serverDrafts && (
                 <PlanWeekButton simulatedMode={simulatedMode} />
               )}
-              <ClientReviewButton />
-              {composeHref && getComposerCapabilities().serverDrafts && (
+              {canPublishNow && <ClientReviewButton />}
+              {canPublishNow && composeHref && getComposerCapabilities().serverDrafts && (
                 <Button variant="secondary" onClick={() => setBulkOpen(true)}>
                   <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
                   Bulk upload
                 </Button>
               )}
-              <Button onClick={() => setDraftDialogOpen(true)}>
-                <Send className="h-4 w-4" aria-hidden="true" />
-                Publish a draft
-              </Button>
+              {canPublishNow && (
+                <Button onClick={() => setDraftDialogOpen(true)}>
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  Publish a draft
+                </Button>
+              )}
             </div>
           )
         }

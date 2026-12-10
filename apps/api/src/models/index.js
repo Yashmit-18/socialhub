@@ -34,3 +34,4 @@ export { Notification } from './Notification.js';
 export { DraftComment } from './DraftComment.js';
 export { ClientReviewLink } from './ClientReviewLink.js';
 export { ClientFeedback } from './ClientFeedback.js';
+export { HashtagSet } from './HashtagSet.js';

@@ -49,17 +49,11 @@ const failure = (status, kind, message, retryable = false) =>
     ...(status ? { httpStatus: status } : {}),
   });
 
-/** One square image for `prompt` → `{ bytes, mimeType, model }`. Throws 502 with a reason. */
-export async function cloudflareImage({ prompt, seed, timeoutMs = 60_000 }) {
-  const settings = cloudflareAiSettings();
-  if (!settings) {
-    throw failure(null, 'NOT_CONFIGURED', 'Free image creation is not set up on this server.');
-  }
+/** One request to Cloudflare → `{ res, bytes }` (the raw answer), or a 502 when unreachable. */
+async function ask(settings, { prompt, seed, timeoutMs }) {
   const url = `${API}/accounts/${encodeURIComponent(settings.accountId)}/ai/run/${CLOUDFLARE_IMAGE_MODEL}`;
-  let res;
-  let text;
   try {
-    res = await aiFetch(url, {
+    const res = await aiFetch(url, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${settings.token}`,
@@ -75,7 +69,7 @@ export async function cloudflareImage({ prompt, seed, timeoutMs = 60_000 }) {
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });
-    text = await res.text();
+    return { res, bytes: Buffer.from(await res.arrayBuffer()) };
   } catch (err) {
     const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
     throw failure(
@@ -87,9 +81,34 @@ export async function cloudflareImage({ prompt, seed, timeoutMs = 60_000 }) {
       true,
     );
   }
-  if (text.length > MAX_BYTES * 2) {
+}
+
+/** One square image for `prompt` → `{ bytes, mimeType, model }`. Throws 502 with a reason. */
+export async function cloudflareImage({ prompt, seed, timeoutMs = 60_000 }) {
+  const settings = cloudflareAiSettings();
+  if (!settings) {
+    throw failure(null, 'NOT_CONFIGURED', 'Free image creation is not set up on this server.');
+  }
+  const seeded = Number.isSafeInteger(seed) && seed > 0;
+  let { res, bytes } = await ask(settings, { prompt, seed, timeoutMs });
+  // The model's published input lists only prompt and steps: when Cloudflare refuses a request
+  // that carried the brand kit's seed, it is asked once more without it.
+  if (seeded && (res.status === 400 || res.status === 422)) {
+    ({ res, bytes } = await ask(settings, { prompt, seed: undefined, timeoutMs }));
+  }
+  if (bytes.length > MAX_BYTES * 2) {
     throw failure(res.status, 'UNKNOWN', 'Cloudflare answered with more than this server accepts.');
   }
+  // Some answers are the picture itself rather than JSON.
+  const type = res.headers?.get?.('content-type') ?? '';
+  if (res.ok && /^image\//i.test(type) && bytes.length > 0) {
+    return {
+      bytes,
+      mimeType: type.split(';')[0].trim().toLowerCase(),
+      model: CLOUDFLARE_IMAGE_MODEL,
+    };
+  }
+  const text = bytes.toString('utf8');
   let body = null;
   try {
     body = JSON.parse(text);

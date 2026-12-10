@@ -79,7 +79,7 @@ describe('AI is never on by default', () => {
       requestTimeoutMs: 60_000,
       maxOutputTokens: 2048,
       imageModel: 'gemini-3.1-flash-lite-image',
-      imagesPerDay: 30,
+      imagesPerDay: 60,
       imageProvider: 'auto',
     });
     expect(JSON.stringify(withKeys)).not.toContain(KEY);
@@ -150,7 +150,7 @@ describe('AI is never on by default', () => {
       requestTimeoutMs: 60_000,
       maxOutputTokens: 2048,
       imageModel: 'gemini-3.1-flash-lite-image',
-      imagesPerDay: 30,
+      imagesPerDay: 60,
       imageProvider: 'auto',
     });
     expect(aiSettings()).toBe(config.ai);
@@ -167,7 +167,7 @@ describe('AI is never on by default', () => {
       requestTimeoutMs: 60_000,
       maxOutputTokens: 512,
       imageModel: 'gemini-3.1-flash-lite-image',
-      imagesPerDay: 30,
+      imagesPerDay: 60,
       imageProvider: 'auto',
     });
     expect(isAiEnabled()).toBe(true);

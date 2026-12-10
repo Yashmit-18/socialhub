@@ -2,6 +2,7 @@ import {
   AUDIENCE_LIMITS,
   AUDIENCE_MODES,
   AUDIENCE_PLACE_TYPES,
+  AUDIENCE_SEARCH_ERRORS,
   SOCIAL_PLATFORMS,
   audiencePlaceCount,
 } from '@socialhub/shared';
@@ -14,6 +15,9 @@ import { useDebounced, useLocationSearch } from './api.js';
 import { countryName, findCountries } from './countries.js';
 
 const KINDS = Object.freeze({ COUNTRY: 'country', ...AUDIENCE_PLACE_TYPES });
+
+/** Workspaces where Facebook refused the place search during this visit (id → reason). */
+const searchBlocked = new Map();
 
 const KIND_OPTIONS = [
   { value: KINDS.COUNTRY, label: 'Country', icon: Globe2 },
@@ -106,14 +110,24 @@ function Results({ id, items, onPick, empty }) {
 export function AudienceLocation({ state, dispatch, workspaceId, platforms = [] }) {
   const baseId = useId();
   const audience = state.audience ?? emptyAudience();
-  const [kind, setKind] = useState(KINDS.CITY);
+  // Once Facebook said that it does not allow the place search, it is not asked again during
+  // this visit: countries still work, cities and states are switched off with the reason.
+  const [blocked, setBlocked] = useState(() => searchBlocked.get(workspaceId) ?? null);
+  const [kind, setKind] = useState(() => (blocked ? KINDS.COUNTRY : KINDS.CITY));
   const [query, setQuery] = useState('');
   const settled = useDebounced(query);
-  const searchType = kind === KINDS.COUNTRY ? null : kind;
+  const searchType = kind === KINDS.COUNTRY || blocked ? null : kind;
   const search = useLocationSearch(searchType ? workspaceId : null, {
     q: settled,
     type: searchType ?? KINDS.CITY,
   });
+
+  if (search.error?.code === AUDIENCE_SEARCH_ERRORS.SEARCH_UNAVAILABLE && !blocked) {
+    searchBlocked.set(workspaceId, search.error.message);
+    setBlocked(search.error.message);
+    setKind(KINDS.COUNTRY);
+    setQuery('');
+  }
 
   const count = audiencePlaceCount(audience);
   const hasFacebook = platforms.includes(SOCIAL_PLATFORMS.FACEBOOK_PAGE);
@@ -248,13 +262,20 @@ export function AudienceLocation({ state, dispatch, workspaceId, platforms = [] 
           label="Kind of place to add"
           model="radio"
           size="sm"
-          options={KIND_OPTIONS}
+          options={KIND_OPTIONS.map((option) =>
+            blocked && option.value !== KINDS.COUNTRY ? { ...option, disabled: true } : option,
+          )}
           value={kind}
           onChange={(next) => {
             setKind(next);
             setQuery('');
           }}
         />
+        {blocked && (
+          <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
+            {blocked}
+          </p>
+        )}
         <label htmlFor={inputId} className="sr-only">
           {PLACEHOLDERS[kind]}
         </label>

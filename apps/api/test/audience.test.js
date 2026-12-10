@@ -297,15 +297,55 @@ describe('place search', () => {
     expect(meta.calls[0].query.location_types).toBe('["region"]');
   });
 
-  it('says clearly when Facebook refuses', async () => {
+  it('tries the Page login, then the app login, and says clearly when Facebook refuses all', async () => {
     meta.routes['GET /search'] = () => ({
       status: 400,
       error: { message: 'Unsupported request', type: 'OAuthException', code: 100 },
     });
     const res = await as(team.owner.token).get(searchUrl('q=Pune'));
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('LOCATION_SEARCH_UNAVAILABLE');
+    expect(res.body.error.message).toMatch(/does not let SocialHub search cities and states yet/);
+    expect(res.body.error.message).toMatch(/You can still choose countries/);
+    const tokens = meta.calls.map((c) => c.query.access_token);
+    expect(tokens[0]).toMatch(new RegExp(`^${TOKEN}-fb-user-1-page-`));
+    // The app's own token (app id | secret) is the last try, sent without appsecret_proof.
+    expect(tokens.at(-1)).toMatch(/^\d+\|/);
+    expect(meta.calls.at(-1).query.appsecret_proof).toBeUndefined();
+    expect(JSON.stringify(res.body)).not.toContain('|');
+  });
+
+  it('uses the app login when the Page login is refused', async () => {
+    meta.routes['GET /search'] = (call) =>
+      /\|/.test(call.query.access_token)
+        ? {
+            data: [
+              {
+                key: '1035921',
+                name: 'Pune',
+                type: 'city',
+                country_name: 'India',
+                region: 'Maharashtra',
+              },
+            ],
+          }
+        : {
+            status: 400,
+            error: { message: 'Requires ads permission', type: 'OAuthException', code: 10 },
+          };
+    const res = await as(team.owner.token).get(searchUrl('q=Pune'));
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((i) => i.name)).toEqual(['Pune']);
+  });
+
+  it('does not try other logins when Facebook is only busy', async () => {
+    meta.routes['GET /search'] = () => ({
+      status: 500,
+      error: { message: 'Please retry', type: 'OAuthException', code: 2, is_transient: true },
+    });
+    const res = await as(team.owner.token).get(searchUrl('q=Pune'));
     expect(res.status).toBe(502);
     expect(res.body.error.code).toBe('LOCATION_SEARCH_FAILED');
-    expect(res.body.error.message).toMatch(/Facebook could not search places/);
   });
 
   it('needs a Facebook Page the person can use, and the Meta app', async () => {

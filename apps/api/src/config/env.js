@@ -215,7 +215,7 @@ const envSchema = z.object({
     .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
     .default('gemini-3.1-flash-lite-image'),
   /** Most images one workspace may create with AI per day (UTC), to keep bills predictable. */
-  AI_IMAGES_PER_DAY: z.coerce.number().int().min(0).max(1000).default(30),
+  AI_IMAGES_PER_DAY: z.coerce.number().int().min(0).max(1000).default(60),
   /**
    * Who creates images: `cloudflare` (free, Workers AI, needs the two CLOUDFLARE_* values),
    * `gemini` (the workspace's Google key, billed by Google) or `auto` (Cloudflare when it is

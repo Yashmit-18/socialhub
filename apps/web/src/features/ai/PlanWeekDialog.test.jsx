@@ -58,6 +58,8 @@ function renderButton({
   postingSlots = EVERY_DAY,
   routes = {},
   weeklyThemes = [],
+  role = 'OWNER',
+  approvalRequired = false,
 } = {}) {
   let images = 0;
   let drafts = 0;
@@ -113,7 +115,9 @@ function renderButton({
   render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
-        <WorkspaceProvider workspace={{ ...workspace('OWNER'), postingSlots, weeklyThemes }}>
+        <WorkspaceProvider
+          workspace={{ ...workspace(role), postingSlots, weeklyThemes, approvalRequired }}
+        >
           <PlanWeekButton simulatedMode={simulatedMode} />
         </WorkspaceProvider>
       </QueryClientProvider>
@@ -277,6 +281,66 @@ describe('weekly themes in Plan my week', () => {
       .map((c) => JSON.parse(c.init.body));
     expect(week.themes).toHaveLength(2);
     expect(week.themes.every((t) => /^Theme \d$/.test(t))).toBe(true);
+  });
+});
+
+describe('Plan my week for editors and with hashtag sets', () => {
+  it('editors who need approval send the posts for review instead of scheduling them', async () => {
+    const user = userEvent.setup();
+    const reviews = [];
+    const mock = renderButton({
+      role: 'EDITOR',
+      approvalRequired: true,
+      simulatedMode: false,
+      routes: {
+        [`POST ${BASE}/content-packages/p1/review`]: ({ init }) => {
+          reviews.push(JSON.parse(init.body));
+          return jsonResponse(200, { contentPackage: { id: 'p1' } });
+        },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    await user.selectOptions(await within(dialog).findByLabelText(/How many posts\?/), '1');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Create a picture/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Write 1 posts/ }));
+    await within(dialog).findByRole('list', { name: 'Planned posts' });
+    // No real-post confirmation: nothing is published by an editor.
+    expect(within(dialog).queryByText(/REAL public post/)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Send 1 post for review' }));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('1 post sent for review', expect.anything()),
+    );
+    expect(reviews[0].note).toMatch(
+      /^Planned with Plan my week for [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+, 10:00\.$/,
+    );
+    expect(mock.count(`POST ${BASE}/publish-jobs`)).toBe(0);
+  });
+
+  it('adds a chosen hashtag set to every post', async () => {
+    const user = userEvent.setup();
+    const mock = renderButton({
+      routes: {
+        [`GET ${BASE}/hashtag-sets`]: () =>
+          jsonResponse(200, {
+            items: [{ id: 's1', name: 'Pune bakery', hashtags: ['pune', 'Bakery'], canEdit: true }],
+          }),
+        [`POST ${BASE}/hashtag-sets/s1/use`]: () => jsonResponse(200, { useCount: 1 }),
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    await user.selectOptions(await within(dialog).findByLabelText(/How many posts\?/), '1');
+    await user.selectOptions(
+      await within(dialog).findByLabelText('Add a hashtag set to every post'),
+      's1',
+    );
+    await user.click(within(dialog).getByRole('checkbox', { name: /Create a picture/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Write 1 posts/ }));
+    await within(dialog).findByRole('list', { name: 'Planned posts' });
+    // "bakery" from the AI and "Bakery" from the set count once.
+    expect(within(dialog).getByLabelText('Hashtags')).toHaveValue('#bakery #pune');
+    await waitFor(() => expect(mock.count(`POST ${BASE}/hashtag-sets/s1/use`)).toBe(1));
   });
 });
 

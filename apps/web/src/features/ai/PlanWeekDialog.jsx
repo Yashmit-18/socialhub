@@ -56,6 +56,7 @@ import { repeatText, useSimilarPosts } from '../publishing/similarPosts.js';
 import { useDebounced } from '../composer/components/audience/api.js';
 import { canStamp, stampedFile } from './stamp.js';
 import { useAiStatus } from './useAi.js';
+import { useHashtagSetActions, useHashtagSets } from '../hashtagSets/api.js';
 
 const GOALS = [
   { value: AI_ASSIST_GOALS.REACH, label: 'Reach more people' },
@@ -203,7 +204,13 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
   const maxPosts = Math.min(AI_LIMITS.WEEK_PLAN_POSTS_MAX, free.slots.length);
   const howMany = Math.min(count ?? DEFAULT_POSTS, maxPosts);
   const chosen = free.slots.slice(0, howMany);
-  const real = !simulatedMode;
+  // Editors who need approval send the posts for review instead of scheduling them.
+  const forReview = !can(PERMISSIONS.CONTENT_PUBLISH);
+  const real = !simulatedMode && !forReview;
+  const hashtagSets = useHashtagSets(workspace.id);
+  const setActions = useHashtagSetActions(workspace.id);
+  const [setId, setSetId] = useState('');
+  const chosenSet = (hashtagSets.data?.items ?? []).find((s) => s.id === setId) ?? null;
   // Weekly themes (Posting schedule page): what each weekday's post is about.
   const themeByDay = new Map((workspace.weeklyThemes ?? []).map((t) => [t.weekday, t.theme]));
   const hasThemes = themeByDay.size > 0;
@@ -294,13 +301,19 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
             slot: chosen[post.time],
             title: post.title,
             caption: post.caption,
-            hashtagsText: post.hashtags.map((t) => `#${t}`).join(' '),
+            hashtagsText: [...post.hashtags, ...(chosenSet?.hashtags ?? [])]
+              .filter(
+                (t, i, all) => all.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i,
+              )
+              .map((t) => `#${t}`)
+              .join(' '),
             imagePrompt: post.imagePrompt,
             needsDetails: post.needsDetails,
             include: true,
             image: { state: makeImages && imagesReady ? 'waiting' : 'none' },
           }));
           setPosts(list);
+          if (chosenSet) setActions.markUsed(chosenSet.id);
           if (makeImages && imagesReady) createPictures(list);
         },
       },
@@ -308,7 +321,7 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
   }
 
   const included = (posts ?? []).filter((p) => p.include && p.caption.trim());
-  const left = included.filter((p) => !results[p.key]?.jobId);
+  const left = included.filter((p) => !results[p.key]?.done);
   const picturesBusy = (posts ?? []).some(
     (p) => p.include && (p.image.state === 'creating' || p.image.state === 'waiting'),
   );
@@ -342,15 +355,23 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
           });
           state.draftId = contentPackage.id;
         }
-        state.idempotencyKey ??= newIdempotencyKey();
-        const { publishJob } = await api.post(`/workspaces/${workspace.id}/publish-jobs`, {
-          contentPackageId: state.draftId,
-          idempotencyKey: state.idempotencyKey,
-          socialAccountIds: accountIds,
-          scheduledAt: post.slot.instant.toISOString(),
-          ...(real && confirmed ? { confirmRealPost: true } : {}),
-        });
-        state.jobId = publishJob.id;
+        if (forReview) {
+          // The reviewer sees the planned time in the note and schedules the post.
+          await api.post(`/workspaces/${workspace.id}/content-packages/${state.draftId}/review`, {
+            note: `Planned with Plan my week for ${slotLongLabel(post.slot)}.`,
+          });
+        } else {
+          state.idempotencyKey ??= newIdempotencyKey();
+          const { publishJob } = await api.post(`/workspaces/${workspace.id}/publish-jobs`, {
+            contentPackageId: state.draftId,
+            idempotencyKey: state.idempotencyKey,
+            socialAccountIds: accountIds,
+            scheduledAt: post.slot.instant.toISOString(),
+            ...(real && confirmed ? { confirmRealPost: true } : {}),
+          });
+          state.jobId = publishJob.id;
+        }
+        state.done = true;
       } catch (error) {
         state.error = errorMessages(error).join(' ');
         failed = true;
@@ -364,14 +385,20 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
     setSending(false);
     if (!failed) {
       const n = included.length;
-      toast.success(
-        `${n} ${n === 1 ? 'post' : 'posts'} ${simulatedMode ? 'scheduled as simulations' : 'scheduled'}`,
-        {
-          description: simulatedMode
-            ? 'Nothing will be posted to Facebook.'
-            : 'You can change or cancel them on the Posts page until they go out.',
-        },
-      );
+      if (forReview) {
+        toast.success(`${n} ${n === 1 ? 'post' : 'posts'} sent for review`, {
+          description: 'An owner or admin checks them and schedules them at the planned times.',
+        });
+      } else {
+        toast.success(
+          `${n} ${n === 1 ? 'post' : 'posts'} ${simulatedMode ? 'scheduled as simulations' : 'scheduled'}`,
+          {
+            description: simulatedMode
+              ? 'Nothing will be posted to Facebook.'
+              : 'You can change or cancel them on the Posts page until they go out.',
+          },
+        );
+      }
       onClose();
     }
   }
@@ -438,12 +465,14 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
               title={picturesBusy ? 'Wait until the pictures are ready' : undefined}
             >
               {sending
-                ? `Scheduling ${Math.min(done + 1, included.length)} of ${included.length}`
+                ? `${forReview ? 'Sending' : 'Scheduling'} ${Math.min(done + 1, included.length)} of ${included.length}`
                 : picturesBusy
                   ? 'Creating pictures…'
                   : done > 0
-                    ? `Schedule the other ${left.length}`
-                    : `Schedule ${left.length} ${left.length === 1 ? 'post' : 'posts'}`}
+                    ? `${forReview ? 'Send' : 'Schedule'} the other ${left.length}`
+                    : forReview
+                      ? `Send ${left.length} ${left.length === 1 ? 'post' : 'posts'} for review`
+                      : `Schedule ${left.length} ${left.length === 1 ? 'post' : 'posts'}`}
             </Button>
           </>
         ) : (
@@ -617,6 +646,21 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
                 </option>
               ))}
             </Select>
+            {(hashtagSets.data?.items ?? []).length > 0 && (
+              <Select
+                label="Add a hashtag set to every post"
+                value={setId}
+                disabled={write.isPending}
+                onChange={(e) => setSetId(e.target.value)}
+              >
+                <option value="">No set</option>
+                {hashtagSets.data.items.map((set) => (
+                  <option key={set.id} value={set.id}>
+                    {set.name} ({set.hashtags.length})
+                  </option>
+                ))}
+              </Select>
+            )}
             <div className="space-y-2.5">
               {imagesReady && (
                 <Check
@@ -703,14 +747,14 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
                       />
                       {slotLabel(post.slot)} · {post.title}
                     </label>
-                    {result?.jobId ? (
+                    {result?.done ? (
                       <span className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Scheduled
+                        {forReview ? 'Sent for review' : 'Scheduled'}
                       </span>
                     ) : result?.error ? (
                       <span className="text-xs text-rose-700 dark:text-rose-300">
-                        Not scheduled: {result.error}
+                        {forReview ? 'Not sent' : 'Not scheduled'}: {result.error}
                       </span>
                     ) : null}
                   </div>

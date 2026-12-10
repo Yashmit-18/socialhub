@@ -33,6 +33,7 @@ import {
   ClientFeedback,
   ClientReviewLink,
   DraftComment,
+  HashtagSet,
   Notification,
   FacebookGroup,
   ComposerDefaults,
@@ -306,6 +307,7 @@ const WORKSPACE_SCOPED_MODELS = [
   Notification,
   ClientReviewLink,
   ClientFeedback,
+  HashtagSet,
 ];
 
 export async function deleteWorkspace(workspace, actor, { confirmation, password }) {

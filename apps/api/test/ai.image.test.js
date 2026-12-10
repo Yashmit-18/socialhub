@@ -312,6 +312,33 @@ describe('free images with Cloudflare Workers AI', () => {
     expect(bad.message).toBe('Cloudflare could not create the image: prompt too long.');
   });
 
+  it('asks again without the seed when Cloudflare refuses it, and accepts a plain picture answer', async () => {
+    setCloudflareAiForTests(CF);
+    setAiSettingsForTests({ mode: 'LIVE' });
+    const bodies = [];
+    setAiTransportForTests(async (_url, init) => {
+      const body = JSON.parse(init.body);
+      bodies.push(body);
+      if ('seed' in body) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errors: [{ code: 5006, message: 'Unknown property seed' }],
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(jpeg, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    });
+    const image = await cloudflareImage({ prompt: 'A cake', seed: 1234 });
+    expect(bodies).toEqual([
+      { prompt: 'A cake', steps: 4, seed: 1234 },
+      { prompt: 'A cake', steps: 4 },
+    ]);
+    expect(image.mimeType).toBe('image/jpeg');
+    expect(Buffer.compare(image.bytes, jpeg)).toBe(0);
+  });
+
   it('falls back to Gemini when Cloudflare is not set up', async () => {
     setCloudflareAiForTests(null);
     const status = await as(team.editor.token).get(wsUrl('/ai/status'));

@@ -85,14 +85,26 @@ describe('audience location', () => {
 
   it('shows why places cannot be searched', async () => {
     const user = userEvent.setup();
-    mockFetch({
+    const api = mockFetch({
       [SEARCH]: () =>
-        apiError(503, 'LOCATION_SEARCH_UNAVAILABLE', 'Connect a Facebook Page you can post to'),
+        apiError(
+          503,
+          'LOCATION_SEARCH_UNAVAILABLE',
+          'Facebook does not let SocialHub search cities and states yet. You can still choose countries.',
+        ),
     });
     renderAudience();
     await user.click(screen.getByRole('radio', { name: /State/ }));
     await user.type(screen.getByRole('searchbox'), 'Maha');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Connect a Facebook Page');
+    expect(await screen.findByText(/does not let SocialHub search cities/)).toBeInTheDocument();
+    // Cities and states are switched off; countries still work, and Facebook is not asked again.
+    expect(screen.getByRole('radio', { name: /City/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /State/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /Country/ })).toHaveAttribute('aria-checked', 'true');
+    const asked = api.count(SEARCH);
+    await user.type(screen.getByRole('searchbox'), 'Ind');
+    expect(screen.getByRole('button', { name: /^India/ })).toBeInTheDocument();
+    expect(api.count(SEARCH)).toBe(asked);
   });
 
   it('says Instagram does not use it', async () => {

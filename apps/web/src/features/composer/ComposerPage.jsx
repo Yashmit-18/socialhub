@@ -57,6 +57,7 @@ import { AiCaptionHelper } from '../ai/AiCaptionHelper.jsx';
 import { AiImageButton } from '../ai/AiImageButton.jsx';
 import { BrandStampButton } from '../ai/BrandStampButton.jsx';
 import { TextOnPictureButton } from '../ai/TextOnPictureButton.jsx';
+import { HashtagSets } from '../hashtagSets/HashtagSets.jsx';
 import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
@@ -821,6 +822,7 @@ function Composer() {
           >
             <OptionGroup id="composer-hashtags" icon={Hash} title="Hashtags">
               <HashtagEditor state={state} dispatch={dispatch} platforms={validation.platforms} />
+              <HashtagSets state={state} dispatch={dispatch} />
             </OptionGroup>
             <OptionGroup id="composer-first-comment" icon={MessageCircle} title="First comment">
               <FirstCommentField

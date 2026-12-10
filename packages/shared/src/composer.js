@@ -285,6 +285,38 @@ export const accountPresetSchema = z.strictObject({
   }),
 });
 
+/** Hashtag sets: named groups of hashtags, added to a post with one click (GET/POST /hashtag-sets). */
+export const HASHTAG_SET_LIMITS = Object.freeze({ NAME_MAX: 40, TAGS_MAX: 30, MAX: 50 });
+
+const hashtagSetFields = {
+  name: z
+    .string({ error: 'Give the set a name' })
+    .trim()
+    .min(1, { error: 'Give the set a name' })
+    .refine((v) => codePoints(v) <= HASHTAG_SET_LIMITS.NAME_MAX, {
+      error: `The name can be at most ${HASHTAG_SET_LIMITS.NAME_MAX} characters`,
+    }),
+  hashtags: z
+    .array(hashtagSchema)
+    .min(1, { error: 'Add at least one hashtag' })
+    .max(HASHTAG_SET_LIMITS.TAGS_MAX, {
+      error: `Use at most ${HASHTAG_SET_LIMITS.TAGS_MAX} hashtags`,
+    })
+    .refine(uniqueBy(folded), { error: 'Each hashtag can only be listed once' }),
+};
+
+export const hashtagSetSchema = z.strictObject(hashtagSetFields);
+
+/** PATCH body: any of the fields, at least one. */
+export const hashtagSetUpdateSchema = z
+  .strictObject({
+    name: hashtagSetFields.name.optional(),
+    hashtags: hashtagSetFields.hashtags.optional(),
+  })
+  .refine((value) => Object.values(value).some((v) => v !== undefined), {
+    error: 'Nothing to change',
+  });
+
 /** Saved captions (GET/POST /caption-templates, PATCH/DELETE /caption-templates/:id). */
 export const CAPTION_TEMPLATE_LIMITS = Object.freeze({
   NAME_MAX: 60,
