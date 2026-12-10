@@ -40,21 +40,28 @@ export const markNotificationsReadSchema = z
 
 /**
  * Emails that copy some notifications. Each person turns each kind on or off on their account
- * page; both are on until they do. Failed posts are told in the app only.
+ * page; all are on until they do. Failed posts are emailed only for real (not simulated) posts.
  */
-export const EMAIL_PREFERENCE_KEYS = Object.freeze({ REVIEWS: 'reviews', COMMENTS: 'comments' });
+export const EMAIL_PREFERENCE_KEYS = Object.freeze({
+  REVIEWS: 'reviews',
+  COMMENTS: 'comments',
+  /** A real post that could not be posted (or was held back because it was late). */
+  FAILURES: 'failures',
+});
 
 export const EMAIL_KIND_BY_NOTIFICATION = Object.freeze({
   [NOTIFICATION_TYPES.REVIEW_REQUESTED]: EMAIL_PREFERENCE_KEYS.REVIEWS,
   [NOTIFICATION_TYPES.REVIEW_APPROVED]: EMAIL_PREFERENCE_KEYS.REVIEWS,
   [NOTIFICATION_TYPES.REVIEW_CHANGES_REQUESTED]: EMAIL_PREFERENCE_KEYS.REVIEWS,
   [NOTIFICATION_TYPES.COMMENT_ADDED]: EMAIL_PREFERENCE_KEYS.COMMENTS,
+  [NOTIFICATION_TYPES.POST_FAILED]: EMAIL_PREFERENCE_KEYS.FAILURES,
 });
 
 export const emailPreferencesSchema = z
   .strictObject({
     reviews: z.boolean().optional(),
     comments: z.boolean().optional(),
+    failures: z.boolean().optional(),
   })
   .refine((body) => Object.keys(body).length > 0, { error: 'Nothing to change' });
 

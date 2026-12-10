@@ -34,6 +34,7 @@ const userSchema = new mongoose.Schema(
         {
           reviews: { type: Boolean, default: true },
           comments: { type: Boolean, default: true },
+          failures: { type: Boolean, default: true },
         },
         { _id: false },
       ),

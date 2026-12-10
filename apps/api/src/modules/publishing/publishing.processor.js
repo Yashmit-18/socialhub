@@ -2,6 +2,7 @@ import {
   ACTIVE_JOB_STATUSES,
   CLAIMABLE_DESTINATION_STATES,
   CONNECTION_STATUS,
+  DEFAULT_LATE_POST_LIMIT_MINUTES,
   DESTINATION_STATES,
   MEDIA_STATUS,
   PERMISSIONS,
@@ -438,6 +439,42 @@ async function assertStillAuthorized(destination, job) {
 }
 
 /** Everything a destination needs, checked at the moment of publishing. Throws PublishError. */
+/** "3 hours" / "45 minutes" for a delay. */
+function lateText(ms) {
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours >= 1) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+}
+
+/**
+ * A scheduled post is not sent when it would go out later than the workspace allows after its
+ * planned time (for example because the server was asleep at that time): a morning post must
+ * not appear in the evening. The planned time is the schedule, or the moment a person retried
+ * it, so "Retry" posts it now. Posts without a schedule were sent on request and are never late.
+ */
+async function assertNotTooLate(destination, now) {
+  if (!destination.scheduledAt) return;
+  const planned = Math.max(
+    destination.scheduledAt.getTime(),
+    destination.queuedAt ? destination.queuedAt.getTime() : 0,
+  );
+  const lateMs = now.getTime() - planned;
+  if (lateMs <= 0) return;
+  const workspace = await Workspace.findById(destination.workspace)
+    .select('latePostLimitMinutes')
+    .lean();
+  const limit =
+    workspace && workspace.latePostLimitMinutes !== undefined
+      ? workspace.latePostLimitMinutes
+      : DEFAULT_LATE_POST_LIMIT_MINUTES;
+  if (limit === null || lateMs <= limit * 60_000) return;
+  throw fail(
+    E.TOO_LATE,
+    `Held back: it would have gone out ${lateText(lateMs)} after its planned time, because SocialHub could not send it on time (for example, the server was asleep). Retry to post it now, or use Post again to choose a new time.`,
+  );
+}
+
 async function prepare(destination, job) {
   const settings = publishingSettings();
   if (settings.mode === PUBLISHING_MODES.DISABLED) {
@@ -641,6 +678,7 @@ export async function processDestination(
   try {
     const job = await PublishJob.findById(destination.job);
     if (!job) throw fail(E.INTERNAL_ERROR, 'The publishing job no longer exists.');
+    await assertNotTooLate(destination, now);
     const { adapter, context, warnings } = await prepare(destination, job);
     // Marks the hand-over to the platform. If this worker stops before this point the post was
     // never sent and the recovery sweep queues it again; after it, only a person retries it.

@@ -167,6 +167,11 @@ export const PUBLISH_ERROR_CODES = Object.freeze({
    * suspended. Nothing was sent.
    */
   AUTHOR_NOT_AUTHORIZED: 'AUTHOR_NOT_AUTHORIZED',
+  /**
+   * A scheduled post would have gone out later than the workspace allows after its planned
+   * time (for example, the server was asleep). Nothing was sent; a person's retry posts it.
+   */
+  TOO_LATE: 'TOO_LATE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 });
 

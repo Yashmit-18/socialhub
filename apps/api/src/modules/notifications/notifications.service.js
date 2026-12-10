@@ -3,6 +3,7 @@ import {
   NOTIFICATION_TYPES,
   NOTIFICATION_UNREAD_MAX,
   PERMISSIONS,
+  PUBLISH_ERROR_CODES,
   memberCan,
 } from '@socialhub/shared';
 import { config } from '../../config/env.js';
@@ -12,6 +13,7 @@ import {
   ContentPackage,
   Membership,
   Notification,
+  PublishDestination,
   PublishJob,
   User,
   Workspace,
@@ -97,6 +99,18 @@ function emailContent(type, actorName, fields) {
         quotes: [caption, { label: `${who} wrote`, text: fields.message }],
         ctaLabel: 'Reply',
       };
+    case T.POST_FAILED:
+      // Simulated posts never reach Facebook: the bell is enough for those.
+      if (fields.simulated) return null;
+      return {
+        subject: fields.tooLate
+          ? 'A scheduled post was held back because it was late'
+          : fields.published
+            ? `Your post could not be posted to ${fields.failed} ${fields.failed === 1 ? 'account' : 'accounts'}`
+            : 'Your post could not be posted',
+        quotes: [caption, { label: 'What happened', text: fields.message }],
+        ctaLabel: 'Open the post',
+      };
     default:
       return null;
   }
@@ -110,13 +124,15 @@ async function emailCopies({ workspace, users, type, actor, fields, emailKind })
       : await Workspace.findById(workspace._id ?? workspace)
           .select('name slug')
           .lean();
-  if (!ws || !fields.draft) return;
+  if (!ws || (!fields.draft && !fields.job)) return;
   const content = emailContent(type, actor?.name, fields);
   if (!content) return;
   const people = await User.find({ _id: { $in: users }, status: 'ACTIVE' })
     .select('email emailNotifications')
     .lean();
-  const url = `${config.appUrl}/w/${ws.slug}/compose?draft=${idOf(fields.draft)}`;
+  const url = fields.draft
+    ? `${config.appUrl}/w/${ws.slug}/compose?draft=${idOf(fields.draft)}`
+    : `${config.appUrl}/w/${ws.slug}/publishing?tab=${fields.published ? 'partial' : 'failed'}&post=${idOf(fields.job)}`;
   for (const person of people) {
     if (person.emailNotifications?.[emailKind] === false) continue;
     await sendNotificationEmail({
@@ -204,6 +220,14 @@ export async function postFinished(jobId) {
       .lean();
     const failed = job?.counts?.FAILED ?? 0;
     if (!job || failed === 0) return;
+    // Posts held back because they were late say so (the message tells what to do).
+    const late = await PublishDestination.findOne({
+      job: job._id,
+      state: 'FAILED',
+      'error.code': PUBLISH_ERROR_CODES.TOO_LATE,
+    })
+      .select('error.message')
+      .lean();
     await notify({
       workspace: job.workspace,
       recipients: [job.createdBy],
@@ -213,6 +237,8 @@ export async function postFinished(jobId) {
       failed,
       published: job.counts?.PUBLISHED ?? 0,
       simulated: job.mode === 'SIMULATED',
+      // `tooLate` only shapes the email; the bell shows the message.
+      ...(late ? { message: late.error.message, tooLate: true } : {}),
     });
   } catch (err) {
     logger.warn({ err }, 'Could not notify about a failed post');

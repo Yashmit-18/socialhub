@@ -158,9 +158,17 @@ describe('notification emails', () => {
       .patch('/api/v1/users/me/email-preferences')
       .send({ comments: false });
     expect(off.status).toBe(200);
-    expect(off.body.user.emailNotifications).toEqual({ reviews: true, comments: false });
+    expect(off.body.user.emailNotifications).toEqual({
+      reviews: true,
+      comments: false,
+      failures: true,
+    });
     const me = await as(team.editor.token).get('/api/v1/auth/me');
-    expect(me.body.user.emailNotifications).toEqual({ reviews: true, comments: false });
+    expect(me.body.user.emailNotifications).toEqual({
+      reviews: true,
+      comments: false,
+      failures: true,
+    });
 
     const draft = await createDraft(team.editor.token, ws, { accounts: [pages[0]] });
     await comment(team.owner.token, draft.id, 'Looks good');

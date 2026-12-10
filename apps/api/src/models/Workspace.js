@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { WORKSPACE_PUBLISHING_MODES } from '@socialhub/shared';
+import { DEFAULT_LATE_POST_LIMIT_MINUTES, WORKSPACE_PUBLISHING_MODES } from '@socialhub/shared';
 import { jsonPlugin } from './plugins.js';
 
 /**
@@ -70,6 +70,11 @@ const workspaceSchema = new mongoose.Schema(
      * publish (memberCan in @socialhub/shared). Posts already scheduled are not affected.
      */
     approvalRequired: { type: Boolean, default: false },
+    /**
+     * A scheduled post that would go out more than this many minutes after its planned time
+     * is held back (TOO_LATE) and its author is told. null: always post it, however late.
+     */
+    latePostLimitMinutes: { type: Number, default: DEFAULT_LATE_POST_LIMIT_MINUTES },
   },
   { timestamps: true },
 );

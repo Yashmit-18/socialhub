@@ -16,13 +16,18 @@ const OPTIONS = [
     label: 'Comments',
     hint: 'When a teammate comments on a post you wrote, reviewed or commented on.',
   },
+  {
+    key: 'failures',
+    label: 'Failed posts',
+    hint: 'When a real post of yours could not be posted, or was held back because it would have been too late.',
+  },
 ];
 
 /** Which notification emails the person gets. The bell in the app shows everything anyway. */
 export function EmailNotificationsCard() {
   const { user, updateUser } = useAuth();
   const [saving, setSaving] = useState(null);
-  const prefs = { reviews: true, comments: true, ...user.emailNotifications };
+  const prefs = { reviews: true, comments: true, failures: true, ...user.emailNotifications };
 
   const change = async (key, on) => {
     setSaving(key);

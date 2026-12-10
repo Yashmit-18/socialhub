@@ -97,6 +97,7 @@ describe('Account settings', () => {
     const comments = await screen.findByRole('checkbox', { name: /^Comments/ });
     expect(comments).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /^Reviews/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^Failed posts/ })).toBeChecked();
     await userEvent.click(comments);
     await waitFor(() => expect(comments).not.toBeChecked());
     expect(

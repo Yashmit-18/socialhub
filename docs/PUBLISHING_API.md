@@ -719,6 +719,20 @@ get the warning `AUDIENCE_NOT_SENT`.
 not document which permission the location search needs; if it refuses a Page token, countries
 still work (they need no search).
 
+### Late posts (added 2026-12-10)
+
+A scheduled post that would go out more than `Workspace.latePostLimitMinutes` after its planned
+time is not sent. It fails with `TOO_LATE` (not retryable): the worker checks this just before
+`prepare`. This happens when the server was asleep or the queue was down at its time.
+
+- **Limits:** owners and admins choose 30, 60, 120 (the default), 360 or 1440 minutes, or `null`
+  for "always post it" (`PATCH /workspaces/:id`). The setting is on the Posting schedule page.
+- **Planned time:** the later of `scheduledAt` and `queuedAt`. A person's **Retry** sets
+  `queuedAt` to now, so a retried post goes out at once. Posts without a schedule are never
+  late.
+- **Telling the author:** the POST_FAILED notification carries the reason. For real posts, an
+  email goes out too (the new `failures` email preference, on by default).
+
 ## 8. Known limitations
 
 - **First comments are not posted.** They need Meta permissions SocialHub does not request.

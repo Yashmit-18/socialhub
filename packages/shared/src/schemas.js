@@ -254,6 +254,13 @@ export const brandKitSchema = z.strictObject({
   frame: z.boolean().default(false),
 });
 
+/**
+ * How late a scheduled post may still go out (minutes after its planned time). A post that
+ * would be later is held back and its author is told. `null`: always post it, however late.
+ */
+export const LATE_POST_LIMITS_MINUTES = Object.freeze([30, 60, 120, 360, 1440]);
+export const DEFAULT_LATE_POST_LIMIT_MINUTES = 120;
+
 export const updateWorkspaceSchema = z
   .strictObject({
     name: workspaceNameSchema.optional(),
@@ -263,6 +270,14 @@ export const updateWorkspaceSchema = z
     brandKit: brandKitSchema.optional(),
     /** Editors send drafts for review; owners and admins review and publish them. */
     approvalRequired: z.boolean().optional(),
+    latePostLimitMinutes: z
+      .number()
+      .int()
+      .refine((v) => LATE_POST_LIMITS_MINUTES.includes(v), {
+        error: 'Choose one of the offered times',
+      })
+      .nullable()
+      .optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { error: 'Provide at least one field to update' });
 
