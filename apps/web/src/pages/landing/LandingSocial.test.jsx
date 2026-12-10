@@ -1,16 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  FeedPhone,
-  GroupShareBoard,
-  HeroPostPair,
-  HeroSocial,
-  PostChipRow,
-  SyncHistory,
-} from './LandingSocial.jsx';
+import { FeedPhone, GroupShareBoard, SyncHistory } from './LandingSocial.jsx';
 import { ComposerDemo } from './LandingVisuals.jsx';
-import { FEED_POSTS, GROUP_TASKS, HERO_POSTS, POST_CHIPS } from './landingSamples.js';
+import { FEED_POSTS, GROUP_TASKS } from './landingSamples.js';
 import { usePauseOffscreen } from './useMotion.js';
 
 // jsdom has no IntersectionObserver, so every piece renders its finished content at once.
@@ -18,9 +11,6 @@ describe('landing social illustrations', () => {
   it('render hidden from assistive technology, each with its sample label', () => {
     const { container } = render(
       <>
-        <HeroSocial />
-        <HeroPostPair />
-        <PostChipRow />
         <SyncHistory />
         <GroupShareBoard />
         <FeedPhone />
@@ -29,22 +19,18 @@ describe('landing social illustrations', () => {
     for (const root of container.children) {
       expect(root).toHaveAttribute('aria-hidden', 'true');
     }
-    expect(screen.getAllByText('Sample post')).toHaveLength(2);
-    expect(screen.getAllByText('Sample posts')).toHaveLength(2);
+    expect(screen.getByText('Sample posts')).toBeInTheDocument();
     expect(screen.getByText('Sample data for illustration')).toBeInTheDocument();
     expect(screen.getByText('Sync history')).toBeInTheDocument();
     expect(screen.getByText('Meta temporarily unavailable')).toBeInTheDocument();
   });
 
-  it('never shows Instagram as published or scheduled', () => {
-    for (const { kind, status } of [...HERO_POSTS, ...POST_CHIPS]) {
-      if (kind === 'instagram') expect(['Preview', 'Draft']).toContain(status[1]);
-    }
+  it('never shows the feed previews as published', () => {
     expect(FEED_POSTS.every((post) => !post.status)).toBe(true);
 
-    render(<HeroPostPair />);
-    expect(screen.getByText('Published')).toBeInTheDocument();
-    expect(screen.getByText('Preview')).toBeInTheDocument();
+    render(<FeedPhone />);
+    expect(screen.getByText('Not published')).toBeInTheDocument();
+    expect(screen.queryByText('Published')).toBeNull();
   });
 
   it('shows group sharing as manual tasks that people mark as shared', () => {

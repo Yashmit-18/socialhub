@@ -134,8 +134,8 @@ function BunsArt() {
 function LatteArt() {
   return (
     <>
-      <circle cx="63" cy="49" r="31" fill="#312e81" opacity="0.22" />
-      <circle cx="60" cy="45" r="31" fill="#eef2ff" />
+      <circle cx="63" cy="49" r="31" fill="#1e293b" opacity="0.2" />
+      <circle cx="60" cy="45" r="31" fill="#f1f5f9" />
       <rect x="80" y="40.5" width="14" height="9" rx="4.5" fill="#ffffff" />
       <circle cx="60" cy="45" r="22" fill="#ffffff" />
       <circle cx="60" cy="45" r="18" fill="#a16207" />
@@ -161,8 +161,8 @@ function SunsetArt() {
 
 const PHOTOS = {
   buns: ['bg-gradient-to-br from-[#fed7aa] via-[#fdba74] to-[#ea580c]', BunsArt],
-  latte: ['bg-gradient-to-br from-[#ddd6fe] via-[#a5b4fc] to-[#6366f1]', LatteArt],
-  sunset: ['bg-gradient-to-b from-[#f9a8d4] via-[#fb923c] to-[#7c2d12]', SunsetArt],
+  latte: ['bg-gradient-to-br from-[#e2e8f0] via-[#b6c4d8] to-[#6f86a6]', LatteArt],
+  sunset: ['bg-gradient-to-b from-[#fde4bd] via-[#f0a45c] to-[#7c3a16]', SunsetArt],
 };
 
 /**
@@ -192,7 +192,7 @@ const POST_ACTIONS = {
 /** Text colour of the status sticker, by tone (full class names so Tailwind sees them). */
 const STATUS_INK = {
   mint: 'text-(--lp-mint)',
-  indigo: 'text-(--lp-indigo)',
+  blue: 'text-(--lp-blue)',
   slate: 'text-(--lp-slate)',
 };
 
@@ -230,7 +230,7 @@ export function PostCard({
           <PlatformBadge kind="facebook" className="h-6 w-6" />
         ) : (
           <span className="shrink-0 rounded-full bg-gradient-to-br from-[#feda75] via-[#d62976] to-[#4f5bd5] p-[1.5px]">
-            <Initials text="BB" className="h-[21px] w-[21px] bg-[#1a1530] text-[8px]" />
+            <Initials text="BB" className="h-[21px] w-[21px] bg-[#131923] text-[8px]" />
           </span>
         )}
         <div className="min-w-0 leading-tight">

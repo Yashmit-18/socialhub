@@ -13,32 +13,23 @@ const LINE = 'stroke-slate-200 dark:stroke-white/10';
 const DOT = 'fill-slate-100 stroke-slate-300 dark:fill-white/5 dark:stroke-white/15';
 const PERSON = 'stroke-slate-300 dark:stroke-white/15';
 
+const BRAND = {
+  soft: 'fill-brand-100 dark:fill-brand-500/20',
+  line: 'stroke-brand-400 dark:stroke-brand-300/70',
+  solid: 'fill-brand-500',
+};
+
 const ACCENTS = {
-  brand: {
-    soft: 'fill-brand-100 dark:fill-brand-500/20',
-    line: 'stroke-brand-400 dark:stroke-brand-300/70',
-    solid: 'fill-brand-500',
-  },
+  brand: BRAND,
   violet: {
     soft: 'fill-violet-100 dark:fill-violet-500/20',
     line: 'stroke-violet-400 dark:stroke-violet-300/70',
     solid: 'fill-violet-500',
   },
-  fuchsia: {
-    soft: 'fill-fuchsia-100 dark:fill-fuchsia-500/20',
-    line: 'stroke-fuchsia-400 dark:stroke-fuchsia-300/70',
-    solid: 'fill-fuchsia-500',
-  },
-  pink: {
-    soft: 'fill-pink-100 dark:fill-pink-500/20',
-    line: 'stroke-pink-400 dark:stroke-pink-300/70',
-    solid: 'fill-pink-500',
-  },
-  blue: {
-    soft: 'fill-blue-100 dark:fill-blue-500/20',
-    line: 'stroke-blue-400 dark:stroke-blue-300/70',
-    solid: 'fill-blue-500',
-  },
+  // Former section colours: drawn in the brand colour, like their soft chips (tones.js).
+  fuchsia: BRAND,
+  pink: BRAND,
+  blue: BRAND,
   sky: {
     soft: 'fill-sky-100 dark:fill-sky-500/20',
     line: 'stroke-sky-400 dark:stroke-sky-300/70',
@@ -380,9 +371,8 @@ export function BrokenLinkArt({ className }) {
     <Frame className={className}>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6366f1" />
-          <stop offset="0.55" stopColor="#a855f7" />
-          <stop offset="1" stopColor="#ec4899" />
+          <stop offset="0" stopColor="#3c7fed" />
+          <stop offset="1" stopColor="#1a4094" />
         </linearGradient>
       </defs>
       <path d="M62 43l36-16" stroke={gradient} strokeWidth="5" strokeLinecap="round" />

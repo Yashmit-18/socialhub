@@ -204,7 +204,7 @@ export function CommandPalette({ sections, workspace, isDark, onToggleTheme, onC
                   className={cn(
                     'relative flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors duration-150',
                     selected
-                      ? 'bg-gradient-to-r from-brand-500/10 via-violet-500/[0.07] to-transparent text-slate-900 dark:from-brand-400/15 dark:via-violet-400/10 dark:text-white'
+                      ? 'bg-brand-50 text-slate-900 dark:bg-brand-400/10 dark:text-white'
                       : 'text-slate-700 dark:text-slate-300',
                   )}
                 >

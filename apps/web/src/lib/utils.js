@@ -54,14 +54,16 @@ export function initials(name = '') {
   return (words[0][0] + (words.length > 1 ? words.at(-1)[0] : '')).toUpperCase();
 }
 
+// Same-hue, slightly deepening fills: people and workspaces stay easy to tell apart without
+// the avatars turning into a rainbow.
 const AVATAR_GRADIENTS = [
-  'from-indigo-500 to-violet-500',
-  'from-sky-500 to-indigo-500',
-  'from-emerald-500 to-teal-500',
-  'from-amber-500 to-orange-500',
-  'from-rose-500 to-pink-500',
-  'from-fuchsia-500 to-purple-500',
-  'from-cyan-500 to-blue-500',
+  'from-brand-500 to-brand-700',
+  'from-sky-600 to-sky-800',
+  'from-teal-600 to-teal-800',
+  'from-amber-500 to-amber-700',
+  'from-slate-500 to-slate-700',
+  'from-emerald-600 to-emerald-800',
+  'from-rose-500 to-rose-700',
 ];
 
 export function avatarGradient(seed = '') {

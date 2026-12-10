@@ -374,10 +374,10 @@ export function ReadinessPanel({
     !ready || quiet
       ? 'from-slate-400 to-slate-500'
       : errors > 0
-        ? 'from-rose-500 to-pink-600'
+        ? 'from-rose-500 to-rose-700'
         : warnings > 0
-          ? 'from-amber-500 to-orange-500'
-          : 'from-emerald-500 to-teal-600';
+          ? 'from-amber-500 to-amber-600'
+          : 'from-emerald-500 to-emerald-700';
 
   return (
     <Card aria-labelledby={titleId} className={cn('min-w-0', className)}>

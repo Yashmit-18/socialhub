@@ -29,29 +29,23 @@ import {
   WorkspaceSwitcher,
 } from './LandingVisuals.jsx';
 import { FeedPhone, GroupShareBoard, SyncHistory } from './LandingSocial.jsx';
-import { CountUp, Reveal, Words } from './motion.jsx';
-import {
-  useInView,
-  useMagnetic,
-  useOnScreen,
-  useReducedMotion,
-  useScrollProgress,
-} from './useMotion.js';
+import { CountUp, Reveal } from './motion.jsx';
+import { useInView, useOnScreen, useReducedMotion, useScrollProgress } from './useMotion.js';
 
 export const CONTAINER = 'mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8';
 
 const H2 =
-  'text-3xl font-semibold tracking-[-0.035em] text-balance text-(--lp-text) sm:text-5xl sm:leading-[1.06]';
+  'text-3xl leading-[1.15] font-semibold tracking-[-0.03em] text-balance text-(--lp-text) sm:text-4xl lg:text-[2.75rem] lg:leading-[1.1]';
 
 function SectionHeading({ id, kicker, title, body, className }) {
   return (
     <Reveal className={cn('mx-auto max-w-3xl text-center', className)}>
       <p className="lp-kicker">{kicker}</p>
-      <h2 id={id} className={cn(H2, 'mt-5')}>
-        <Words text={title} />
+      <h2 id={id} className={cn(H2, 'mt-3')}>
+        {title}
       </h2>
       {body && (
-        <p className="mt-5 text-base leading-relaxed text-pretty text-(--lp-muted) sm:text-lg">
+        <p className="mt-4 text-base leading-relaxed text-pretty text-(--lp-muted) sm:text-lg">
           {body}
         </p>
       )}
@@ -85,7 +79,7 @@ export function FeaturesSection() {
     <section
       id="features"
       aria-labelledby="features-title"
-      className="relative scroll-mt-24 py-24 sm:py-32"
+      className="relative scroll-mt-24 py-20 sm:py-28"
     >
       <div className={CONTAINER}>
         <SectionHeading
@@ -97,12 +91,12 @@ export function FeaturesSection() {
 
         <div className="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PAINS.map(({ pain, fix }, i) => (
-            <Reveal key={pain} delay={i * 90} className="lp-card lp-spot group p-5">
+            <Reveal key={pain} delay={i * 80} className="lp-card p-5">
               <p className="flex items-start gap-2 text-sm text-(--lp-faint)">
                 <X className="mt-0.5 h-4 w-4 shrink-0 text-(--lp-rose)" />
                 <span className="line-through decoration-rose-400/50">{pain}</span>
               </p>
-              <div className="my-4 h-px bg-gradient-to-r from-transparent via-(--lp-border-strong) to-transparent" />
+              <div className="my-4 h-px bg-(--lp-border)" />
               <p className="flex items-start gap-2 text-sm leading-relaxed text-(--lp-text)">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-(--lp-mint)" />
                 {fix}
@@ -120,13 +114,13 @@ export function FeaturesSection() {
                 delay={(i % 3) * 90}
                 variant="scale"
                 className={cn(
-                  'lp-card lp-spot lp-lift lp-border-anim flex flex-col p-6 sm:p-7',
+                  'lp-card lp-lift flex flex-col p-6 sm:p-7',
                   size === 'wide' && 'lg:col-span-2',
                   size === 'tall' && 'md:row-span-2',
                 )}
               >
                 <IconTile icon={icon} />
-                <h3 className="mt-5 text-lg font-semibold tracking-tight text-(--lp-text)">
+                <h3 className="mt-4 text-lg font-semibold tracking-tight text-(--lp-text)">
                   {title}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-(--lp-muted)">{body}</p>
@@ -158,20 +152,13 @@ export function StatsBand() {
   return (
     <section aria-label="SocialHub in numbers" className="relative py-10">
       <div className={CONTAINER}>
-        <Reveal
-          variant="blur"
-          className="lp-card lp-ink-card lp-on-ink relative grid grid-cols-2 divide-(--lp-border) overflow-hidden lg:grid-cols-4 lg:divide-x"
-        >
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-fuchsia-400/70 to-transparent"
-          />
+        <Reveal className="lp-card lp-ink-card lp-on-ink relative grid grid-cols-2 divide-(--lp-border) overflow-hidden lg:grid-cols-4 lg:divide-x">
           {STATS.map(({ value, suffix, label, note }) => (
             <div key={label} className="p-5 sm:p-8">
               <CountUp
                 value={value}
                 suffix={suffix}
-                className="lp-grad-text block text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl"
+                className="block text-4xl font-semibold tracking-tight text-(--lp-text) tabular-nums sm:text-[2.75rem]"
               />
               <p className="mt-3 text-sm font-medium text-(--lp-text)">{label}</p>
               <p className="mt-1 text-xs text-(--lp-faint)">{note}</p>
@@ -191,24 +178,12 @@ export function HowItWorksSection() {
   const listRef = useRef(null);
   const fillX = useRef(null);
   const fillY = useRef(null);
-  const headX = useRef(null);
-  const headY = useRef(null);
   const [reached, setReached] = useState(-1);
 
   // The connector fills as you scroll through the steps; each step lights up as it is reached.
   useScrollProgress(listRef, (p) => {
     if (fillX.current) fillX.current.style.transform = `scaleX(${p})`;
     if (fillY.current) fillY.current.style.transform = `scaleY(${p})`;
-    // The glowing head shows only while the line is filling.
-    const headOpacity = p > 0 && p < 1 ? '1' : '0';
-    if (headX.current) {
-      headX.current.style.left = `${p * 100}%`;
-      headX.current.style.opacity = headOpacity;
-    }
-    if (headY.current) {
-      headY.current.style.top = `${p * 100}%`;
-      headY.current.style.opacity = headOpacity;
-    }
     setReached(p <= 0 ? -1 : Math.floor(p * (STEPS.length - 1) + 0.001));
   });
 
@@ -216,9 +191,8 @@ export function HowItWorksSection() {
     <section
       id="how-it-works"
       aria-labelledby="how-title"
-      className="lp-band relative scroll-mt-24 py-24 sm:py-32"
+      className="lp-band relative scroll-mt-24 py-20 sm:py-28"
     >
-      <div aria-hidden="true" className="lp-section-glow top-20" />
       <div className={cn(CONTAINER, 'relative')}>
         <SectionHeading
           id="how-title"
@@ -228,43 +202,28 @@ export function HowItWorksSection() {
         />
 
         <ol ref={listRef} className="relative mt-16 grid gap-8 lg:grid-cols-4 lg:gap-5">
-          {/* Connector: a faint track, a scroll-linked gradient fill and a glowing head. */}
+          {/* Connector: a faint track with a scroll-linked fill. */}
           <div
             aria-hidden="true"
             className="absolute top-7 right-[12.5%] left-[12.5%] hidden h-px bg-(--lp-border-strong) lg:block"
           >
-            <span
-              ref={fillX}
-              className="lp-fill-x absolute inset-0 bg-gradient-to-r from-indigo-400 via-fuchsia-400 to-orange-300"
-            />
-            <span
-              ref={headX}
-              className="absolute top-1/2 left-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0 shadow-[0_0_14px_4px_rgba(236,72,153,0.7)] transition-opacity duration-300"
-            />
+            <span ref={fillX} className="lp-fill-x absolute inset-0 bg-(--lp-accent)" />
           </div>
           <div
             aria-hidden="true"
             className="absolute top-7 bottom-7 left-7 w-px bg-(--lp-border-strong) lg:hidden"
           >
-            <span
-              ref={fillY}
-              className="lp-fill-y absolute inset-0 bg-gradient-to-b from-indigo-400 via-fuchsia-400 to-orange-300"
-            />
-            <span
-              ref={headY}
-              className="absolute top-0 left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0 shadow-[0_0_14px_4px_rgba(236,72,153,0.7)] transition-opacity duration-300"
-            />
+            <span ref={fillY} className="lp-fill-y absolute inset-0 bg-(--lp-accent)" />
           </div>
 
           {STEPS.map(({ icon: Icon, title, body, soon }, i) => (
             <Reveal as="li" key={title} delay={i * 140} className="relative flex gap-5 lg:block">
               <span
                 data-on={i <= reached}
-                className="lp-step-node relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-(--lp-card-solid) ring-1 ring-(--lp-border-strong) lg:mx-auto"
+                className="lp-step-node relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-(--lp-card-solid) text-(--lp-text) shadow-(--lp-card-shadow) ring-1 ring-(--lp-border-strong) lg:mx-auto"
               >
-                <span className="lp-step-glow absolute inset-0 rounded-2xl bg-gradient-to-br from-indigo-500/35 to-fuchsia-500/25" />
-                <Icon className="relative h-6 w-6 text-(--lp-text)" />
-                <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-pink-500 to-orange-400 text-[11px] font-bold text-white shadow-lg">
+                <Icon className="h-6 w-6" />
+                <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#2263d7] text-[11px] font-semibold text-white ring-2 ring-(--lp-bg-2)">
                   {i + 1}
                 </span>
               </span>
@@ -272,7 +231,7 @@ export function HowItWorksSection() {
                 <h3 className="text-lg font-semibold text-(--lp-text)">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-(--lp-muted)">{body}</p>
                 {soon && (
-                  <p className="lp-tone lp-tone-pink mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs">
+                  <p className="lp-tone lp-tone-blue mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs">
                     <Sparkles className="h-3 w-3" /> {soon}
                   </p>
                 )}
@@ -333,7 +292,7 @@ export function TourSection() {
     <section
       id="tour"
       aria-labelledby="tour-title"
-      className="relative scroll-mt-24 py-24 sm:py-32"
+      className="relative scroll-mt-24 py-20 sm:py-28"
     >
       <div className={CONTAINER}>
         <SectionHeading
@@ -379,7 +338,7 @@ export function TourSection() {
                       <span
                         key={`progress-${active}`}
                         aria-hidden="true"
-                        className="lp-progress absolute bottom-0 left-0 h-0.5 w-full bg-gradient-to-r from-indigo-400 via-fuchsia-400 to-orange-300"
+                        className="lp-progress absolute bottom-0 left-0 h-0.5 w-full bg-(--lp-accent)"
                         style={{ animationDuration: `${TOUR_INTERVAL}ms` }}
                       />
                     )}
@@ -418,7 +377,7 @@ export function TourSection() {
                 ))}
               </ul>
               {page.note && (
-                <p className="lp-tone lp-tone-pink mt-6 rounded-xl p-3 text-sm">{page.note}</p>
+                <p className="lp-tone lp-tone-blue mt-6 rounded-xl p-3 text-sm">{page.note}</p>
               )}
             </div>
             <TourScreen id={page.id} path={page.path} />
@@ -438,9 +397,8 @@ export function ComposerSection() {
     <section
       id="composer"
       aria-labelledby="composer-title"
-      className="lp-band relative scroll-mt-24 py-24 sm:py-32"
+      className="lp-band relative scroll-mt-24 py-20 sm:py-28"
     >
-      <div aria-hidden="true" className="lp-section-glow top-32" />
       <div
         className={cn(
           CONTAINER,
@@ -449,7 +407,7 @@ export function ComposerSection() {
       >
         <Reveal variant="left">
           <p className="lp-kicker">Universal composer</p>
-          <h2 id="composer-title" className={cn(H2, 'mt-5')}>
+          <h2 id="composer-title" className={cn(H2, 'mt-3')}>
             Write once.
             <br />
             <span className="lp-grad-text">Fit every feed.</span>
@@ -464,8 +422,8 @@ export function ComposerSection() {
                 key={text}
                 className="flex items-start gap-3 text-sm leading-relaxed text-(--lp-text)"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-(--lp-surface) ring-1 ring-(--lp-border)">
-                  <Icon className="h-4 w-4 text-(--lp-fuchsia)" />
+                <span className="lp-icon-tile h-8 w-8 rounded-lg">
+                  <Icon className="h-4 w-4" />
                 </span>
                 <span className="pt-1.5">{text}</span>
               </li>
@@ -489,8 +447,8 @@ export function ComposerSection() {
 /* ------------------------------------------------------------------ */
 
 const ROLE_BADGES = [
-  'bg-gradient-to-r from-pink-500 to-orange-400 text-white',
-  'lp-tone lp-tone-indigo',
+  'bg-[#2263d7] text-white',
+  'lp-tone lp-tone-blue',
   'lp-tone lp-tone-mint',
   'lp-tone lp-tone-slate',
 ];
@@ -512,7 +470,7 @@ function RoleCell({ value }) {
       </span>
     );
   }
-  return <span className="text-xs whitespace-nowrap text-(--lp-indigo)">{value}</span>;
+  return <span className="text-xs whitespace-nowrap text-(--lp-blue)">{value}</span>;
 }
 
 export function RolesSection() {
@@ -520,7 +478,7 @@ export function RolesSection() {
     <section
       id="roles"
       aria-labelledby="roles-title"
-      className="relative scroll-mt-24 py-24 sm:py-32"
+      className="relative scroll-mt-24 py-20 sm:py-28"
     >
       <div className={CONTAINER}>
         <SectionHeading
@@ -542,7 +500,7 @@ export function RolesSection() {
                       className={cn(
                         'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs',
                         value === true && 'lp-tone lp-tone-mint',
-                        typeof value === 'string' && 'lp-tone lp-tone-indigo',
+                        typeof value === 'string' && 'lp-tone lp-tone-blue',
                         value === false &&
                           'text-(--lp-faint) line-through ring-1 ring-(--lp-border) ring-inset',
                       )}
@@ -613,9 +571,8 @@ export function SecuritySection() {
     <section
       id="security"
       aria-labelledby="security-title"
-      className="lp-band relative scroll-mt-24 py-24 sm:py-32"
+      className="lp-band relative scroll-mt-24 py-20 sm:py-28"
     >
-      <div aria-hidden="true" className="lp-section-glow top-24" />
       <div className={cn(CONTAINER, 'relative')}>
         <SectionHeading
           id="security-title"
@@ -623,18 +580,14 @@ export function SecuritySection() {
           title="Your clients trust you with their accounts. We take that seriously."
           body="SocialHub only talks to Meta through official APIs, keeps every token encrypted on the server and checks permissions on every request."
         />
-        <Reveal variant="blur" className="mt-14">
+        <Reveal className="mt-14">
           <TokenJourney />
         </Reveal>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {SECURITY.map(({ icon, title, body }, i) => (
-            <Reveal
-              key={title}
-              delay={(i % 3) * 90}
-              className="lp-card lp-spot lp-lift lp-border-anim p-6"
-            >
+            <Reveal key={title} delay={(i % 3) * 90} className="lp-card lp-lift p-6">
               <IconTile icon={icon} className="lp-icon-tile-mint" />
-              <h3 className="mt-5 font-semibold text-(--lp-text)">{title}</h3>
+              <h3 className="mt-4 font-semibold text-(--lp-text)">{title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-(--lp-muted)">{body}</p>
             </Reveal>
           ))}
@@ -671,7 +624,7 @@ export function MetaSection() {
     <section
       id="meta"
       aria-labelledby="meta-title"
-      className="relative scroll-mt-24 py-24 sm:py-32"
+      className="relative scroll-mt-24 py-20 sm:py-28"
     >
       <div className={CONTAINER}>
         <SectionHeading
@@ -687,12 +640,12 @@ export function MetaSection() {
               key={name}
               delay={i * 120}
               variant={i === 0 ? 'left' : 'right'}
-              className="lp-card lp-spot p-6 sm:p-7"
+              className="lp-card p-6 sm:p-7"
             >
               <div className="flex items-center gap-3">
                 <span
                   className={cn(
-                    'flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-lg',
+                    'flex h-11 w-11 items-center justify-center rounded-xl text-white',
                     badge,
                   )}
                 >
@@ -739,8 +692,8 @@ export function MetaSection() {
           </Reveal>
           <div className="grid gap-3 sm:grid-cols-2">
             {META_FACTS.map(({ title, body }, i) => (
-              <Reveal key={title} delay={i * 90} className="lp-card lp-spot p-5">
-                <p className="text-xs font-semibold tracking-wider text-(--lp-fuchsia) uppercase">
+              <Reveal key={title} delay={i * 90} className="lp-card p-5">
+                <p className="text-xs font-semibold tracking-wider text-(--lp-kicker) uppercase">
                   Good to know
                 </p>
                 <h3 className="mt-2 font-semibold text-(--lp-text)">{title}</h3>
@@ -759,10 +712,9 @@ export function MetaSection() {
 /* ------------------------------------------------------------------ */
 
 const ROADMAP_TONES = {
-  mint: { dot: 'bg-emerald-400', pill: 'lp-tone-mint', bar: 'from-emerald-400' },
-  indigo: { dot: 'bg-indigo-400', pill: 'lp-tone-indigo', bar: 'from-indigo-400' },
-  pink: { dot: 'bg-pink-400', pill: 'lp-tone-pink', bar: 'from-pink-400' },
-  amber: { dot: 'bg-amber-400', pill: 'lp-tone-amber', bar: 'from-amber-400' },
+  mint: { dot: 'bg-emerald-500', pill: 'lp-tone-mint', bar: 'bg-emerald-500' },
+  blue: { dot: 'bg-[#3c7fed]', pill: 'lp-tone-blue', bar: 'bg-[#3c7fed]' },
+  amber: { dot: 'bg-amber-500', pill: 'lp-tone-amber', bar: 'bg-amber-500' },
 };
 
 export function RoadmapSection() {
@@ -770,7 +722,7 @@ export function RoadmapSection() {
     <section
       id="roadmap"
       aria-labelledby="roadmap-title"
-      className="lp-band relative scroll-mt-24 py-24 sm:py-32"
+      className="lp-band relative scroll-mt-24 py-20 sm:py-28"
     >
       <div className={CONTAINER}>
         <SectionHeading
@@ -784,14 +736,11 @@ export function RoadmapSection() {
             <Reveal
               key={title}
               delay={i * 100}
-              className="lp-card lp-spot lp-lift flex flex-col overflow-hidden p-6"
+              className="lp-card flex flex-col overflow-hidden p-6"
             >
               <span
                 aria-hidden="true"
-                className={cn(
-                  'absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r to-transparent',
-                  ROADMAP_TONES[tone].bar,
-                )}
+                className={cn('absolute inset-x-0 top-0 h-0.5', ROADMAP_TONES[tone].bar)}
               />
               <span
                 className={cn(
@@ -799,20 +748,10 @@ export function RoadmapSection() {
                   ROADMAP_TONES[tone].pill,
                 )}
               >
-                <span className="relative flex h-2 w-2">
-                  {tone !== 'mint' && (
-                    <span
-                      className={cn(
-                        'lp-ping absolute inset-0 rounded-full',
-                        ROADMAP_TONES[tone].dot,
-                      )}
-                    />
-                  )}
-                  <span className={cn('relative h-2 w-2 rounded-full', ROADMAP_TONES[tone].dot)} />
-                </span>
+                <span className={cn('h-2 w-2 rounded-full', ROADMAP_TONES[tone].dot)} />
                 {status}
               </span>
-              <h3 className="mt-5 font-semibold text-(--lp-text)">{title}</h3>
+              <h3 className="mt-4 font-semibold text-(--lp-text)">{title}</h3>
               <ul className="mt-3 space-y-2">
                 {items.map((item) => (
                   <li key={item} className="flex gap-2 text-sm text-(--lp-muted)">
@@ -838,7 +777,7 @@ export function RoadmapSection() {
 
 export function FaqSection() {
   return (
-    <section id="faq" aria-labelledby="faq-title" className="relative scroll-mt-24 py-24 sm:py-32">
+    <section id="faq" aria-labelledby="faq-title" className="relative scroll-mt-24 py-20 sm:py-28">
       <div className={CONTAINER}>
         <SectionHeading id="faq-title" kicker="FAQ" title="Questions, answered" />
         <div className="mx-auto mt-12 max-w-3xl space-y-3">
@@ -866,37 +805,33 @@ export function FaqSection() {
 /* ------------------------------------------------------------------ */
 
 export function CtaSection({ signedIn }) {
-  const magnetic = useMagnetic();
   return (
-    <section aria-labelledby="cta-title" className="relative py-24 sm:py-32">
+    <section aria-labelledby="cta-title" className="relative pb-20 sm:pb-28">
       <div className={CONTAINER}>
         <Reveal
           variant="scale"
-          className="lp-island lp-border-anim is-always relative overflow-hidden rounded-[2rem] border border-(--lp-border) px-6 pt-16 sm:px-14 sm:pt-20 lg:pb-20"
+          className="lp-card lp-ink-card lp-on-ink relative overflow-hidden rounded-[1.25rem] px-6 pt-14 sm:px-12 sm:pt-16 lg:pb-16"
         >
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(99,102,241,0.4),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(236,72,153,0.32),transparent_55%)]" />
-          <div className="lp-grid opacity-70" aria-hidden="true" />
+          <div className="lp-grid" aria-hidden="true" />
           {/* From lg the text leaves room for the phone on the right. */}
-          <div className="relative max-w-2xl lg:max-w-[min(42rem,calc(100%-19rem))]">
+          <div className="relative max-w-2xl lg:max-w-[min(40rem,calc(100%-19rem))]">
             <h2 id="cta-title" className={H2}>
               Give every client a calm, <span className="lp-grad-text">organised home.</span>
             </h2>
-            <p className="mt-5 text-base leading-relaxed text-(--lp-muted) sm:text-lg">
+            <p className="mt-4 text-base leading-relaxed text-(--lp-muted) sm:text-lg">
               Create a workspace, connect your first Facebook Page or Instagram account and invite
               your team in a few minutes.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <span ref={magnetic} className="lp-magnetic">
-                {signedIn ? (
-                  <Link to="/" className="lp-btn-primary w-full sm:w-auto">
-                    Open your dashboard <ArrowRight className="lp-arrow h-4 w-4" />
-                  </Link>
-                ) : (
-                  <Link to="/register" className="lp-btn-primary w-full sm:w-auto">
-                    Create your workspace <ArrowRight className="lp-arrow h-4 w-4" />
-                  </Link>
-                )}
-              </span>
+              {signedIn ? (
+                <Link to="/" className="lp-btn-primary w-full sm:w-auto">
+                  Open your dashboard <ArrowRight className="lp-arrow h-4 w-4" />
+                </Link>
+              ) : (
+                <Link to="/register" className="lp-btn-primary w-full sm:w-auto">
+                  Create your workspace <ArrowRight className="lp-arrow h-4 w-4" />
+                </Link>
+              )}
               {!signedIn && (
                 <Link to="/login" className="lp-btn-ghost">
                   Sign in
@@ -905,7 +840,7 @@ export function CtaSection({ signedIn }) {
             </div>
           </div>
           {/* The phone rises from the card's bottom edge: in flow on phones, beside the text from lg. */}
-          <FeedPhone className="relative mt-12 h-80 sm:h-96 lg:absolute lg:top-8 lg:right-12 lg:bottom-0 lg:mt-0 lg:h-auto xl:right-24" />
+          <FeedPhone className="relative mt-12 h-80 sm:h-96 lg:absolute lg:top-8 lg:right-12 lg:bottom-0 lg:mt-0 lg:h-auto xl:right-20" />
         </Reveal>
       </div>
     </section>

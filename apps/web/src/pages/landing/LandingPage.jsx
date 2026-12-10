@@ -9,6 +9,7 @@ import {
   ArrowUp,
   Briefcase,
   Building2,
+  Check,
   Lock,
   Menu,
   Moon,
@@ -25,7 +26,7 @@ import { Logo } from '../../components/ui/Brand.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { cn } from '../../lib/utils.js';
 import { LEGAL_LINKS } from '../legal/legalLinks.js';
-import { MARQUEE_ITEMS, NAV_LINKS } from './landingContent.js';
+import { HIGHLIGHTS, NAV_LINKS } from './landingContent.js';
 import {
   CONTAINER,
   ComposerSection,
@@ -40,18 +41,9 @@ import {
   StatsBand,
   TourSection,
 } from './LandingSections.jsx';
-import { SampleNote } from './LandingKit.jsx';
-import { HeroPostPair, HeroSocial, PostChipRow } from './LandingSocial.jsx';
 import { HeroDashboard } from './LandingVisuals.jsx';
-import { Reveal, Words } from './motion.jsx';
 import { useLandingTheme } from './useLandingTheme.js';
-import {
-  prefersReducedMotion,
-  useActiveSection,
-  useMagnetic,
-  usePauseOffscreen,
-  usePointerParallax,
-} from './useMotion.js';
+import { prefersReducedMotion, useActiveSection, usePauseOffscreen } from './useMotion.js';
 
 const PAGE_TITLE = 'SocialHub · Facebook Page management for creators and agencies';
 const SECTION_IDS = NAV_LINKS.map(({ href }) => href.slice(1));
@@ -63,15 +55,6 @@ function scrollToSection(event, href) {
   event.preventDefault();
   target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   target.focus?.({ preventScroll: true });
-}
-
-/** Moves the pointer spotlight of the `.lp-spot` card under the cursor. */
-function trackSpotlight(event) {
-  const card = event.target.closest?.('.lp-spot');
-  if (!card) return;
-  const rect = card.getBoundingClientRect();
-  card.style.setProperty('--mx', `${event.clientX - rect.left}px`);
-  card.style.setProperty('--my', `${event.clientY - rect.top}px`);
 }
 
 /**
@@ -123,17 +106,11 @@ function ThemeSwitch({ isDark, onToggle }) {
       onClick={onToggle}
       className="lp-theme-switch"
     >
-      <Sun aria-hidden="true" className="lp-theme-switch-mark left-2" />
-      <Moon aria-hidden="true" className="lp-theme-switch-mark right-2" />
-      <span aria-hidden="true" className="lp-theme-switch-star top-2 left-3" />
-      <span
-        aria-hidden="true"
-        className="lp-theme-switch-star top-5 left-5"
-        style={{ animationDelay: '0.8s' }}
-      />
+      <Sun aria-hidden="true" className="lp-theme-switch-mark left-[0.45rem]" />
+      <Moon aria-hidden="true" className="lp-theme-switch-mark right-[0.45rem]" />
       <span aria-hidden="true" className="lp-theme-switch-thumb">
-        <Sun className="lp-ts-sun" strokeWidth={2.4} />
-        <Moon className="lp-ts-moon" strokeWidth={2.4} />
+        <Sun className="lp-ts-sun" strokeWidth={2.25} />
+        <Moon className="lp-ts-moon" strokeWidth={2.25} />
       </span>
     </button>
   );
@@ -177,15 +154,15 @@ function Header({ signedIn, scrolled, barRef, isDark, onToggleTheme }) {
     setOpen(false);
     scrollToSection(event, href);
   };
-  // At the top of the page the header sits on the hero's deep indigo band, so it uses the dark
-  // tokens; once condensed it is a frosted pill in the page's own theme.
+  // At the top of the page the header sits on the hero's navy band, so it uses the dark tokens;
+  // once the page scrolls it becomes a frosted bar in the page's own theme.
   const condensed = scrolled || open;
 
   return (
     <header className="fixed inset-x-0 top-0 z-50">
       <div ref={barRef} aria-hidden="true" className="lp-scrollbar" />
       <div className={cn('lp-header', condensed ? 'is-condensed' : 'lp-on-ink')}>
-        <div className="lp-header-row flex items-center justify-between gap-3 px-4 sm:px-5">
+        <div className="lp-header-row mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link to={signedIn ? '/welcome' : '/'} aria-label="SocialHub home" className="shrink-0">
             <Logo light={!condensed} />
           </Link>
@@ -200,7 +177,7 @@ function Header({ signedIn, scrolled, barRef, isDark, onToggleTheme }) {
                     onClick={(event) => onNav(event, href)}
                     aria-current={active === href.slice(1) ? 'true' : undefined}
                     className={cn(
-                      'block rounded-full px-3.5 py-2 text-sm transition-colors',
+                      'block rounded-lg px-3 py-1.5 text-sm transition-colors',
                       active === href.slice(1)
                         ? 'text-(--lp-text)'
                         : 'text-(--lp-muted) hover:text-(--lp-text)',
@@ -223,7 +200,7 @@ function Header({ signedIn, scrolled, barRef, isDark, onToggleTheme }) {
               <>
                 <Link
                   to="/login"
-                  className="hidden rounded-full px-3.5 py-2 text-sm text-(--lp-muted) transition-colors hover:text-(--lp-text) sm:inline-flex"
+                  className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-(--lp-muted) transition-colors hover:text-(--lp-text) sm:inline-flex"
                 >
                   Sign in
                 </Link>
@@ -234,7 +211,7 @@ function Header({ signedIn, scrolled, barRef, isDark, onToggleTheme }) {
             )}
             <button
               type="button"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-(--lp-text) ring-1 ring-(--lp-border-strong) transition-colors hover:bg-(--lp-hover) lg:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-(--lp-text) ring-1 ring-(--lp-border-strong) transition-colors hover:bg-(--lp-hover) lg:hidden"
               aria-expanded={open}
               aria-controls="lp-mobile-nav"
               aria-label={open ? 'Close menu' : 'Open menu'}
@@ -251,13 +228,13 @@ function Header({ signedIn, scrolled, barRef, isDark, onToggleTheme }) {
             aria-label="Landing page"
             className="lp-mobile-nav border-t border-(--lp-border) lg:hidden"
           >
-            <ul className="grid gap-1 p-3">
+            <ul className="mx-auto grid max-w-7xl gap-1 p-3">
               {NAV_LINKS.map(({ href, label }, i) => (
                 <li key={href} style={{ '--i': i }}>
                   <a
                     href={href}
                     onClick={(event) => onNav(event, href)}
-                    className="flex items-center justify-between rounded-xl px-3 py-3 text-base text-(--lp-text) hover:bg-(--lp-hover)"
+                    className="flex items-center justify-between rounded-lg px-3 py-3 text-base text-(--lp-text) hover:bg-(--lp-hover)"
                   >
                     {label}
                     <ArrowRight className="h-4 w-4 text-(--lp-faint)" />
@@ -302,69 +279,42 @@ const AUDIENCES = [
 ];
 
 function Hero({ signedIn }) {
-  const areaRef = useRef(null);
-  const stageRef = useRef(null);
-  const magnetic = useMagnetic();
-  usePointerParallax(areaRef, stageRef);
-
   return (
-    <section
-      ref={areaRef}
-      aria-labelledby="hero-title"
-      className="relative pt-32 pb-16 sm:pt-44 sm:pb-24"
-    >
+    <section aria-labelledby="hero-title" className="relative pt-32 pb-6 sm:pt-40 sm:pb-10">
       <div className="lp-hero-ink" aria-hidden="true" />
-      <HeroSocial />
 
       <div className={cn(CONTAINER, 'relative text-center')}>
-        <div className="lp-hero-copy lp-on-ink">
-          <p className="lp-eyebrow lp-rise">
+        <div className="lp-on-ink lp-rise">
+          <p className="lp-eyebrow">
             <span className="lp-eyebrow-badge">New</span>
             Approvals, comments and team notifications
           </p>
 
           <h1
             id="hero-title"
-            className="mx-auto mt-7 max-w-6xl text-[2.6rem] leading-[1.03] font-semibold tracking-[-0.045em] text-balance text-(--lp-text) sm:text-6xl lg:text-[5.25rem]"
+            className="mx-auto mt-6 max-w-4xl text-[2.5rem] leading-[1.08] font-semibold tracking-[-0.035em] text-balance text-(--lp-text) sm:text-5xl lg:text-[4rem]"
           >
-            <span className="block">
-              <Words text="Every client’s" mode="enter" delay={150} step={70} />
-            </span>
-            <span className="block">
-              <Words text="Facebook Pages." mode="enter" delay={290} step={70} />
-            </span>
-            <span className="block">
-              <span className="lp-wipe" style={{ '--lp-delay': '700ms' }}>
-                <span className="lp-grad-text">One calm workspace.</span>
-              </span>
-            </span>
+            <span className="block">Every client’s Facebook Pages.</span>{' '}
+            <span className="lp-grad-text block">One calm workspace.</span>
           </h1>
 
-          <p
-            className="lp-rise mx-auto mt-6 max-w-2xl text-base leading-relaxed text-pretty text-(--lp-muted) sm:text-lg"
-            style={{ '--lp-delay': '950ms' }}
-          >
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-pretty text-(--lp-muted) sm:text-lg">
             SocialHub connects your Facebook Pages through Meta’s official login, keeps every
             connection healthy, gives each teammate exactly the access they need, and lets your team
             write, review, schedule and publish posts without ever sharing a password. Instagram
             support is built and in testing with Meta.
           </p>
 
-          <div
-            className="lp-rise mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row"
-            style={{ '--lp-delay': '1100ms' }}
-          >
-            <span ref={magnetic} className="lp-magnetic w-full sm:w-auto">
-              {signedIn ? (
-                <Link to="/" className="lp-btn-primary lp-shine-auto w-full sm:w-auto">
-                  Open your dashboard <ArrowRight className="lp-arrow h-4 w-4" />
-                </Link>
-              ) : (
-                <Link to="/register" className="lp-btn-primary lp-shine-auto w-full sm:w-auto">
-                  Create your workspace <ArrowRight className="lp-arrow h-4 w-4" />
-                </Link>
-              )}
-            </span>
+          <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            {signedIn ? (
+              <Link to="/" className="lp-btn-primary w-full sm:w-auto">
+                Open your dashboard <ArrowRight className="lp-arrow h-4 w-4" />
+              </Link>
+            ) : (
+              <Link to="/register" className="lp-btn-primary w-full sm:w-auto">
+                Create your workspace <ArrowRight className="lp-arrow h-4 w-4" />
+              </Link>
+            )}
             <a
               href="#how-it-works"
               onClick={(event) => scrollToSection(event, '#how-it-works')}
@@ -374,79 +324,55 @@ function Hero({ signedIn }) {
             </a>
           </div>
 
-          <ul
-            className="lp-rise mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-(--lp-muted)"
-            style={{ '--lp-delay': '1250ms' }}
-          >
+          <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-(--lp-muted)">
             {TRUST.map(({ icon: Icon, label }) => (
               <li key={label} className="inline-flex items-center gap-2">
-                <Icon className="h-4 w-4 text-(--lp-mint)" />
+                <Icon className="h-4 w-4 text-(--lp-kicker)" />
                 {label}
               </li>
             ))}
           </ul>
         </div>
 
-        <HeroPostPair className="mt-12 sm:mt-14" />
-
-        <div className="lp-scroll-tilt mt-16 sm:mt-20">
-          <div ref={stageRef} className="lp-stage">
-            <HeroDashboard />
-          </div>
+        <div className="lp-rise mt-14 sm:mt-16" style={{ '--lp-delay': '150ms' }}>
+          <HeroDashboard />
         </div>
       </div>
     </section>
   );
 }
 
-function MarqueeRow({ items }) {
+/** Who it is for, then what it does at a glance: plain lists, no motion. */
+function Highlights() {
   return (
-    <div className="lp-marquee-track">
-      {[0, 1].map((copy) => (
-        <div key={copy} className="flex shrink-0 gap-3 pr-3">
-          {items.map((item) => (
-            <span
-              key={item}
-              className="inline-flex items-center gap-2 rounded-full border border-(--lp-border) bg-(--lp-surface) px-4 py-2 text-sm whitespace-nowrap text-(--lp-muted)"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-indigo-400 to-pink-400" />
-              {item}
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function AudienceAndMarquee() {
-  return (
-    <section aria-label="Who SocialHub is for" className="relative py-12">
+    <section aria-label="Who SocialHub is for" className="relative py-14 sm:py-16">
       <div className={cn(CONTAINER, 'text-center')}>
         <p className="text-sm text-(--lp-faint)">
           Made for everyone who looks after social accounts
         </p>
-        <ul className="mt-5 flex flex-wrap justify-center gap-2.5">
-          {AUDIENCES.map(({ icon: Icon, label }, i) => (
-            <Reveal
-              as="li"
+        <ul className="mt-5 flex flex-wrap justify-center gap-x-8 gap-y-3">
+          {AUDIENCES.map(({ icon: Icon, label }) => (
+            <li
               key={label}
-              delay={i * 80}
-              variant="scale"
-              className="inline-flex items-center gap-2 rounded-full border border-(--lp-border) bg-(--lp-card-solid) px-4 py-2 text-sm text-(--lp-text) shadow-(--lp-card-shadow)"
+              className="inline-flex items-center gap-2 text-sm font-medium text-(--lp-text)"
             >
-              <Icon className="h-4 w-4 text-(--lp-fuchsia)" />
+              <Icon className="h-4 w-4 text-(--lp-faint)" />
               {label}
-            </Reveal>
+            </li>
+          ))}
+        </ul>
+        <ul
+          aria-label="Highlights"
+          className="mx-auto mt-10 grid max-w-5xl gap-x-8 gap-y-3 border-t border-(--lp-border) pt-8 text-left sm:grid-cols-2 lg:grid-cols-4"
+        >
+          {HIGHLIGHTS.map((item) => (
+            <li key={item} className="flex items-start gap-2.5 text-sm text-(--lp-muted)">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-(--lp-accent)" strokeWidth={2.5} />
+              {item}
+            </li>
           ))}
         </ul>
       </div>
-      <div className="lp-marquee mt-10 space-y-3 overflow-hidden" aria-hidden="true">
-        <MarqueeRow items={MARQUEE_ITEMS} />
-        <PostChipRow />
-        <SampleNote className="text-center">Sample posts</SampleNote>
-      </div>
-      <p className="sr-only">Highlights: {MARQUEE_ITEMS.join(', ')}.</p>
     </section>
   );
 }
@@ -469,20 +395,13 @@ function BackToTop({ show, ringRef }) {
         className="absolute inset-0 h-full w-full -rotate-90"
         aria-hidden="true"
       >
-        <defs>
-          <linearGradient id="lp-top-ring" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#818cf8" />
-            <stop offset="0.55" stopColor="#e879f9" />
-            <stop offset="1" stopColor="#fb923c" />
-          </linearGradient>
-        </defs>
         <circle
           ref={ringRef}
           cx="24"
           cy="24"
           r="22.5"
           fill="none"
-          stroke="url(#lp-top-ring)"
+          stroke="#3c7fed"
           strokeWidth="2"
           strokeLinecap="round"
           pathLength="1"
@@ -490,7 +409,7 @@ function BackToTop({ show, ringRef }) {
           strokeDashoffset="1"
         />
       </svg>
-      <ArrowUp className="lp-arrow-up h-4 w-4" />
+      <ArrowUp className="h-4 w-4" />
     </button>
   );
 }
@@ -500,12 +419,12 @@ const footerLink = 'text-(--lp-muted) transition-colors hover:text-(--lp-text)';
 function Footer({ signedIn }) {
   const year = new Date().getFullYear();
   return (
-    <footer className="lp-on-ink lp-footer-ink relative overflow-hidden border-t border-(--lp-border) pt-16">
+    <footer className="lp-on-ink lp-footer-ink relative border-t border-(--lp-border) pt-16 pb-10">
       <div className={CONTAINER}>
         <div className="grid gap-10 sm:grid-cols-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="sm:col-span-3 md:col-span-1">
             <Logo light />
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-(--lp-muted)">
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-(--lp-muted)">
               The team workspace for Facebook Pages and Instagram professional accounts, built for
               creators, social media managers and agencies.
             </p>
@@ -570,7 +489,7 @@ function Footer({ signedIn }) {
             </ul>
           </nav>
         </div>
-        <div className="mt-14 flex flex-col gap-3 border-t border-(--lp-border) pt-6 text-xs text-(--lp-faint) sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12 flex flex-col gap-3 border-t border-(--lp-border) pt-6 text-xs text-(--lp-faint) sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} SocialHub. All rights reserved.</p>
           <p className="max-w-xl sm:text-right">
             Facebook and Instagram are trademarks of Meta Platforms, Inc. SocialHub uses Meta’s
@@ -578,9 +497,6 @@ function Footer({ signedIn }) {
           </p>
         </div>
       </div>
-      <p aria-hidden="true" className="lp-wordmark mt-8 text-center whitespace-nowrap">
-        SocialHub
-      </p>
     </footer>
   );
 }
@@ -603,8 +519,7 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div className="lp-root font-sans" onPointerMove={trackSpotlight}>
-      <div className="lp-noise" aria-hidden="true" />
+    <div className="lp-root font-sans">
       <a
         href="#main"
         onClick={(event) => scrollToSection(event, '#main')}
@@ -621,7 +536,7 @@ export default function LandingPage() {
       />
       <main ref={mainRef} id="main" tabIndex={-1} className="outline-none">
         <Hero signedIn={signedIn} />
-        <AudienceAndMarquee />
+        <Highlights />
         <FeaturesSection />
         <StatsBand />
         <HowItWorksSection />

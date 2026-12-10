@@ -180,7 +180,7 @@ export function describeActivity(entry) {
     case ACTIVITY_ACTIONS.WORKSPACE_OWNERSHIP_TRANSFERRED:
       return {
         icon: ArrowRightLeft,
-        tone: 'violet',
+        tone: 'brand',
         actor,
         text: `transferred ownership to ${target}`,
       };

@@ -190,7 +190,7 @@ function SidebarContent({ workspace, can, sections, area, onNavigate }) {
         <div
           ref={pillRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 right-3 left-3 rounded-lg bg-gradient-to-r from-brand-400/30 via-violet-400/15 to-transparent opacity-0 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07)] before:absolute before:top-1/2 before:left-0 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-gradient-to-b before:from-brand-300 before:to-pink-400 data-[ready]:transition-[transform,height,opacity] data-[ready]:duration-300 data-[ready]:ease-out-expo"
+          className="pointer-events-none absolute top-0 right-3 left-3 rounded-lg bg-white/[0.08] opacity-0 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)] before:absolute before:top-1/2 before:left-0 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-brand-400 data-[ready]:transition-[transform,height,opacity] data-[ready]:duration-300 data-[ready]:ease-out-expo"
         />
         {sections.map((section) => (
           <div key={section.id} className={cn(section.label && 'mt-6')}>
@@ -230,7 +230,7 @@ function SidebarContent({ workspace, can, sections, area, onNavigate }) {
                           />
                           <span className="flex-1">{label}</span>
                           {count > 0 && (
-                            <span className="rounded-full bg-pink-600 px-1.5 py-px text-[11px] font-semibold text-white tabular-nums">
+                            <span className="rounded-full bg-brand-500 px-1.5 py-px text-[11px] font-semibold text-white tabular-nums">
                               {count > 99 ? '99+' : count}
                               <span className="sr-only"> to share</span>
                             </span>
@@ -403,8 +403,6 @@ export function AppShell({ children, workspace: workspaceOverride, area = null }
       )}
 
       <div className="relative lg:pl-60">
-        {/* A soft wash of the brand colours behind the top of every page. */}
-        <div className="page-wash" aria-hidden="true" />
         <header
           className={cn(
             'sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 transition-[border-color,background-color] duration-200 sm:gap-3 sm:px-6 lg:px-8',
@@ -424,7 +422,7 @@ export function AppShell({ children, workspace: workspaceOverride, area = null }
           </Button>
 
           {area && (
-            <span className="shrink-0 rounded-full bg-fuchsia-50 px-2.5 py-0.5 text-xs font-semibold text-fuchsia-700 ring-1 ring-fuchsia-200 ring-inset md:hidden dark:bg-fuchsia-500/10 dark:text-fuchsia-300 dark:ring-fuchsia-400/20">
+            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 ring-inset md:hidden dark:bg-white/[0.06] dark:text-slate-200 dark:ring-white/10">
               {area.label}
             </span>
           )}

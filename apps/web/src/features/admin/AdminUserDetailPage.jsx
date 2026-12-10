@@ -76,7 +76,7 @@ function AccountCard({ user, impact, className }) {
               value: (
                 <span className="flex flex-wrap gap-1.5">
                   <StateBadge state={userStatusBadge(user.status)} />
-                  {user.platformRole && <Badge tone="violet">Platform admin</Badge>}
+                  {user.platformRole && <Badge tone="brand">Platform admin</Badge>}
                 </span>
               ),
             },
@@ -296,7 +296,7 @@ export default function AdminUserDetailPage() {
           <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             <span className="break-all">{user.email}</span>
             <StateBadge state={userStatusBadge(user.status)} />
-            {user.platformRole && <Badge tone="violet">Platform admin</Badge>}
+            {user.platformRole && <Badge tone="brand">Platform admin</Badge>}
           </span>
         }
         actions={

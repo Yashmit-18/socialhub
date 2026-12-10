@@ -388,7 +388,7 @@ const AUDIT = {
   },
   [PLATFORM_AUDIT_ACTIONS.ADMIN_GRANTED]: {
     icon: ShieldCheck,
-    tone: 'violet',
+    tone: 'brand',
     before: 'gave',
     after: 'platform admin access',
     detail: () => null,

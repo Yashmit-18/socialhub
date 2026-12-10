@@ -180,7 +180,7 @@ export function TextOnPictureButton({ items, media, onAddFiles, className }) {
   const photos = items.filter((item) => item.kind === MEDIA_KINDS.IMAGE && item.previewUrl);
   if (!onAddFiles || photos.length === 0) return null;
   const brand = (workspace.brandKit?.colors ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
-  const colors = [...new Set([...brand, '#4f46e5', '#111827', '#ffffff', '#dc2626'])];
+  const colors = [...new Set([...brand, '#2263d7', '#111827', '#ffffff', '#dc2626'])];
 
   const done = (oldId, file) => {
     media.removeMedia(oldId);

@@ -243,7 +243,7 @@ export function MediaDropzone({
                 'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200',
                 blocked
                   ? 'bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500'
-                  : 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-slate-900/10',
+                  : 'bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md shadow-slate-900/10',
                 active && 'scale-110',
               )}
             >
@@ -276,7 +276,7 @@ export function MediaDropzone({
                 'mb-3 flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-200',
                 blocked
                   ? 'bg-slate-200 text-slate-400 dark:bg-white/5 dark:text-slate-500'
-                  : 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md ring-1 shadow-slate-900/10 ring-white/20 ring-inset',
+                  : 'bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md ring-1 shadow-slate-900/10 ring-white/20 ring-inset',
                 active && '-rotate-3 scale-110',
               )}
             >

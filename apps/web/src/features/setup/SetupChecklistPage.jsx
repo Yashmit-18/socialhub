@@ -116,8 +116,8 @@ export default function SetupChecklistPage() {
               className={cn(
                 'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white',
                 open === 0
-                  ? 'bg-gradient-to-br from-emerald-500 to-teal-600'
-                  : 'bg-gradient-to-br from-amber-400 to-rose-500',
+                  ? 'bg-gradient-to-br from-emerald-500 to-emerald-700'
+                  : 'bg-gradient-to-br from-amber-400 to-amber-600',
               )}
             >
               {open === 0 ? (

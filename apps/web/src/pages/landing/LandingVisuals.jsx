@@ -29,7 +29,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LogoMark } from '../../components/ui/Brand.jsx';
 import { cn } from '../../lib/utils.js';
 import {
@@ -58,9 +58,9 @@ function WindowChrome({ path }) {
   return (
     <div className="flex items-center gap-3 border-b border-(--lp-border) bg-(--lp-surface) px-4 py-3">
       <div className="flex gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]/85" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]/85" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]/85" />
+        <span className="h-2.5 w-2.5 rounded-full bg-(--lp-border-strong)" />
+        <span className="h-2.5 w-2.5 rounded-full bg-(--lp-border-strong)" />
+        <span className="h-2.5 w-2.5 rounded-full bg-(--lp-border-strong)" />
       </div>
       <div className="mx-auto flex min-w-0 items-center gap-2 rounded-full bg-(--lp-surface-2) px-3 py-1 text-[11px] text-(--lp-faint)">
         <Lock className="h-3 w-3 shrink-0" />
@@ -75,7 +75,7 @@ function MiniSidebar({ active }) {
   return (
     <aside className="hidden w-48 shrink-0 border-r border-(--lp-border) p-3 md:block">
       <div className="mb-4 flex items-center gap-2 rounded-xl bg-(--lp-surface) p-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-pink-500 to-orange-400 text-[11px] font-bold text-white">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2263d7] text-[11px] font-bold text-white">
           BS
         </span>
         <div className="min-w-0">
@@ -90,7 +90,7 @@ function MiniSidebar({ active }) {
             className={cn(
               'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs',
               id === active
-                ? 'bg-gradient-to-r from-indigo-500/20 to-fuchsia-500/10 text-(--lp-text) ring-1 ring-(--lp-border)'
+                ? 'bg-(--lp-blue-bg) font-medium text-(--lp-blue)'
                 : 'text-(--lp-muted)',
             )}
           >
@@ -111,7 +111,7 @@ const HERO_ACCOUNTS = [
   { name: 'Bloom Bakery', kind: 'facebook', status: ['mint', 'Ready'] },
   { name: '@bloom.bakes', kind: 'instagram', status: ['mint', 'Ready'] },
   { name: 'Northwind Coffee', kind: 'facebook', status: ['amber', 'Reconnect'] },
-  { name: '@northwind.co', kind: 'instagram', status: ['indigo', 'Syncing'] },
+  { name: '@northwind.co', kind: 'instagram', status: ['blue', 'Syncing'] },
 ];
 
 /** Sample follower totals per platform; they add up to the combined figure shown above them. */
@@ -159,27 +159,6 @@ function FollowerSplitBar({ className, delay = 0 }) {
   );
 }
 
-function FloatingChip({ className, delay, depth, icon, title, detail }) {
-  return (
-    <div className={cn('absolute z-20 hidden sm:block', className)}>
-      <div className="lp-depth" style={{ '--depth': depth }}>
-        <div className="lp-float" style={{ '--lp-delay': `${delay}ms` }}>
-          <div
-            className="lp-rise lp-glass flex items-center gap-3 rounded-2xl px-3.5 py-2.5 shadow-(--lp-shadow-md)"
-            style={{ '--lp-delay': `${delay + 1400}ms` }}
-          >
-            {icon}
-            <div className="text-left leading-tight">
-              <p className="text-xs font-semibold text-(--lp-text)">{title}</p>
-              <p className="text-[11px] text-(--lp-muted)">{detail}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const HERO_TILES = [
   ['Facebook Pages', 6, <PlatformBadge key="f" kind="facebook" className="h-6 w-6" />],
   ['Instagram', 5, <PlatformBadge key="i" kind="instagram" className="h-6 w-6" />],
@@ -188,7 +167,7 @@ const HERO_TILES = [
     4,
     <span
       key="t"
-      className="lp-tone lp-tone-indigo flex h-6 w-6 items-center justify-center rounded-full"
+      className="lp-tone lp-tone-blue flex h-6 w-6 items-center justify-center rounded-full"
     >
       <Users className="h-3.5 w-3.5" />
     </span>,
@@ -205,149 +184,104 @@ const HERO_TILES = [
   ],
 ];
 
-/** The hero's product shot. Place it inside a `.lp-stage` for the pointer parallax. */
+/** The hero's product shot: the Overview page with sample data. */
 export function HeroDashboard() {
   return (
     <div className="relative mx-auto w-full max-w-5xl" aria-hidden="true">
-      <div className="lp-hero-glow" />
-      <div className="lp-halo absolute -inset-x-6 top-16 -bottom-8 rounded-[3rem]" />
+      <div className="lp-window relative overflow-hidden rounded-2xl text-left shadow-(--lp-shadow-xl)">
+        <WindowChrome path="/w/bloom-studio" />
+        <div className="flex">
+          <MiniSidebar active="overview" />
+          <div className="min-w-0 flex-1 p-4 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] text-(--lp-faint)">Overview</p>
+                <p className="truncate text-base font-semibold text-(--lp-text) sm:text-lg">
+                  Bloom Studio
+                </p>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#2263d7] px-3 py-1.5 text-[11px] font-semibold text-white">
+                <SquarePen className="h-3 w-3" /> Create post
+              </span>
+            </div>
 
-      <FloatingChip
-        className="-top-9 left-16 lg:left-24"
-        delay={0}
-        depth={26}
-        icon={
-          <span className="lp-tone lp-tone-mint flex h-8 w-8 items-center justify-center rounded-full">
-            <RefreshCw className="h-4 w-4" />
-          </span>
-        }
-        title="Page connection checked"
-        detail="Bloom Bakery · daily sync"
-      />
-      <FloatingChip
-        className="-top-6 -right-3 xl:-right-12"
-        delay={1200}
-        depth={34}
-        icon={
-          <span className="lp-tone lp-tone-indigo flex h-8 w-8 items-center justify-center rounded-full">
-            <SquarePen className="h-4 w-4" />
-          </span>
-        }
-        title="Draft saved"
-        detail="Autumn menu · version 4"
-      />
-      <FloatingChip
-        className="-bottom-6 left-6 lg:-left-8"
-        delay={2400}
-        depth={42}
-        icon={
-          <Initials text="PR" className="h-8 w-8 bg-gradient-to-br from-amber-400 to-pink-500" />
-        }
-        title="Priya joined as Editor"
-        detail="Access: 2 accounts"
-      />
-
-      <div className="lp-parallax relative">
-        <div className="lp-tilt-in relative">
-          <div className="lp-gradient-border lp-window relative overflow-hidden rounded-[1.75rem] text-left shadow-(--lp-shadow-xl)">
-            <div className="lp-beam-border" />
-            <WindowChrome path="/w/bloom-studio" />
-            <div className="flex">
-              <MiniSidebar active="overview" />
-              <div className="min-w-0 flex-1 p-4 sm:p-6">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-(--lp-faint)">Overview</p>
-                    <p className="truncate text-base font-semibold text-(--lp-text) sm:text-lg">
-                      Bloom Studio
-                    </p>
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {HERO_TILES.map(([label, value, icon], i) => (
+                <div
+                  key={label}
+                  className="rounded-xl border border-(--lp-border) bg-(--lp-surface) p-3"
+                >
+                  <div className="flex items-center justify-between">
+                    {icon}
+                    <CountUp
+                      value={value}
+                      delay={500 + i * 120}
+                      duration={900}
+                      className="text-lg font-semibold text-(--lp-text) tabular-nums"
+                    />
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-pink-500 px-3 py-1.5 text-[11px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(236,72,153,0.7)]">
-                    <SquarePen className="h-3 w-3" /> Create post
-                  </span>
+                  <p className="mt-2 truncate text-[11px] text-(--lp-muted)">{label}</p>
                 </div>
+              ))}
+            </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  {HERO_TILES.map(([label, value, icon], i) => (
+            <div className="mt-3 grid gap-3 lg:grid-cols-5">
+              <div className="rounded-xl border border-(--lp-border) bg-(--lp-surface) p-4 lg:col-span-3">
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] text-(--lp-muted)">Combined followers</p>
+                    <CountUp
+                      value={FOLLOWERS_TOTAL}
+                      group
+                      delay={600}
+                      duration={1800}
+                      className="mt-1 block text-2xl font-semibold tracking-tight text-(--lp-text) tabular-nums"
+                    />
+                  </div>
+                  <Pill tone="mint">11 accounts</Pill>
+                </div>
+                <FollowerSplitBar className="mt-4" delay={700} />
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  {FOLLOWER_SPLIT.map(({ kind, label, followers, accounts }) => (
                     <div
-                      key={label}
-                      className="rounded-xl border border-(--lp-border) bg-(--lp-surface) p-3"
+                      key={kind}
+                      className="flex min-w-0 items-start gap-2.5 rounded-lg border border-(--lp-border) bg-(--lp-surface) p-2.5"
                     >
-                      <div className="flex items-center justify-between">
-                        {icon}
-                        <CountUp
-                          value={value}
-                          delay={1500 + i * 120}
-                          duration={900}
-                          className="text-lg font-semibold text-(--lp-text) tabular-nums"
-                        />
+                      <PlatformBadge kind={kind} />
+                      <div className="min-w-0">
+                        <p className="truncate text-[11px] text-(--lp-muted)">{label}</p>
+                        <p className="text-base font-semibold text-(--lp-text) tabular-nums">
+                          {grouped.format(followers)}
+                        </p>
+                        <p className="text-[10px] text-(--lp-faint)">{accounts}</p>
                       </div>
-                      <p className="mt-2 truncate text-[11px] text-(--lp-muted)">{label}</p>
                     </div>
                   ))}
                 </div>
-
-                <div className="mt-3 grid gap-3 lg:grid-cols-5">
-                  <div className="rounded-xl border border-(--lp-border) bg-(--lp-surface) p-4 lg:col-span-3">
-                    <div className="flex items-end justify-between gap-3">
-                      <div>
-                        <p className="text-[11px] text-(--lp-muted)">Combined followers</p>
-                        <CountUp
-                          value={FOLLOWERS_TOTAL}
-                          group
-                          delay={1600}
-                          duration={1800}
-                          className="mt-1 block text-2xl font-semibold tracking-tight text-(--lp-text) tabular-nums"
-                        />
-                      </div>
-                      <Pill tone="mint">11 accounts</Pill>
-                    </div>
-                    <FollowerSplitBar className="mt-4" delay={1700} />
-                    <div className="mt-3 grid grid-cols-2 gap-2.5">
-                      {FOLLOWER_SPLIT.map(({ kind, label, followers, accounts }) => (
-                        <div
-                          key={kind}
-                          className="flex min-w-0 items-start gap-2.5 rounded-lg border border-(--lp-border) bg-(--lp-surface) p-2.5"
-                        >
-                          <PlatformBadge kind={kind} />
-                          <div className="min-w-0">
-                            <p className="truncate text-[11px] text-(--lp-muted)">{label}</p>
-                            <p className="text-base font-semibold text-(--lp-text) tabular-nums">
-                              {grouped.format(followers)}
-                            </p>
-                            <p className="text-[10px] text-(--lp-faint)">{accounts}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-(--lp-border) bg-(--lp-surface) p-3 lg:col-span-2">
-                    <p className="px-1 pb-2 text-[11px] text-(--lp-muted)">Social accounts</p>
-                    <ul className="space-y-1">
-                      {HERO_ACCOUNTS.map(({ name, kind, status: [tone, label] }, i) => (
-                        <li
-                          key={name}
-                          className="lp-rise flex items-center gap-2.5 rounded-lg px-1.5 py-1.5"
-                          style={{ '--lp-delay': `${1700 + i * 140}ms` }}
-                        >
-                          <PlatformBadge kind={kind} />
-                          <span className="min-w-0 flex-1 truncate text-xs text-(--lp-text)">
-                            {name}
-                          </span>
-                          <Pill tone={tone}>
-                            {label === 'Syncing' && (
-                              <RefreshCw className="h-2.5 w-2.5 animate-spin" />
-                            )}
-                            {label}
-                          </Pill>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-                <SampleNote className="mt-3 text-right" />
+              </div>
+              <div className="rounded-xl border border-(--lp-border) bg-(--lp-surface) p-3 lg:col-span-2">
+                <p className="px-1 pb-2 text-[11px] text-(--lp-muted)">Social accounts</p>
+                <ul className="space-y-1">
+                  {HERO_ACCOUNTS.map(({ name, kind, status: [tone, label] }, i) => (
+                    <li
+                      key={name}
+                      className="lp-rise flex items-center gap-2.5 rounded-lg px-1.5 py-1.5"
+                      style={{ '--lp-delay': `${600 + i * 120}ms` }}
+                    >
+                      <PlatformBadge kind={kind} />
+                      <span className="min-w-0 flex-1 truncate text-xs text-(--lp-text)">
+                        {name}
+                      </span>
+                      <Pill tone={tone}>
+                        {label === 'Syncing' && <RefreshCw className="h-2.5 w-2.5 animate-spin" />}
+                        {label}
+                      </Pill>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
+            <SampleNote className="mt-3 text-right" />
           </div>
         </div>
       </div>
@@ -382,10 +316,10 @@ function OrbitItem({ angle, ringReversed = false, children }) {
 }
 
 const ORBIT_PAGES = [
-  ['BB', 'from-pink-500 to-orange-400'],
-  ['NW', 'from-sky-500 to-indigo-500'],
-  ['LS', 'from-emerald-400 to-teal-500'],
-  ['KC', 'from-violet-500 to-fuchsia-500'],
+  ['BB', 'bg-[#2263d7]'],
+  ['NW', 'bg-[#0f766e]'],
+  ['LS', 'bg-[#4c5561]'],
+  ['KC', 'bg-[#1a4094]'],
 ];
 
 export function OrbitGraphic({ className }) {
@@ -393,18 +327,13 @@ export function OrbitGraphic({ className }) {
     // The caller positions it (`relative` in flow, `absolute` as a backdrop); both anchor
     // the rings. Adding `relative` here would override a caller's `absolute`.
     <div className={cn('aspect-square', className)} aria-hidden="true">
-      <div className="absolute inset-[30%] rounded-full bg-fuchsia-500/20 blur-2xl" />
-
       <div
         className="lp-orbit absolute inset-0 rounded-full border border-dashed border-(--lp-border-strong)"
         style={{ '--lp-orbit-speed': '60s' }}
       >
-        {ORBIT_PAGES.map(([text, gradient], i) => (
+        {ORBIT_PAGES.map(([text, tint], i) => (
           <OrbitItem key={text} angle={i * 90 + 20}>
-            <Initials
-              text={text}
-              className={cn('lp-ring-cut h-9 w-9 bg-gradient-to-br', gradient)}
-            />
+            <Initials text={text} className={cn('lp-ring-cut h-9 w-9', tint)} />
           </OrbitItem>
         ))}
       </div>
@@ -429,10 +358,7 @@ export function OrbitGraphic({ className }) {
       <div className="absolute inset-[34%] rounded-full border border-(--lp-border-strong) bg-(--lp-surface)" />
 
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="relative flex">
-          <span className="lp-ping absolute inset-0 rounded-[22%] bg-fuchsia-500/40" />
-          <LogoMark className="relative h-14 w-14 drop-shadow-[0_10px_30px_rgba(217,70,239,0.55)]" />
-        </span>
+        <LogoMark className="h-14 w-14 drop-shadow-[0_8px_18px_rgba(14,30,53,0.28)]" />
       </div>
     </div>
   );
@@ -451,7 +377,7 @@ export function WorkspaceSwitcher() {
       aria-hidden="true"
       className="relative mt-6 grid grid-cols-3 rounded-full border border-(--lp-border) bg-(--lp-surface) p-1 text-[11px] font-medium"
     >
-      <span className="lp-switcher-thumb absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-gradient-to-r from-indigo-500 to-pink-500 shadow-[0_8px_20px_-8px_rgba(236,72,153,0.7)]" />
+      <span className="lp-switcher-thumb absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-[#2263d7]" />
       {WORKSPACES.map((name, i) => (
         <span
           key={name}
@@ -508,7 +434,6 @@ export function FollowersMini() {
 
 /** One caption flowing out to a Facebook Page and an Instagram account. */
 export function ComposeFanout() {
-  const id = useId();
   const paths = ['M0 48 C 55 48, 45 16, 100 16', 'M0 48 C 55 48, 45 80, 100 80'];
   return (
     <div
@@ -523,19 +448,12 @@ export function ComposeFanout() {
           <Line w="w-full" />
           <Line w="w-4/5" />
         </div>
-        <span className="lp-tone lp-tone-pink mt-2 inline-flex items-center gap-0.5 rounded-full px-1.5 text-[9px]">
+        <span className="lp-tone lp-tone-blue mt-2 inline-flex items-center gap-0.5 rounded-full px-1.5 text-[9px]">
           <Hash className="h-2.5 w-2.5" />
           tags
         </span>
       </div>
       <svg viewBox="0 0 100 96" preserveAspectRatio="none" className="h-24 w-full">
-        <defs>
-          <linearGradient id={`${id}-flow`} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="#818cf8" />
-            <stop offset="0.6" stopColor="#e879f9" />
-            <stop offset="1" stopColor="#fb923c" />
-          </linearGradient>
-        </defs>
         {paths.map((d) => (
           <g key={d}>
             <path
@@ -548,11 +466,10 @@ export function ComposeFanout() {
             <path
               d={d}
               fill="none"
-              stroke={`url(#${id}-flow)`}
               strokeWidth="2"
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
-              className="lp-flow"
+              className="lp-flow stroke-(--lp-accent)"
             />
           </g>
         ))}
@@ -597,13 +514,10 @@ function JourneyStage({ step, icon: Icon, title, body, children }) {
   );
 }
 
-function JourneyLink({ delay = 0 }) {
+function JourneyLink() {
   return (
     <div className="relative flex h-10 items-center justify-center lg:h-auto">
-      <div className="relative h-full w-px overflow-hidden bg-gradient-to-b from-indigo-400/50 to-pink-400/50 lg:h-px lg:w-full lg:bg-gradient-to-r">
-        <span className="lp-beam top-0 hidden lg:block" style={{ animationDelay: `${delay}ms` }} />
-        <span className="lp-beam-v left-0 lg:hidden" style={{ animationDelay: `${delay}ms` }} />
-      </div>
+      <div className="h-full w-px bg-(--lp-border-strong) lg:h-px lg:w-full" />
       <span className="absolute flex h-7 w-7 items-center justify-center rounded-full border border-(--lp-border-strong) bg-(--lp-card-solid) text-(--lp-muted)">
         <ArrowRight className="h-3.5 w-3.5 rotate-90 lg:rotate-0" />
       </span>
@@ -669,7 +583,7 @@ export function TokenJourney() {
           </div>
         </JourneyStage>
 
-        <JourneyLink delay={1200} />
+        <JourneyLink />
 
         <JourneyStage
           step="03"
@@ -740,7 +654,7 @@ function PublishButton({ t }) {
         published
           ? 'lp-tone lp-tone-mint'
           : armed
-            ? 'bg-gradient-to-r from-indigo-500 to-pink-500 text-white shadow-[0_8px_20px_-8px_rgba(236,72,153,0.7)]'
+            ? 'bg-[#2263d7] text-white'
             : 'bg-(--lp-surface-2) text-(--lp-muted)',
         t >= PRESS_AT && t < PRESS_AT + 4 && 'scale-95',
       )}
@@ -786,8 +700,7 @@ export function ComposerDemo() {
 
   return (
     <div ref={ref} className="relative" aria-hidden="true">
-      <div className="lp-halo absolute -inset-6 rounded-[3rem] opacity-80" />
-      <div className="lp-gradient-border lp-window relative grid gap-4 rounded-[1.75rem] p-4 shadow-(--lp-shadow-xl) sm:p-5 lg:grid-cols-2">
+      <div className="lp-window relative grid gap-4 rounded-2xl p-4 shadow-(--lp-shadow-xl) sm:p-5 lg:grid-cols-2">
         {/* Compose side */}
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -812,7 +725,7 @@ export function ComposerDemo() {
               {tags.map((tag) => (
                 <span
                   key={tag}
-                  className="lp-pop lp-tone lp-tone-pink rounded-full px-2 py-0.5 text-[11px]"
+                  className="lp-pop lp-tone lp-tone-blue rounded-full px-2 py-0.5 text-[11px]"
                 >
                   {tag}
                 </span>
@@ -870,7 +783,7 @@ export function ComposerDemo() {
               className={cn(
                 'mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors duration-300',
                 confirmed
-                  ? 'border-transparent bg-indigo-500 text-white'
+                  ? 'border-transparent bg-[#2263d7] text-white'
                   : 'border-(--lp-border-strong) bg-(--lp-card-solid) text-transparent',
               )}
             >
@@ -894,7 +807,7 @@ export function ComposerDemo() {
           <div className="overflow-hidden rounded-xl border border-(--lp-border) bg-(--lp-window-inset)">
             <div className="flex items-center gap-2 px-3 py-2">
               <span className="rounded-full bg-gradient-to-br from-[#feda75] via-[#d62976] to-[#4f5bd5] p-[2px]">
-                <Initials text="BB" className="h-6 w-6 bg-[#1a1530]" />
+                <Initials text="BB" className="h-6 w-6 bg-[#131923]" />
               </span>
               <span className="text-[12px] font-semibold text-(--lp-text)">bloom.bakes</span>
               <Pill tone="slate" className="ml-auto">
@@ -1057,7 +970,7 @@ function TourCompose() {
           <Line w="w-2/3" />
           <div className="flex gap-1">
             {TAGS.map((t) => (
-              <span key={t} className="lp-tone lp-tone-pink rounded-full px-1.5 text-[9px]">
+              <span key={t} className="lp-tone lp-tone-blue rounded-full px-1.5 text-[9px]">
                 {t}
               </span>
             ))}
@@ -1081,18 +994,18 @@ function TourCompose() {
 }
 
 const TEAM = [
-  ['MA', 'Maya', 'Owner', 'from-pink-500 to-orange-400', 'pink'],
-  ['DS', 'Dev', 'Admin', 'from-indigo-500 to-violet-500', 'indigo'],
-  ['PR', 'Priya', 'Editor', 'from-amber-400 to-pink-500', 'mint'],
-  ['LK', 'Leo', 'Viewer', 'from-sky-500 to-cyan-400', 'slate'],
+  ['MA', 'Maya', 'Owner', 'bg-[#2263d7]', 'blue'],
+  ['DS', 'Dev', 'Admin', 'bg-[#1a4094]', 'blue'],
+  ['PR', 'Priya', 'Editor', 'bg-[#b45309]', 'mint'],
+  ['LK', 'Leo', 'Viewer', 'bg-[#0f766e]', 'slate'],
 ];
 
 function TourTeam() {
   return (
     <div className="space-y-2">
-      {TEAM.map(([ini, name, role, grad, tone]) => (
+      {TEAM.map(([ini, name, role, tint, tone]) => (
         <Row key={name}>
-          <Initials text={ini} className={cn('h-6 w-6 bg-gradient-to-br', grad)} />
+          <Initials text={ini} className={cn('h-6 w-6', tint)} />
           <span className="flex-1 text-[11px] text-(--lp-text)">{name}</span>
           <Pill tone={tone}>{role}</Pill>
         </Row>
@@ -1107,18 +1020,16 @@ function TourTeam() {
 
 function TourActivity() {
   const items = [
-    ['Maya', 'connected a Facebook login', 'from-pink-500 to-orange-400'],
-    ['Dev', 'gave Priya access to 2 accounts', 'from-indigo-500 to-violet-500'],
-    ['Priya', 'updated the draft “Autumn menu”', 'from-amber-400 to-pink-500'],
-    ['Daily sync', 'refreshed @bloom.bakes', 'from-emerald-400 to-teal-500'],
+    ['Maya', 'connected a Facebook login', 'bg-[#2263d7]'],
+    ['Dev', 'gave Priya access to 2 accounts', 'bg-[#1a4094]'],
+    ['Priya', 'updated the draft “Autumn menu”', 'bg-[#b45309]'],
+    ['Daily sync', 'refreshed @bloom.bakes', 'bg-emerald-500'],
   ];
   return (
     <ol className="relative space-y-3 pl-4 before:absolute before:top-1 before:bottom-1 before:left-[5px] before:w-px before:bg-(--lp-border-strong)">
-      {items.map(([who, what, grad]) => (
+      {items.map(([who, what, tint]) => (
         <li key={what} className="relative flex items-center gap-2">
-          <span
-            className={cn('absolute -left-4 h-2.5 w-2.5 rounded-full bg-gradient-to-br', grad)}
-          />
+          <span className={cn('absolute -left-4 h-2.5 w-2.5 rounded-full', tint)} />
           <span className="text-[11px] text-(--lp-muted)">
             <span className="font-semibold text-(--lp-text)">{who}</span> {what}
           </span>
@@ -1149,7 +1060,7 @@ function TourAccount() {
   return (
     <div className="space-y-2">
       <Row>
-        <Initials text="MA" className="h-8 w-8 bg-gradient-to-br from-pink-500 to-orange-400" />
+        <Initials text="MA" className="h-8 w-8 bg-[#2263d7]" />
         <div className="space-y-1">
           <Line w="w-20" />
           <Line w="w-28" className="opacity-60" />
@@ -1181,8 +1092,7 @@ export function TourScreen({ id, path }) {
   const Screen = TOUR_SCREENS[id];
   return (
     <div className="relative" aria-hidden="true">
-      <div className="lp-halo absolute -inset-4 rounded-[2.5rem] opacity-60" />
-      <div className="lp-gradient-border lp-window relative overflow-hidden rounded-2xl shadow-(--lp-shadow-xl)">
+      <div className="lp-window relative overflow-hidden rounded-2xl shadow-(--lp-shadow-xl)">
         <WindowChrome path={path} />
         <div className="flex min-h-[17rem]">
           <MiniSidebar active={id} />

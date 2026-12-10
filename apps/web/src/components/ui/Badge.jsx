@@ -34,7 +34,7 @@ export function Badge({ tone = 'neutral', className, children, dot = false }) {
   );
 }
 
-const ROLE_TONES = { OWNER: 'violet', ADMIN: 'brand', EDITOR: 'sky', VIEWER: 'neutral' };
+const ROLE_TONES = { OWNER: 'brand', ADMIN: 'sky', EDITOR: 'neutral', VIEWER: 'neutral' };
 
 export function RoleBadge({ role }) {
   return <Badge tone={ROLE_TONES[role] ?? 'neutral'}>{ROLE_LABELS[role] ?? role}</Badge>;

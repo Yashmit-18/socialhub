@@ -115,7 +115,7 @@ function Numbers({ counts }) {
         label="Media files"
         value={counts.mediaFiles}
         icon={Image}
-        tone="violet"
+        tone="brand"
         hint={`${formatBytes(counts.mediaBytes)} stored`}
       />
       <StatTile

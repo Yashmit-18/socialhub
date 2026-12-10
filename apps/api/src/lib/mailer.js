@@ -28,13 +28,13 @@ const escapeHtml = (s) =>
   );
 
 function layout({ heading, body, ctaLabel, ctaUrl, footer }) {
-  return `<!doctype html><html><body style="margin:0;background:#f4f5fb;font-family:Inter,Segoe UI,Arial,sans-serif;color:#0f172a">
+  return `<!doctype html><html><body style="margin:0;background:#f5f7fa;font-family:Inter,Segoe UI,Arial,sans-serif;color:#0f172a">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
   <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:16px;padding:32px">
-    <tr><td style="font-size:18px;font-weight:700;color:#4f46e5">SocialHub</td></tr>
+    <tr><td style="font-size:18px;font-weight:700;color:#1b50b9">SocialHub</td></tr>
     <tr><td style="padding-top:20px;font-size:22px;font-weight:700">${escapeHtml(heading)}</td></tr>
     <tr><td style="padding-top:12px;font-size:15px;line-height:1.6;color:#334155">${body}</td></tr>
-    <tr><td style="padding-top:24px"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${escapeHtml(ctaLabel)}</a></td></tr>
+    <tr><td style="padding-top:24px"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background:#2263d7;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${escapeHtml(ctaLabel)}</a></td></tr>
     <tr><td style="padding-top:24px;font-size:12px;line-height:1.6;color:#64748b">${escapeHtml(footer)}<br>If the button does not work, open: ${escapeHtml(ctaUrl)}</td></tr>
   </table></td></tr></table></body></html>`;
 }
@@ -113,7 +113,7 @@ export function sendNotificationEmail({
     .filter((q) => q?.text)
     .map(
       (q) =>
-        `<div style="margin-top:12px"><div style="font-size:12px;color:#64748b">${escapeHtml(q.label)}</div><div style="margin-top:4px;padding:10px 14px;border-left:3px solid #a5b4fc;background:#f5f6ff;border-radius:6px;color:#1e293b;white-space:pre-wrap">${escapeHtml(q.text)}</div></div>`,
+        `<div style="margin-top:12px"><div style="font-size:12px;color:#64748b">${escapeHtml(q.label)}</div><div style="margin-top:4px;padding:10px 14px;border-left:3px solid #96c0fe;background:#eff6ff;border-radius:6px;color:#1e293b;white-space:pre-wrap">${escapeHtml(q.text)}</div></div>`,
     )
     .join('');
   const text = [

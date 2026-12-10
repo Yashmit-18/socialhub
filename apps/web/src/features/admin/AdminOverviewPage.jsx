@@ -142,7 +142,7 @@ function PlatformNumbers({ data, loading }) {
         label="Posts in progress"
         value={publishing?.postsInProgress}
         icon={CalendarClock}
-        tone="violet"
+        tone="brand"
         hint="scheduled, queued or being sent"
       />
       <StatTile

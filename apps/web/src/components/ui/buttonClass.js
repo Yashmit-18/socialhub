@@ -1,21 +1,20 @@
 import { cn } from '../../lib/utils.js';
 
 /*
- * The main action is an indigo → violet gradient (the logo's colours) with a soft coloured
- * shadow; secondary buttons keep a hairline border. Every variant presses in slightly; disabled
- * buttons stay still. `bg-brand-600` stays underneath the gradient as its fallback colour.
+ * The main action is a solid brand blue with a hairline inner highlight; secondary buttons keep
+ * a hairline border. Every variant presses in slightly; disabled buttons stay still.
  */
 const VARIANTS = {
   primary: cn(
-    'bg-brand-600 bg-gradient-to-r from-brand-600 to-violet-600 text-white',
-    'shadow-[0_1px_2px_rgb(30_27_75/0.16),0_4px_12px_-3px_rgb(99_102_241/0.45),inset_0_1px_0_0_rgb(255_255_255/0.16)]',
-    'hover:bg-brand-700 hover:from-brand-700 hover:to-violet-700 active:from-brand-800 active:to-violet-800',
-    'disabled:from-brand-600/60 disabled:to-violet-600/60 disabled:shadow-none dark:disabled:from-brand-500/40 dark:disabled:to-violet-500/40',
+    'bg-brand-600 text-white',
+    'shadow-[0_1px_2px_rgb(16_24_40/0.14),inset_0_1px_0_0_rgb(255_255_255/0.12)]',
+    'hover:bg-brand-700 active:bg-brand-800',
+    'disabled:bg-brand-600/60 disabled:shadow-none dark:disabled:bg-brand-500/40',
     // Working is not unavailable: a busy button keeps its full colour.
-    'aria-busy:from-brand-600 aria-busy:to-violet-600 dark:aria-busy:from-brand-600 dark:aria-busy:to-violet-600',
+    'aria-busy:bg-brand-600 dark:aria-busy:bg-brand-600',
   ),
   // The main action of a repeated row or card, or a global shortcut next to a page's own
-  // primary button: brand-coloured without being a second gradient.
+  // primary button: brand-coloured without being a second solid button.
   tonal: cn(
     'border border-brand-200 bg-brand-50 text-brand-700',
     'hover:border-brand-300 hover:bg-brand-100',

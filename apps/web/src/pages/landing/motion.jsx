@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cn } from '../../lib/utils.js';
 import { useInView, useReducedMotion } from './useMotion.js';
 
 /**
  * Fades and lifts its children in when they scroll into view.
- * `variant`: 'up' (default), 'blur', 'scale', 'left' or 'right'.
+ * `variant`: 'up' (default), 'scale', 'left' or 'right'.
  */
 export function Reveal({
   as: Tag = 'div',
@@ -31,26 +31,6 @@ export function Reveal({
       {children}
     </Tag>
   );
-}
-
-/**
- * Splits `text` into words that blur up one after another. `mode="enter"` animates on mount
- * (the hero); the default waits for a revealed parent (`.is-visible`, e.g. a <Reveal>).
- * The words stay real text separated by real spaces, so headings keep their accessible name.
- */
-export function Words({ text, mode = 'reveal', delay = 0, step = 55, className }) {
-  const words = text.split(' ');
-  return words.map((word, i) => (
-    <Fragment key={`${word}-${i}`}>
-      <span
-        className={cn(mode === 'enter' ? 'lp-word' : 'lp-w', className)}
-        style={mode === 'enter' ? { '--lp-delay': `${delay + i * step}ms` } : { '--i': i }}
-      >
-        {word}
-      </span>
-      {i < words.length - 1 && ' '}
-    </Fragment>
-  ));
 }
 
 const easeOut = (t) => 1 - (1 - t) ** 3;

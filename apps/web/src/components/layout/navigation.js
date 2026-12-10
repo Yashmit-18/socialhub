@@ -15,13 +15,19 @@ import {
   SquarePen,
   Users,
 } from 'lucide-react';
+import { GRADIENT_TONES } from '../ui/tones.js';
+
+// Every page shares the brand blue, so colour says "SocialHub", not "which page"; the
+// settings pages and the operator console are neutral.
+const BRAND = { tone: GRADIENT_TONES.brand, soft: 'brand' };
+const NEUTRAL = { tone: GRADIENT_TONES.neutral, soft: 'neutral' };
 
 /**
  * The workspace's pages, grouped as the sidebar shows them: the everyday pages first, then
  * the workspace's own settings. Pages a role cannot use are left out. `hint` is the short
  * description the command palette shows and searches; `badge` names a live count the sidebar
- * shows next to the page; `tone` is the page's colour (the gradient of the icon tile next to its
- * title) and `soft` the matching quiet chip (a key of SOFT_TONES) that its cards' icons use.
+ * shows next to the page; `tone` is the icon tile next to its title (gradient classes) and `soft`
+ * the matching quiet chip (a key of SOFT_TONES) that its cards' icons use.
  */
 export function navSections(slug, can) {
   const base = `/w/${slug}`;
@@ -34,8 +40,7 @@ export function navSections(slug, can) {
           to: base,
           label: 'Overview',
           icon: LayoutDashboard,
-          tone: 'from-indigo-500 to-violet-600',
-          soft: 'brand',
+          ...BRAND,
           end: true,
           hint: 'Your workspace at a glance',
         },
@@ -43,32 +48,28 @@ export function navSections(slug, can) {
           to: `${base}/compose`,
           label: 'Create post',
           icon: SquarePen,
-          tone: 'from-indigo-500 to-violet-600',
-          soft: 'brand',
+          ...BRAND,
           hint: 'Write once, preview for Facebook and Instagram, publish',
         },
         can(PERMISSIONS.CONTENT_READ) && {
           to: `${base}/publishing`,
           label: 'Posts',
           icon: Send,
-          tone: 'from-violet-500 to-fuchsia-600',
-          soft: 'violet',
+          ...BRAND,
           hint: 'Published, scheduled and failed posts',
         },
         can(PERMISSIONS.CONTENT_READ) && {
           to: `${base}/media`,
           label: 'Media library',
           icon: Images,
-          tone: 'from-cyan-500 to-sky-600',
-          soft: 'sky',
+          ...BRAND,
           hint: 'All your pictures and videos, uploaded or made with AI',
         },
         can(PERMISSIONS.CONTENT_READ) && {
           to: `${base}/groups`,
           label: 'Group sharing',
           icon: Megaphone,
-          tone: 'from-pink-500 to-rose-500',
-          soft: 'pink',
+          ...BRAND,
           badge: 'groupTasks',
           hint: 'Share your posts in the Facebook Groups your Pages are in',
         },
@@ -76,16 +77,14 @@ export function navSections(slug, can) {
           to: `${base}/accounts`,
           label: 'Social accounts',
           icon: Share2,
-          tone: 'from-blue-500 to-indigo-600',
-          soft: 'blue',
+          ...BRAND,
           hint: 'Facebook Pages, Instagram accounts and logins',
         },
         can(PERMISSIONS.ANALYTICS_READ) && {
           to: `${base}/analytics`,
           label: 'Analytics',
           icon: BarChart3,
-          tone: 'from-emerald-500 to-teal-600',
-          soft: 'teal',
+          ...BRAND,
           hint: 'Account, post and publishing performance',
         },
       ].filter(Boolean),
@@ -98,16 +97,14 @@ export function navSections(slug, can) {
           to: `${base}/brand`,
           label: 'Brand kit',
           icon: Palette,
-          tone: 'from-fuchsia-500 to-pink-600',
-          soft: 'fuchsia',
+          ...BRAND,
           hint: 'Signature look, logo, colours and voice for AI images and texts',
         },
         can(PERMISSIONS.CONTENT_READ) && {
           to: `${base}/schedule`,
           label: 'Posting schedule',
           icon: CalendarClock,
-          tone: 'from-violet-500 to-indigo-600',
-          soft: 'violet',
+          ...BRAND,
           hint: 'Your usual weekly posting times',
         },
       ].filter(Boolean),
@@ -120,32 +117,28 @@ export function navSections(slug, can) {
           to: `${base}/team`,
           label: 'Team',
           icon: Users,
-          tone: 'from-sky-500 to-cyan-600',
-          soft: 'sky',
+          ...BRAND,
           hint: 'Members, roles and invitations',
         },
         can(PERMISSIONS.ACTIVITY_READ) && {
           to: `${base}/activity`,
           label: 'Activity',
           icon: Activity,
-          tone: 'from-amber-400 to-amber-600',
-          soft: 'amber',
+          ...BRAND,
           hint: 'Audit trail of every change',
         },
         can(PERMISSIONS.WORKSPACE_UPDATE) && {
           to: `${base}/setup`,
           label: 'Setup checklist',
           icon: ClipboardList,
-          tone: 'from-emerald-500 to-teal-600',
-          soft: 'teal',
+          ...BRAND,
           hint: 'What SocialHub needs to run by itself, and what to fix',
         },
         {
           to: `${base}/settings`,
           label: 'Settings',
           icon: Settings,
-          tone: 'from-slate-500 to-slate-700',
-          soft: 'neutral',
+          ...NEUTRAL,
           hint: 'Workspace name, time zone and publishing mode',
         },
       ].filter(Boolean),
@@ -165,8 +158,7 @@ export function platformSections(user) {
           to: '/admin',
           label: 'Admin console',
           icon: ShieldCheck,
-          tone: 'from-fuchsia-500 to-purple-600',
-          soft: 'fuchsia',
+          ...NEUTRAL,
           hint: 'Users, workspaces and system status of this SocialHub',
         },
       ],

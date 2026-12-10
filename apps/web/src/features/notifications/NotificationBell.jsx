@@ -25,7 +25,7 @@ const ICONS = {
   [T.REVIEW_APPROVED]: { icon: CheckCheck, tone: 'text-emerald-600 dark:text-emerald-400' },
   [T.REVIEW_CHANGES_REQUESTED]: {
     icon: MessageSquareText,
-    tone: 'text-violet-600 dark:text-violet-400',
+    tone: 'text-brand-600 dark:text-brand-400',
   },
   [T.POST_FAILED]: { icon: CircleAlert, tone: 'text-rose-600 dark:text-rose-400' },
   [T.COMMENT_ADDED]: { icon: MessagesSquare, tone: 'text-sky-600 dark:text-sky-400' },

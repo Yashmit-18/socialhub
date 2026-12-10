@@ -33,7 +33,7 @@ function UserRow({ user }) {
       <Td header>
         <PersonCell
           person={user}
-          badges={user.platformRole && <Badge tone="violet">Platform admin</Badge>}
+          badges={user.platformRole && <Badge tone="brand">Platform admin</Badge>}
         />
       </Td>
       <Td>

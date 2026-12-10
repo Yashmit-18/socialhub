@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils.js';
 // 16 px text below `sm` so phones do not zoom into a field on focus.
 const controlClass = (invalid) =>
   cn(
-    'block w-full rounded-xl border bg-white px-3.5 text-base text-slate-900 shadow-[0_1px_2px_rgb(24_20_51/0.05)] transition-[border-color,box-shadow,background-color] duration-200 ease-out placeholder:text-slate-400 sm:text-sm',
+    'block w-full rounded-xl border bg-white px-3.5 text-base text-slate-900 shadow-[0_1px_2px_rgb(16_24_40/0.05)] transition-[border-color,box-shadow,background-color] duration-200 ease-out placeholder:text-slate-400 sm:text-sm',
     'focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500',
     'dark:bg-white/[0.03] dark:text-slate-100 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.03)] dark:placeholder:text-slate-500 dark:disabled:bg-slate-800/50',
     invalid

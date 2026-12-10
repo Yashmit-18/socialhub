@@ -66,8 +66,8 @@ export function PlatformFilter({
                         option.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE
                           ? 'bg-blue-600'
                           : option.platform
-                            ? 'bg-gradient-to-r from-pink-600 to-fuchsia-600'
-                            : 'bg-gradient-to-r from-brand-600 to-violet-600',
+                            ? 'bg-pink-600'
+                            : 'bg-brand-600',
                       )
                     : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white',
                 )}

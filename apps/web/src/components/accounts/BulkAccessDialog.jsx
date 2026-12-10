@@ -313,7 +313,7 @@ function BulkAccessDialogBody({ onClose, onDone, accountIds }) {
                         onToggle={() => {}}
                         badge={
                           full ? (
-                            <Badge tone="violet">
+                            <Badge tone="brand">
                               <ShieldCheck className="h-3 w-3" aria-hidden="true" /> Full access
                             </Badge>
                           ) : (

@@ -44,7 +44,7 @@ export function LibraryLabels({ item }) {
   return (
     <div className="flex flex-wrap gap-1 text-[11px] font-medium">
       {item.aiGenerated && (
-        <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-1.5 py-0.5 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">
+        <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-1.5 py-0.5 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
           <Sparkles className="h-3 w-3" aria-hidden="true" />
           AI
         </span>

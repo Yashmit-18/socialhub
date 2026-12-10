@@ -29,7 +29,7 @@ const PLATFORMS = [
     icon: InstagramIcon,
     countKey: 'instagramAccounts',
     unit: ['account', 'accounts'],
-    tint: 'text-fuchsia-600 dark:text-fuchsia-400',
+    tint: 'text-pink-600 dark:text-pink-400',
     swatch: SERIES.instagram.swatch,
   },
 ];

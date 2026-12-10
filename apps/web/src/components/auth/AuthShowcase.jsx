@@ -2,7 +2,6 @@ import {
   Bookmark,
   CalendarClock,
   Forward,
-  Hash,
   Heart,
   MessageCircle,
   Plug,
@@ -23,19 +22,16 @@ import { FacebookIcon, InstagramIcon } from '../ui/Brand.jsx';
 const HIGHLIGHTS = [
   {
     icon: Plug,
-    tone: 'from-indigo-400 to-indigo-600',
     title: 'Connect with official Meta login',
     body: 'Clients sign in on Meta’s own screen. SocialHub receives an access token, never a password.',
   },
   {
     icon: SquarePen,
-    tone: 'from-violet-400 to-purple-600',
     title: 'One composer for every destination',
     body: 'Write one caption or tailor it per platform, then preview it as Facebook and Instagram would show it.',
   },
   {
     icon: Users,
-    tone: 'from-fuchsia-400 to-pink-600',
     title: 'Least-privilege team access',
     body: 'Give every teammate a role and only the accounts they need.',
   },
@@ -68,13 +64,13 @@ function LattePhoto() {
   );
 }
 
-/** Two glazed donuts on a plate, in the logo's pink and violet: [cx, cy, size, glaze, sprinkles]. */
+/** Two glazed donuts on a plate, chocolate and strawberry: [cx, cy, size, glaze, sprinkles]. */
 const DONUTS = [
   [
     80,
     52,
     20,
-    '#a78bfa',
+    '#7c4a2d',
     [
       [74, 42, 30, '#ffffff'],
       [88, 45, -40, '#f9a8d4'],
@@ -91,10 +87,10 @@ const DONUTS = [
     [
       [40, 30, 30, '#ffffff'],
       [55, 29, -20, '#fde68a'],
-      [61, 40, 70, '#818cf8'],
+      [61, 40, 70, '#60a5fa'],
       [58, 53, 20, '#ffffff'],
       [44, 56, -40, '#fde68a'],
-      [34, 47, 80, '#818cf8'],
+      [34, 47, 80, '#60a5fa'],
       [35, 36, -60, '#ffffff'],
     ],
   ],
@@ -106,9 +102,9 @@ function DonutPhoto() {
     <svg
       viewBox="0 0 120 90"
       preserveAspectRatio="xMidYMid slice"
-      className="h-full w-full bg-gradient-to-br from-[#fce7f3] via-[#f5f3ff] to-[#e0e7ff]"
+      className="h-full w-full bg-gradient-to-br from-[#f2f4f6] to-[#dcebff]"
     >
-      <circle cx="63" cy="49" r="40" fill="#6366f1" opacity="0.12" />
+      <circle cx="63" cy="49" r="40" fill="#1a4094" opacity="0.1" />
       <circle cx="60" cy="46" r="40" fill="#ffffff" />
       {DONUTS.map(([cx, cy, size, glaze, sprinkles]) => (
         <g key={glaze}>
@@ -219,49 +215,23 @@ function InstagramPreview() {
   );
 }
 
-/** A round decorative social glyph. No numbers, attached to nothing that looks like a metric. */
-function Glyph({ icon: Icon, tone, className, style }) {
-  return (
-    <span
-      className={cn(
-        'absolute z-30 flex h-8 w-8 animate-pop-in items-center justify-center rounded-full bg-gradient-to-br text-white shadow-[0_10px_20px_-8px_rgb(0_0_0/0.6)] ring-2 ring-white/90 dark:ring-slate-900',
-        tone,
-        className,
-      )}
-      style={style}
-    >
-      <Icon className="h-3.5 w-3.5" strokeWidth={2.5} />
-    </span>
-  );
-}
-
 /**
  * A sample of what SocialHub handles: a scheduled Facebook Page post, an Instagram preview and
  * a saved draft. Decorative (`aria-hidden`), labelled "Sample" on the scene itself. Pieces rise
- * in once, then two of them bob slowly; under reduced motion it is one still frame.
+ * in once and then stay still; under reduced motion it is one still frame.
  */
 function SampleScene() {
   return (
     <div className="relative h-[17.5rem] w-full max-w-[27rem]" aria-hidden="true">
       <div className="absolute top-0 right-0 animate-rise" style={step(1)}>
-        <div className="relative animate-float [animation-delay:-3.5s]">
-          <div className="rotate-[4deg]">
-            <InstagramPreview />
-          </div>
-          <Glyph
-            icon={Hash}
-            tone="from-indigo-400 to-violet-500"
-            className="-top-1.5 -right-2.5"
-            style={step(4)}
-          />
-        </div>
+        <InstagramPreview />
       </div>
       <div className="absolute top-7 left-0 z-10 animate-rise" style={step(0)}>
         <FacebookPost />
       </div>
       <div className="absolute right-3 bottom-1 z-20 animate-rise" style={step(2)}>
-        <div className="flex animate-float items-center gap-2.5 rounded-xl border border-white/60 bg-white py-2 pr-3.5 pl-2 shadow-[0_20px_40px_-18px_rgb(0_0_0/0.7)] dark:border-white/10 dark:bg-slate-900">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-400 to-violet-500 text-white">
+        <div className="flex items-center gap-2.5 rounded-xl border border-white/60 bg-white py-2 pr-3.5 pl-2 shadow-[0_20px_40px_-18px_rgb(0_0_0/0.7)] dark:border-white/10 dark:bg-slate-900">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-600 text-white">
             <SquarePen className="h-3.5 w-3.5" />
           </span>
           <span className="leading-tight">
@@ -274,12 +244,6 @@ function SampleScene() {
           </span>
         </div>
       </div>
-      <Glyph
-        icon={Heart}
-        tone="from-pink-400 to-rose-500"
-        className="top-3.5 left-[13.25rem]"
-        style={step(3)}
-      />
       <span
         className="absolute bottom-0 left-0 animate-rise rounded-full border border-white/15 bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-white/80"
         style={step(3)}
@@ -294,10 +258,10 @@ function SampleScene() {
 export function PlatformMarks({ className }) {
   return (
     <span className={cn('flex shrink-0 -space-x-1.5', className)} aria-hidden="true">
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1877f2] text-white ring-2 ring-[#19154f]">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1877f2] text-white ring-2 ring-[#0e1e35]">
         <FacebookIcon className="h-4 w-4" />
       </span>
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white ring-2 ring-[#19154f]">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white ring-2 ring-[#0e1e35]">
         <InstagramIcon className="h-3.5 w-3.5" />
       </span>
     </span>
@@ -309,21 +273,16 @@ export function AuthShowcase() {
   return (
     <>
       <h2 className="max-w-md animate-rise text-[2rem] leading-[1.12] font-semibold tracking-[-0.03em] text-white xl:text-[2.4rem] [@media(max-height:720px)]:text-[1.75rem]">
-        One home for your team&apos;s{' '}
-        <span className="bg-gradient-to-r from-indigo-300 via-violet-300 to-pink-300 bg-clip-text text-transparent">
-          social presence.
-        </span>
+        One home for your team&apos;s <span className="text-brand-300">social presence.</span>
       </h2>
       <ul className="mt-7 max-w-md space-y-4 [@media(max-height:820px)]:space-y-2.5">
-        {HIGHLIGHTS.map(({ icon: Icon, tone, title, body }, i) => (
+        {HIGHLIGHTS.map(({ icon: Icon, title, body }, i) => (
           <li
             key={title}
             className="flex animate-rise items-start gap-3.5"
             style={{ animationDelay: `${120 + i * 80}ms` }}
           >
-            <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow-lg shadow-black/25 ring-1 ring-white/20 ring-inset [@media(max-height:820px)]:h-7 [@media(max-height:820px)]:w-7 [@media(max-height:820px)]:rounded-lg`}
-            >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-brand-300 ring-1 ring-white/10 ring-inset [@media(max-height:820px)]:h-7 [@media(max-height:820px)]:w-7 [@media(max-height:820px)]:rounded-lg">
               <Icon
                 className="h-[18px] w-[18px] [@media(max-height:820px)]:h-3.5 [@media(max-height:820px)]:w-3.5"
                 aria-hidden="true"
@@ -333,7 +292,7 @@ export function AuthShowcase() {
               <span className="block text-[15px] font-medium text-white [@media(max-height:820px)]:pt-1 [@media(max-height:820px)]:text-sm">
                 {title}
               </span>
-              <span className="mt-0.5 block text-[13px] leading-relaxed text-indigo-100/75 [@media(max-height:820px)]:hidden">
+              <span className="mt-0.5 block text-[13px] leading-relaxed text-white/65 [@media(max-height:820px)]:hidden">
                 {body}
               </span>
             </span>

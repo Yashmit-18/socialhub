@@ -12,7 +12,7 @@ export function Card({ className, children, interactive = false, ...props }) {
 }
 
 /**
- * `tone` (gradient classes, e.g. 'from-indigo-500 to-violet-600') paints the icon tile in that
+ * `tone` (gradient classes, e.g. 'from-brand-500 to-brand-700') paints the icon tile in that
  * colour; without it the icon sits on a soft chip in the colour of the page's section (or
  * `iconTone`, a key of SOFT_TONES, e.g. 'danger' for a danger zone). `step` adds a small label
  * such as "Step 2" above the title, in `stepClassName`. `titleId` lets the card name itself

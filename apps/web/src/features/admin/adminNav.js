@@ -6,6 +6,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
+import { GRADIENT_TONES } from '../../components/ui/tones.js';
 
 /**
  * The operator console's pages, in the shape of navigation.js (AppShell renders them in the
@@ -20,8 +21,8 @@ export const ADMIN_NAV_SECTIONS = [
         to: '/admin',
         label: 'Overview',
         icon: LayoutDashboard,
-        tone: 'from-fuchsia-500 to-purple-600',
-        soft: 'fuchsia',
+        tone: GRADIENT_TONES.neutral,
+        soft: 'neutral',
         end: true,
         hint: 'Numbers and things that need attention',
       },
@@ -29,16 +30,16 @@ export const ADMIN_NAV_SECTIONS = [
         to: '/admin/users',
         label: 'Users',
         icon: Users,
-        tone: 'from-sky-500 to-cyan-600',
-        soft: 'sky',
+        tone: GRADIENT_TONES.neutral,
+        soft: 'neutral',
         hint: 'Everyone with an account; suspend or reactivate',
       },
       {
         to: '/admin/workspaces',
         label: 'Workspaces',
         icon: Building2,
-        tone: 'from-indigo-500 to-violet-600',
-        soft: 'brand',
+        tone: GRADIENT_TONES.neutral,
+        soft: 'neutral',
         hint: 'Every workspace, its people and counts',
       },
     ],
@@ -51,16 +52,16 @@ export const ADMIN_NAV_SECTIONS = [
         to: '/admin/system',
         label: 'System status',
         icon: ServerCog,
-        tone: 'from-emerald-500 to-teal-600',
-        soft: 'teal',
+        tone: GRADIENT_TONES.neutral,
+        soft: 'neutral',
         hint: 'Database, queue, worker, storage and email',
       },
       {
         to: '/admin/audit',
         label: 'Audit log',
         icon: ScrollText,
-        tone: 'from-amber-400 to-amber-600',
-        soft: 'amber',
+        tone: GRADIENT_TONES.neutral,
+        soft: 'neutral',
         hint: 'What platform admins did, and why',
       },
     ],
@@ -73,7 +74,7 @@ export const ADMIN_AREA = {
   label: 'Admin',
   description: 'Operator console',
   icon: ShieldCheck,
-  tone: 'from-fuchsia-500 to-purple-600',
+  tone: GRADIENT_TONES.neutral,
   sections: ADMIN_NAV_SECTIONS,
 };
 

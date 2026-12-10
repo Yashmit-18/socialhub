@@ -43,7 +43,8 @@ export const NAV_LINKS = [
   { href: '#faq', label: 'FAQ' },
 ];
 
-export const MARQUEE_ITEMS = [
+/** Product capabilities, listed under the hero. */
+export const HIGHLIGHTS = [
   'Official Meta Graph API',
   'Facebook Login for Business',
   'Instagram Login',
@@ -412,7 +413,7 @@ export const ROADMAP = [
   },
   {
     status: 'Verifying with Meta',
-    tone: 'indigo',
+    tone: 'blue',
     title: 'Facebook & Instagram accounts',
     items: [
       'Facebook Login and Instagram Login',

@@ -45,7 +45,7 @@ export function TabNav({ label, tabs, className }) {
         <li
           ref={underlineRef}
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-gradient-to-r from-brand-500 to-pink-500 opacity-0 data-[ready]:transition-[transform,width,opacity] data-[ready]:duration-500 data-[ready]:ease-out-expo"
+          className="pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-brand-600 opacity-0 dark:bg-brand-400 data-[ready]:transition-[transform,width,opacity] data-[ready]:duration-500 data-[ready]:ease-out-expo"
         />
         {tabs.map((tab) => (
           <li key={tab.to}>
@@ -92,7 +92,7 @@ export function TabButtons({ label, tabs, value, onChange, className }) {
                 active
                   ? cn(
                       TAB_ACTIVE,
-                      'before:absolute before:inset-x-2 before:bottom-0 before:h-0.5 before:rounded-full before:bg-gradient-to-r before:from-brand-500 before:to-pink-500',
+                      'before:absolute before:inset-x-2 before:bottom-0 before:h-0.5 before:rounded-full before:bg-brand-600 dark:before:bg-brand-400',
                     )
                   : TAB_IDLE,
               )}

@@ -197,7 +197,7 @@ export function RestrictedState({ title, description, className }) {
 export function ErrorState({ error, onRetry, title = 'Something went wrong' }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center" role="alert">
-      <div className="relative mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-50 to-orange-50 text-rose-600 ring-1 ring-rose-500/15 ring-inset dark:from-rose-500/15 dark:to-orange-500/10 dark:text-rose-400">
+      <div className="relative mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-500/15 ring-inset dark:bg-rose-500/15 dark:text-rose-400">
         <AlertTriangle className="h-5 w-5" aria-hidden="true" />
       </div>
       <h3 className="text-base font-semibold">{title}</h3>

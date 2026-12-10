@@ -9,9 +9,8 @@ export function LogoMark({ className }) {
     <svg viewBox="0 0 32 32" className={cn('h-8 w-8', className)} aria-hidden="true">
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6366f1" />
-          <stop offset="0.55" stopColor="#a855f7" />
-          <stop offset="1" stopColor="#ec4899" />
+          <stop offset="0" stopColor="#3c7fed" />
+          <stop offset="1" stopColor="#1a4094" />
         </linearGradient>
       </defs>
       <rect width="32" height="32" rx="9" fill={`url(#${gradientId})`} />

@@ -359,7 +359,7 @@ export function AccountSelector({
     <Card className={className} aria-labelledby={titleId}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pt-5 sm:px-6">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md ring-1 shadow-slate-900/10 ring-white/20 ring-inset">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md ring-1 shadow-slate-900/10 ring-white/20 ring-inset">
             <Share2 className="h-4 w-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">

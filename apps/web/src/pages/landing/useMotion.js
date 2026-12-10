@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 const hasObserver = () => typeof window !== 'undefined' && 'IntersectionObserver' in window;
 const clamp = (value, min = -1, max = 1) => Math.min(max, Math.max(min, value));
-const finePointer = () => Boolean(window.matchMedia?.('(pointer: fine)').matches);
 
 export function prefersReducedMotion() {
   return (
@@ -125,82 +124,6 @@ export function usePauseOffscreen(rootRef) {
       for (const section of sections) section.removeAttribute('data-offscreen');
     };
   }, [rootRef]);
-}
-
-/**
- * Pointer parallax: while the pointer moves over `areaRef`, writes its position (-1…1 from
- * the centre of the area) to `--px`/`--py` on `stageRef` and on the area itself. Mouse and pen
- * only, never under reduced motion. CSS turns the values into tilt and depth (see
- * `.lp-parallax`, `.lp-depth` and `.lp-social-depth`).
- */
-export function usePointerParallax(areaRef, stageRef) {
-  const reduced = useReducedMotion();
-
-  useEffect(() => {
-    const area = areaRef.current;
-    const stage = stageRef.current;
-    if (!area || !stage || reduced || !finePointer()) return undefined;
-    let frame = 0;
-    let x = 0;
-    let y = 0;
-    const write = () => {
-      frame = 0;
-      // The stage declares its own defaults, so the hero section needs the values as well.
-      for (const node of [stage, area]) {
-        node.style.setProperty('--px', x.toFixed(3));
-        node.style.setProperty('--py', y.toFixed(3));
-      }
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(write);
-    };
-    const onMove = (event) => {
-      const rect = area.getBoundingClientRect();
-      x = clamp((event.clientX - rect.left - rect.width / 2) / (rect.width / 2 || 1));
-      y = clamp((event.clientY - rect.top - rect.height / 2) / (rect.height / 2 || 1));
-      schedule();
-    };
-    const onLeave = () => {
-      x = 0;
-      y = 0;
-      schedule();
-    };
-    area.addEventListener('pointermove', onMove, { passive: true });
-    area.addEventListener('pointerleave', onLeave);
-    return () => {
-      cancelAnimationFrame(frame);
-      area.removeEventListener('pointermove', onMove);
-      area.removeEventListener('pointerleave', onLeave);
-    };
-  }, [areaRef, stageRef, reduced]);
-}
-
-/** Returns a ref whose element leans towards the pointer while hovered (`.lp-magnetic`). */
-export function useMagnetic(strength = 0.25) {
-  const ref = useRef(null);
-  const reduced = useReducedMotion();
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || reduced || !finePointer()) return undefined;
-    const onMove = (event) => {
-      const rect = node.getBoundingClientRect();
-      const x = (event.clientX - rect.left - rect.width / 2) * strength;
-      const y = (event.clientY - rect.top - rect.height / 2) * strength;
-      node.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-    };
-    const onLeave = () => {
-      node.style.translate = '';
-    };
-    node.addEventListener('pointermove', onMove, { passive: true });
-    node.addEventListener('pointerleave', onLeave);
-    return () => {
-      node.removeEventListener('pointermove', onMove);
-      node.removeEventListener('pointerleave', onLeave);
-    };
-  }, [reduced, strength]);
-
-  return ref;
 }
 
 /**
