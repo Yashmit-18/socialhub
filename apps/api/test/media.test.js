@@ -235,7 +235,13 @@ describe('completing an upload', () => {
     const media = await uploadMedia(team.editor.token, ws);
     const again = await complete(team.editor.token, ws, media.id);
     expect(again.status).toBe(200);
-    expect(again.body.media).toEqual(media);
+    // Signed links count their expiry from the second they are made: compare the file, not the link.
+    const unsigned = (m) => ({
+      ...m,
+      url: m.url?.split('?')[0],
+      thumbnailUrl: m.thumbnailUrl?.split('?')[0],
+    });
+    expect(unsigned(again.body.media)).toEqual(unsigned(media));
     const logs = await ActivityLog.find({ action: 'media.uploaded' });
     expect(logs).toHaveLength(1);
     expect(logs[0].target.label).toBe('photo.jpg');

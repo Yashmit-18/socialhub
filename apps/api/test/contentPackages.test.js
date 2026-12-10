@@ -62,7 +62,15 @@ describe('creating and reading drafts', () => {
     const file = (link) => link.split('?')[0];
     const sameDraft = (pkg) => ({
       ...pkg,
-      media: pkg.media.map((m) => ({ ...m, media: { ...m.media, url: file(m.media.url) } })),
+      media: pkg.media.map((m) => ({
+        ...m,
+        media: {
+          ...m.media,
+          url: file(m.media.url),
+          // Images are their own thumbnail: the same signed link.
+          thumbnailUrl: m.media.thumbnailUrl && file(m.media.thumbnailUrl),
+        },
+      })),
     });
     expect(file(draft.media[0].media.url)).toBe(file(media.url));
     expect(draft.media[0].media.url).toMatch(/[?&]expires=\d+&signature=[^&]+$/);
