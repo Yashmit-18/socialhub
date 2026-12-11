@@ -69,7 +69,7 @@ export default function AcceptInvitationPage() {
 
   return (
     <CenteredShell>
-      <div className="flex h-12 w-12 animate-pop-in items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-700/20 ring-1 ring-white/25 ring-inset">
+      <div className="flex h-12 w-12 animate-pop-in items-center justify-center rounded-2xl bg-gradient-to-br from-brand-700 to-brand-950 text-gold-300 dark:from-brand-600 dark:to-brand-900 shadow-lg shadow-brand-950/25 ring-1 ring-gold-300/30 ring-inset">
         <MailOpen className="h-6 w-6" aria-hidden="true" />
       </div>
       <h1 className="mt-5 text-2xl font-semibold tracking-tight break-words">

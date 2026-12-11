@@ -54,7 +54,7 @@ function WorkspaceSwitcher({ current }) {
           className={cn(
             'group flex w-full items-center gap-3 rounded-lg border px-2.5 py-2 text-left text-white transition-[border-color,background-color] duration-150',
             'border-white/[0.09] bg-white/[0.05] hover:border-white/[0.16] hover:bg-white/[0.08]',
-            open && 'border-brand-300/50 ring-2 ring-brand-400/20',
+            open && 'border-gold-300/40 ring-2 ring-gold-400/15',
           )}
         >
           {current ? (
@@ -190,7 +190,7 @@ function SidebarContent({ workspace, can, sections, area, onNavigate }) {
         <div
           ref={pillRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 right-3 left-3 rounded-lg bg-white/[0.08] opacity-0 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)] before:absolute before:top-1/2 before:left-0 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-brand-400 data-[ready]:transition-[transform,height,opacity] data-[ready]:duration-300 data-[ready]:ease-out-expo"
+          className="pointer-events-none absolute top-0 right-3 left-3 rounded-lg bg-white/[0.08] opacity-0 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)] before:absolute before:top-1/2 before:left-0 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-gold-400 data-[ready]:transition-[transform,height,opacity] data-[ready]:duration-300 data-[ready]:ease-out-expo"
         />
         {sections.map((section) => (
           <div key={section.id} className={cn(section.label && 'mt-6')}>
@@ -223,14 +223,14 @@ function SidebarContent({ workspace, can, sections, area, onNavigate }) {
                             className={cn(
                               'h-[18px] w-[18px] transition-colors duration-150',
                               isActive
-                                ? 'text-brand-300'
+                                ? 'text-gold-300'
                                 : 'text-white/45 group-hover:text-white/80',
                             )}
                             aria-hidden="true"
                           />
                           <span className="flex-1">{label}</span>
                           {count > 0 && (
-                            <span className="rounded-full bg-brand-500 px-1.5 py-px text-[11px] font-semibold text-white tabular-nums">
+                            <span className="rounded-full bg-gold-400 px-1.5 py-px text-[11px] font-semibold text-ink tabular-nums">
                               {count > 99 ? '99+' : count}
                               <span className="sr-only"> to share</span>
                             </span>

@@ -258,10 +258,10 @@ function SampleScene() {
 export function PlatformMarks({ className }) {
   return (
     <span className={cn('flex shrink-0 -space-x-1.5', className)} aria-hidden="true">
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1877f2] text-white ring-2 ring-[#0e1e35]">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1877f2] text-white ring-2 ring-[#0b162e]">
         <FacebookIcon className="h-4 w-4" />
       </span>
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white ring-2 ring-[#0e1e35]">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#feda75] via-[#d62976] to-[#4f5bd5] text-white ring-2 ring-[#0b162e]">
         <InstagramIcon className="h-3.5 w-3.5" />
       </span>
     </span>
@@ -273,7 +273,7 @@ export function AuthShowcase() {
   return (
     <>
       <h2 className="max-w-md animate-rise text-[2rem] leading-[1.12] font-semibold tracking-[-0.03em] text-white xl:text-[2.4rem] [@media(max-height:720px)]:text-[1.75rem]">
-        One home for your team&apos;s <span className="text-brand-300">social presence.</span>
+        One home for your team&apos;s <span className="text-gold-300">social presence.</span>
       </h2>
       <ul className="mt-7 max-w-md space-y-4 [@media(max-height:820px)]:space-y-2.5">
         {HIGHLIGHTS.map(({ icon: Icon, title, body }, i) => (
@@ -282,7 +282,7 @@ export function AuthShowcase() {
             className="flex animate-rise items-start gap-3.5"
             style={{ animationDelay: `${120 + i * 80}ms` }}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-brand-300 ring-1 ring-white/10 ring-inset [@media(max-height:820px)]:h-7 [@media(max-height:820px)]:w-7 [@media(max-height:820px)]:rounded-lg">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-gold-300 ring-1 ring-gold-300/20 ring-inset [@media(max-height:820px)]:h-7 [@media(max-height:820px)]:w-7 [@media(max-height:820px)]:rounded-lg">
               <Icon
                 className="h-[18px] w-[18px] [@media(max-height:820px)]:h-3.5 [@media(max-height:820px)]:w-3.5"
                 aria-hidden="true"

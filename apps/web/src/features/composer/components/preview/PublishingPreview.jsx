@@ -6,6 +6,7 @@ import { Card, CardHeader } from '../../../../components/ui/Card.jsx';
 import { EmptyState, Skeleton } from '../../../../components/ui/Feedback.jsx';
 import { PreviewArt } from '../../../../components/ui/illustrations.jsx';
 import { segmentItem, segmentTrack } from '../../../../components/ui/segmented.js';
+import { GRADIENT_TONES } from '../../../../components/ui/tones.js';
 import { cn } from '../../../../lib/utils.js';
 import { PLATFORM_RULES, platformLabel } from '../../constants/platformRules.js';
 import { accountBlocker } from '../../model/accounts.js';
@@ -243,7 +244,7 @@ export function PublishingPreview({ state, accounts, status = 'ready', className
     <Card aria-labelledby={titleId} className={cn('min-w-0', className)}>
       <CardHeader
         icon={Eye}
-        tone="from-brand-500 to-brand-700"
+        tone={GRADIENT_TONES.brand}
         title={
           // The badge sits with the title so the note below keeps the full width on phones.
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

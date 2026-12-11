@@ -371,8 +371,8 @@ export function BrokenLinkArt({ className }) {
     <Frame className={className}>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3c7fed" />
-          <stop offset="1" stopColor="#1a4094" />
+          <stop offset="0" stopColor="#34539f" />
+          <stop offset="1" stopColor="#121f45" />
         </linearGradient>
       </defs>
       <path d="M62 43l36-16" stroke={gradient} strokeWidth="5" strokeLinecap="round" />

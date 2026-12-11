@@ -9,8 +9,10 @@
  * older callers stay consistent without each being changed.
  *
  * - SOFT_TONES: the quiet tinted chip used for icons inside cards, stat tiles and empty states.
- * - GRADIENT_TONES: the solid section tile (page header, numbered steps, area markers): a
- *   same-hue blue that deepens slightly, never a mix of hues.
+ * - GRADIENT_TONES: the solid section tile (page header, numbered steps, area markers). The
+ *   brand tile is midnight sapphire with a champagne gold icon and a gold hairline (it sets the
+ *   text and ring colour too, so callers' `text-white ring-white/20` give way to it); the
+ *   categorical tiles stay one hue that deepens slightly.
  */
 const SOFT_BRAND = 'bg-brand-50 text-brand-600 dark:bg-brand-400/10 dark:text-brand-300';
 
@@ -31,7 +33,8 @@ export const SOFT_TONES = {
   instagram: 'bg-pink-50 text-pink-600 dark:bg-pink-400/10 dark:text-pink-300',
 };
 
-const GRADIENT_BRAND = 'from-brand-500 to-brand-700';
+const GRADIENT_BRAND =
+  'from-brand-700 to-brand-950 text-gold-300 ring-gold-300/30 dark:from-brand-600 dark:to-brand-900';
 
 export const GRADIENT_TONES = {
   brand: GRADIENT_BRAND,

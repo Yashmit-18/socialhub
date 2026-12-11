@@ -28,6 +28,7 @@ import { PageHeader } from '../../components/layout/AppShell.jsx';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card.jsx';
 import { RestrictedState } from '../../components/ui/Feedback.jsx';
 import { segmentItem, segmentTrack } from '../../components/ui/segmented.js';
+import { GRADIENT_TONES } from '../../components/ui/tones.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { useSocialAccounts } from '../../lib/queries.js';
@@ -260,11 +261,11 @@ function MoreOptions({ open, onToggle, summary, children }) {
         onClick={onToggle}
         className="flex w-full items-center gap-3 px-5 py-4 text-left sm:px-6"
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md ring-1 shadow-slate-900/10 ring-white/20 ring-inset">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-700 to-brand-950 text-gold-300 dark:from-brand-600 dark:to-brand-900 shadow-md ring-1 shadow-slate-900/10 ring-gold-300/30 ring-inset">
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold text-brand-600 dark:text-brand-300">
+          <span className="block text-xs font-semibold text-gold-700 dark:text-gold-300">
             Step 3 · optional
           </span>
           <span className="block text-[15px] font-semibold text-slate-900 dark:text-white">
@@ -742,9 +743,8 @@ function Composer() {
           <Section
             id="composer-post"
             icon={PenLine}
-            tone="from-brand-500 to-brand-700"
+            tone={GRADIENT_TONES.brand}
             step="Step 2"
-            stepClassName="text-brand-600 dark:text-brand-300"
             title="Your post"
             description="One caption for every platform, or a different one for Facebook and Instagram."
           >

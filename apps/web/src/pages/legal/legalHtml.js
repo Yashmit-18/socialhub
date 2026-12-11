@@ -62,7 +62,7 @@ export function blockHtml(block, contact) {
 }
 
 const LOGO_SVG =
-  '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><defs><linearGradient id="sh-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3c7fed"/><stop offset="1" stop-color="#1a4094"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#sh-logo)"/><circle cx="11" cy="16" r="3.2" fill="#fff"/><circle cx="21.5" cy="10" r="2.6" fill="#fff" opacity=".85"/><circle cx="21.5" cy="22" r="2.6" fill="#fff" opacity=".85"/><path d="M13.6 14.6l5.6-3.2M13.6 17.4l5.6 3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><defs><linearGradient id="sh-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34539f"/><stop offset="1" stop-color="#121f45"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#sh-logo)"/><circle cx="11" cy="16" r="3.2" fill="#ebc98b"/><circle cx="21.5" cy="10" r="2.6" fill="#ebc98b" opacity=".85"/><circle cx="21.5" cy="22" r="2.6" fill="#ebc98b" opacity=".85"/><path d="M13.6 14.6l5.6-3.2M13.6 17.4l5.6 3.2" stroke="#ebc98b" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
 function legalNav(currentSlug, label) {
   const items = LEGAL_LINKS.map(
@@ -96,7 +96,7 @@ export function renderLegalDocument(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(doc.title)} · SocialHub</title>
 <meta name="description" content="${escapeHtml(doc.description)}">
-<meta name="theme-color" content="#2263d7">
+<meta name="theme-color" content="#0b162e">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/legal.css">
 <script src="/theme-init.js"></script>
@@ -130,8 +130,8 @@ ${legalNav(doc.slug, 'All legal documents')}
 }
 
 /** Shared stylesheet, served as /legal.css. Light by default; `html.dark` from theme-init.js. */
-export const LEGAL_CSS = `:root{--bg:#f5f7fa;--card:#ffffff;--text:#131923;--muted:#4c5561;--faint:#6a737f;--line:#e3e7ec;--brand:#1b50b9;--brand-soft:#eff6ff;--note:#f2f4f6;color-scheme:light}
-html.dark{--bg:#0b1016;--card:#141a22;--text:#f2f4f6;--muted:#ced3db;--faint:#98a0ab;--line:rgba(255,255,255,.1);--brand:#96c0fe;--brand-soft:rgba(60,127,237,.16);--note:rgba(255,255,255,.05);color-scheme:dark}
+export const LEGAL_CSS = `:root{--bg:#f8f6f3;--card:#ffffff;--text:#131923;--muted:#4c5561;--faint:#6a737f;--line:#e3e7ec;--brand:#273f8b;--brand-soft:#f1f6fe;--note:#f2f4f6;color-scheme:light}
+html.dark{--bg:#0a0f19;--card:#121926;--text:#f2f4f6;--muted:#ced3db;--faint:#98a0ab;--line:rgba(255,255,255,.1);--brand:#a6c0f0;--brand-soft:rgba(83,119,198,.16);--note:rgba(255,255,255,.05);color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}

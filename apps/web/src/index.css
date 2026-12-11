@@ -5,12 +5,15 @@
 /*
  * SocialHub design tokens.
  *
- * - Palette: one professional blue for actions, selection and focus, a deep navy for the
- *   sidebar and dark bands, and cool neutral greys for everything else. Green, amber and red
- *   are only for status; Facebook blue and Instagram pink only for those platforms.
+ * - Palette ("midnight and champagne"): a deep sapphire navy for actions, links, selection and
+ *   focus; a champagne gold accent for the app's own chrome (sidebar marker, page tiles, tab
+ *   underlines, the logo); a midnight navy sidebar; a warm ivory page under white cards; and
+ *   cool neutral greys for text and borders. Green, amber and red are only for status; Facebook
+ *   blue and Instagram pink only for those platforms; violet only for simulated data. Gold is
+ *   never a status colour and never carries text on a light background below gold-700.
  * - Neutrals: Tailwind's `slate` scale re-tuned to a cool, low-chroma grey (same lightness
- *   steps, so contrast is unchanged). Pages sit on a light grey canvas with white cards.
- * - Surfaces are flat: a hairline border and a soft neutral shadow, no glows or gradients.
+ *   steps, so contrast is unchanged).
+ * - Surfaces are flat: a hairline border and a soft neutral shadow, no glows.
  * - Motion: short expo-out entrances. Entrance animations use `backwards` fill only, so nothing
  *   keeps a transform (and its containing block) afterwards. Everything collapses to an
  *   instant change under `prefers-reduced-motion`.
@@ -18,18 +21,34 @@
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Brand blue: 600 is the primary (5.5:1 on white), 700 its hover and link colour. */
-  --color-brand-50: oklch(0.97 0.016 258);
-  --color-brand-100: oklch(0.935 0.033 258);
-  --color-brand-200: oklch(0.88 0.062 258);
-  --color-brand-300: oklch(0.8 0.1 258);
-  --color-brand-400: oklch(0.7 0.148 259);
-  --color-brand-500: oklch(0.61 0.18 260);
-  --color-brand-600: oklch(0.53 0.19 261);
-  --color-brand-700: oklch(0.465 0.175 262);
-  --color-brand-800: oklch(0.4 0.145 263);
-  --color-brand-900: oklch(0.34 0.11 264);
-  --color-brand-950: oklch(0.25 0.075 264);
+  /* Sapphire navy: 600 is the primary (7.5:1 on white), 700 its hover and link colour. */
+  --color-brand-50: oklch(0.972 0.012 262);
+  --color-brand-100: oklch(0.94 0.028 262);
+  --color-brand-200: oklch(0.885 0.05 263);
+  --color-brand-300: oklch(0.8 0.082 263);
+  --color-brand-400: oklch(0.68 0.12 263);
+  --color-brand-500: oklch(0.565 0.145 264);
+  --color-brand-600: oklch(0.455 0.145 266);
+  --color-brand-700: oklch(0.395 0.13 267);
+  --color-brand-800: oklch(0.34 0.108 267);
+  --color-brand-900: oklch(0.29 0.085 267);
+  --color-brand-950: oklch(0.215 0.06 267);
+
+  /*
+   * Champagne gold, the accent. 300/400 on navy (11:1 on the sidebar); 600 for marks on white
+   * (3.7:1, not for text); 700 and darker for text on light backgrounds (5.6:1).
+   */
+  --color-gold-50: oklch(0.978 0.016 88);
+  --color-gold-100: oklch(0.95 0.036 86);
+  --color-gold-200: oklch(0.905 0.062 84);
+  --color-gold-300: oklch(0.85 0.088 82);
+  --color-gold-400: oklch(0.79 0.104 80);
+  --color-gold-500: oklch(0.72 0.11 78);
+  --color-gold-600: oklch(0.62 0.104 75);
+  --color-gold-700: oklch(0.52 0.09 72);
+  --color-gold-800: oklch(0.43 0.074 70);
+  --color-gold-900: oklch(0.36 0.058 68);
+  --color-gold-950: oklch(0.26 0.04 66);
 
   --color-slate-50: oklch(0.984 0.002 255);
   --color-slate-100: oklch(0.966 0.004 255);
@@ -43,18 +62,18 @@
   --color-slate-900: oklch(0.212 0.022 260);
   --color-slate-950: oklch(0.155 0.02 260);
 
-  /* Page background (light) and the sidebar's deep navy (light and dark themes). */
-  --color-canvas: oklch(0.976 0.004 255);
-  --color-ink: oklch(0.235 0.05 258);
-  --color-ink-dark: oklch(0.155 0.02 258);
+  /* Page background (warm ivory) and the sidebar's midnight navy (light and dark themes). */
+  --color-canvas: oklch(0.975 0.0055 85);
+  --color-ink: oklch(0.205 0.05 264);
+  --color-ink-dark: oklch(0.145 0.026 264);
   /*
    * Dark theme layers, darkest to lightest: sidebar (ink-dark), page (canvas-dark), cards
-   * (surface-dark), raised parts inside cards (surface-dark-raised). Each step is far enough
-   * apart to read as a layer without borders doing all the work.
+   * (surface-dark), raised parts inside cards (surface-dark-raised). A midnight blue rather than
+   * a grey, and each step far enough apart to read as a layer without borders doing all the work.
    */
-  --color-canvas-dark: oklch(0.17 0.016 258);
-  --color-surface-dark: oklch(0.215 0.018 258);
-  --color-surface-dark-raised: oklch(0.252 0.02 258);
+  --color-canvas-dark: oklch(0.168 0.024 264);
+  --color-surface-dark: oklch(0.212 0.028 264);
+  --color-surface-dark-raised: oklch(0.25 0.03 264);
 
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.04);
   --shadow-lift: 0 1px 2px rgb(16 24 40 / 0.06), 0 8px 20px -6px rgb(16 24 40 / 0.12);
@@ -288,9 +307,9 @@
   }
 }
 
-/* Highlighted words: the brand blue, deepening slightly across the word. */
+/* Highlighted words: sapphire deepening across the word; champagne gold in the dark theme. */
 @utility gradient-text {
-  @apply bg-gradient-to-r from-brand-600 to-brand-800 bg-clip-text text-transparent dark:from-brand-300 dark:to-brand-400;
+  @apply bg-gradient-to-r from-brand-600 to-brand-800 bg-clip-text text-transparent dark:from-gold-200 dark:to-gold-400;
 }
 
 /* ---------- Motion helpers ---------- */
@@ -336,12 +355,18 @@
     animation: fade-in 220ms ease-out backwards;
   }
 
-  /* App sidebar: a solid deep navy, a touch lighter at the top. */
+  /*
+   * App sidebar: midnight navy, a touch lighter at the top, with a hairline of champagne gold
+   * along its inner edge.
+   */
   .sidebar-ink {
-    background: linear-gradient(180deg, oklch(0.25 0.05 258) 0%, var(--color-ink) 40%);
+    background:
+      linear-gradient(180deg, oklch(0.245 0.058 264) 0%, var(--color-ink) 42%), var(--color-ink);
+    box-shadow: inset -1px 0 0 0 oklch(0.79 0.104 80 / 0.16);
   }
   .dark .sidebar-ink {
     background: var(--color-ink-dark);
+    box-shadow: inset -1px 0 0 0 oklch(0.79 0.104 80 / 0.1);
   }
 
   /*

@@ -9,17 +9,18 @@ export function LogoMark({ className }) {
     <svg viewBox="0 0 32 32" className={cn('h-8 w-8', className)} aria-hidden="true">
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3c7fed" />
-          <stop offset="1" stopColor="#1a4094" />
+          <stop offset="0" stopColor="#34539f" />
+          <stop offset="1" stopColor="#121f45" />
         </linearGradient>
       </defs>
+      {/* Midnight sapphire tile, champagne gold mark. */}
       <rect width="32" height="32" rx="9" fill={`url(#${gradientId})`} />
-      <circle cx="11" cy="16" r="3.2" fill="#fff" />
-      <circle cx="21.5" cy="10" r="2.6" fill="#fff" opacity=".85" />
-      <circle cx="21.5" cy="22" r="2.6" fill="#fff" opacity=".85" />
+      <circle cx="11" cy="16" r="3.2" fill="#ebc98b" />
+      <circle cx="21.5" cy="10" r="2.6" fill="#ebc98b" opacity=".85" />
+      <circle cx="21.5" cy="22" r="2.6" fill="#ebc98b" opacity=".85" />
       <path
         d="M13.6 14.6l5.6-3.2M13.6 17.4l5.6 3.2"
-        stroke="#fff"
+        stroke="#ebc98b"
         strokeWidth="1.8"
         strokeLinecap="round"
       />
@@ -38,7 +39,7 @@ export function Logo({ className, light = false }) {
         )}
       >
         Social
-        <span className={light ? 'text-brand-300' : 'text-brand-600 dark:text-brand-400'}>Hub</span>
+        <span className={light ? 'text-gold-300' : 'text-brand-600 dark:text-gold-300'}>Hub</span>
       </span>
     </span>
   );

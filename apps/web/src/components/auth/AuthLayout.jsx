@@ -7,9 +7,9 @@ import { Logo } from '../ui/Brand.jsx';
 import { ThemeToggle } from '../ui/ThemeToggle.jsx';
 import { AuthShowcase, PlatformMarks } from './AuthShowcase.jsx';
 
-/** The deep navy of the panel (and of the phone header), a shade deeper in the dark theme. */
+/** The midnight navy of the panel (and of the phone header), a shade deeper in the dark theme. */
 const INK =
-  'bg-[linear-gradient(165deg,#12284a_0%,#0e1e35_55%,#0b1729_100%)] dark:bg-[linear-gradient(165deg,#0d1a2e_0%,#0a1322_55%,#070d17_100%)]';
+  'bg-[linear-gradient(165deg,#15244a_0%,#0b162e_55%,#08101f_100%)] dark:bg-[linear-gradient(165deg,#0d1730_0%,#080f1f_55%,#050a15_100%)]';
 
 /**
  * The frame of the sign-in, sign-up and password screens. Large screens: the product panel on
@@ -59,7 +59,7 @@ export function AuthLayout({ title, subtitle, children, footer, pageTitle }) {
       <div className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden">
         <header
           className={cn(
-            'relative isolate overflow-hidden rounded-b-[1.75rem] px-5 pt-3 pb-5 shadow-[0_18px_40px_-24px_rgb(14_30_53/0.7)] sm:mx-6 sm:mt-4 sm:rounded-[1.75rem] sm:px-7 dark:ring-1 dark:ring-white/[0.07] dark:ring-inset',
+            'relative isolate overflow-hidden rounded-b-[1.75rem] px-5 pt-3 pb-5 shadow-[0_18px_40px_-24px_rgb(11_22_46/0.7)] sm:mx-6 sm:mt-4 sm:rounded-[1.75rem] sm:px-7 dark:ring-1 dark:ring-white/[0.07] dark:ring-inset',
             INK,
             'lg:absolute lg:top-0 lg:right-0 lg:z-10 lg:m-0 lg:rounded-none lg:bg-none lg:p-5 lg:shadow-none lg:dark:bg-none lg:dark:ring-0',
           )}
@@ -89,7 +89,10 @@ export function AuthLayout({ title, subtitle, children, footer, pageTitle }) {
         <main className="flex flex-1 flex-col items-center justify-start px-4 pt-6 pb-8 sm:justify-center sm:px-8 lg:py-10 [@media(max-height:780px)]:lg:py-5">
           <div className="w-full max-w-md">
             <div className="relative animate-scale-in overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(16_24_40/0.05),0_28px_56px_-28px_rgb(16_24_40/0.25)] dark:border-white/10 dark:bg-surface-dark dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_30px_80px_-20px_rgb(0_0_0/0.8)]">
-              <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-brand-600" />
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-gold-300 via-gold-500 to-gold-600"
+              />
               <div className="px-6 pt-7 pb-7 sm:px-8 sm:pt-8">
                 <h1 className="animate-rise text-[1.625rem] leading-tight font-semibold tracking-[-0.025em] text-slate-900 sm:text-[1.75rem] dark:text-white">
                   {title}

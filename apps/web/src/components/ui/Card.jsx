@@ -12,7 +12,7 @@ export function Card({ className, children, interactive = false, ...props }) {
 }
 
 /**
- * `tone` (gradient classes, e.g. 'from-brand-500 to-brand-700') paints the icon tile in that
+ * `tone` (gradient classes, e.g. GRADIENT_TONES.brand) paints the icon tile in that
  * colour; without it the icon sits on a soft chip in the colour of the page's section (or
  * `iconTone`, a key of SOFT_TONES, e.g. 'danger' for a danger zone). `step` adds a small label
  * such as "Step 2" above the title, in `stepClassName`. `titleId` lets the card name itself
@@ -53,7 +53,7 @@ export function CardHeader({
           {step && (
             <p
               className={cn(
-                'text-xs font-semibold text-brand-600 dark:text-brand-300',
+                'text-xs font-semibold text-gold-700 dark:text-gold-300',
                 stepClassName,
               )}
             >
