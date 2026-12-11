@@ -27,15 +27,35 @@ const escapeHtml = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 
+/*
+ * The app's palette ("midnight and champagne"), written out for email clients: inline styles
+ * only, plus `bgcolor` attributes for clients that ignore CSS backgrounds. Midnight header with
+ * the wordmark ("Hub" in champagne gold), a thin gold rule, a sapphire button, ivory page.
+ */
+const EMAIL = {
+  page: '#f8f6f3',
+  card: '#ffffff',
+  border: '#e7e2d8',
+  ink: '#0b162e',
+  gold: '#deb36a',
+  goldText: '#ebc98b',
+  goldSoft: '#fcf7ec',
+  action: '#304fa6',
+  text: '#131923',
+  body: '#334155',
+  muted: '#5b6472',
+};
+
 function layout({ heading, body, ctaLabel, ctaUrl, footer }) {
-  return `<!doctype html><html><body style="margin:0;background:#f5f7fa;font-family:Inter,Segoe UI,Arial,sans-serif;color:#0f172a">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
-  <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:16px;padding:32px">
-    <tr><td style="font-size:18px;font-weight:700;color:#1b50b9">SocialHub</td></tr>
-    <tr><td style="padding-top:20px;font-size:22px;font-weight:700">${escapeHtml(heading)}</td></tr>
-    <tr><td style="padding-top:12px;font-size:15px;line-height:1.6;color:#334155">${body}</td></tr>
-    <tr><td style="padding-top:24px"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background:#2263d7;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${escapeHtml(ctaLabel)}</a></td></tr>
-    <tr><td style="padding-top:24px;font-size:12px;line-height:1.6;color:#64748b">${escapeHtml(footer)}<br>If the button does not work, open: ${escapeHtml(ctaUrl)}</td></tr>
+  return `<!doctype html><html><body style="margin:0;background:${EMAIL.page};font-family:Inter,Segoe UI,Arial,sans-serif;color:${EMAIL.text}">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${EMAIL.page}" style="background:${EMAIL.page};padding:32px 12px"><tr><td align="center">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${EMAIL.card}" style="max-width:520px;background:${EMAIL.card};border:1px solid ${EMAIL.border};border-radius:16px;border-collapse:separate;overflow:hidden">
+    <tr><td bgcolor="${EMAIL.ink}" style="background:${EMAIL.ink};padding:20px 32px;border-radius:15px 15px 0 0;font-size:18px;font-weight:700;letter-spacing:-0.01em;color:#ffffff">Social<span style="color:${EMAIL.goldText}">Hub</span></td></tr>
+    <tr><td bgcolor="${EMAIL.gold}" style="background:${EMAIL.gold};height:3px;line-height:3px;font-size:0">&nbsp;</td></tr>
+    <tr><td style="padding:28px 32px 0;font-size:22px;font-weight:700;color:${EMAIL.ink}">${escapeHtml(heading)}</td></tr>
+    <tr><td style="padding:12px 32px 0;font-size:15px;line-height:1.6;color:${EMAIL.body}">${body}</td></tr>
+    <tr><td style="padding:24px 32px 0"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background:${EMAIL.action};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${escapeHtml(ctaLabel)}</a></td></tr>
+    <tr><td style="padding:24px 32px 32px;font-size:12px;line-height:1.6;color:${EMAIL.muted}">${escapeHtml(footer)}<br>If the button does not work, open: ${escapeHtml(ctaUrl)}</td></tr>
   </table></td></tr></table></body></html>`;
 }
 
@@ -113,7 +133,7 @@ export function sendNotificationEmail({
     .filter((q) => q?.text)
     .map(
       (q) =>
-        `<div style="margin-top:12px"><div style="font-size:12px;color:#64748b">${escapeHtml(q.label)}</div><div style="margin-top:4px;padding:10px 14px;border-left:3px solid #96c0fe;background:#eff6ff;border-radius:6px;color:#1e293b;white-space:pre-wrap">${escapeHtml(q.text)}</div></div>`,
+        `<div style="margin-top:12px"><div style="font-size:12px;color:${EMAIL.muted}">${escapeHtml(q.label)}</div><div style="margin-top:4px;padding:10px 14px;border-left:3px solid ${EMAIL.gold};background:${EMAIL.goldSoft};border-radius:6px;color:#1e293b;white-space:pre-wrap">${escapeHtml(q.text)}</div></div>`,
     )
     .join('');
   const text = [
