@@ -108,6 +108,7 @@ describe('Plan my week', () => {
       hashtags: ['FreshBread', 'pune'],
       imagePrompt: 'Fresh bread on a wooden table in morning light',
       needsDetails: false,
+      poster: null,
     });
     // Hashtags written at the end of a caption are moved to the list.
     expect(res.body.posts[2].caption).toBe('Weekend treat: our cinnamon rolls are back! 🥐');
@@ -121,6 +122,48 @@ describe('Plan my week', () => {
     expect(request.prompt).toContain('Write 3 posts, one for each numbered time.');
     expect(request.system).toContain('Never write placeholders');
     expect(await AIExecution.countDocuments({ source: 'WEEK_PLAN' })).toBe(1);
+  });
+
+  it('writes the text for each picture, without numbers the post or notes do not have', async () => {
+    await geminiReady();
+    answerWith({
+      posts: [
+        post(1, 'Cinnamon rolls are back this Saturday!', {
+          poster: {
+            headline: 'Cinnamon Rolls Are Back #weekend',
+            subline: 'Only 99 rupees each',
+            badge: 'FRESH TODAY',
+            cta: 'Call 98290 12345',
+          },
+        }),
+        post(2, 'Our 3 best breads for 2 people', {
+          poster: { headline: '3 breads for 2', subline: '', badge: '', cta: 'Order now' },
+        }),
+        post(3, 'A quiet morning at the bakery', {
+          poster: { headline: '   ', subline: 'Come in', badge: 'NEW', cta: '' },
+        }),
+      ],
+    });
+    const res = await plan(team.owner.token, { times: TIMES, notes: 'Phone 98290-12345' });
+    expect(res.status).toBe(200);
+    expect(res.body.posts.map((p) => p.poster)).toEqual([
+      // The made-up price is left out; the phone number from the notes stays.
+      {
+        headline: 'Cinnamon Rolls Are Back',
+        subline: '',
+        badge: 'FRESH TODAY',
+        cta: 'Call 98290 12345',
+      },
+      { headline: '3 breads for 2', subline: '', badge: '', cta: 'Order now' },
+      // No headline: no text on this picture.
+      null,
+    ]);
+    const [request] = requests;
+    expect(request.system).toContain('"poster" is the short text printed on the picture');
+    expect(request.system).toContain('Never invent prices, discounts, offers');
+    const item = request.jsonSchema.properties.posts.items;
+    expect(item.required).toContain('poster');
+    expect(item.properties.poster.required).toEqual(['headline', 'subline', 'badge', 'cta']);
   });
 
   it('fills open times in order, skips empty posts and flags placeholders', async () => {

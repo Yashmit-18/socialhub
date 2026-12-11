@@ -535,6 +535,65 @@ describe('a detailed description written by AI before the image is made', () => 
     );
   });
 
+  it('with "poster", asks for an advert picture with calm space for text, and writes the text', async () => {
+    await writerReady();
+    writerAnswers({
+      description: DETAILED,
+      poster: {
+        headline: '  Birthday  cakes,\n made fresh #cake ',
+        subline: 'Now 20% off this week',
+        badge: 'MUST TRY',
+        cta: 'Order your cake today',
+      },
+    });
+    const res = await create(team.editor.token, {
+      description: 'birthday cake',
+      caption: 'Order your birthday cake today',
+      poster: true,
+    });
+    expect(res.status).toBe(201);
+    // The discount is in neither the caption nor the idea: it is left out.
+    expect(res.body.poster).toEqual({
+      headline: 'Birthday cakes, made fresh',
+      subline: '',
+      badge: 'MUST TRY',
+      cta: 'Order your cake today',
+    });
+    expect(writes[0].system).toContain('The picture becomes an eye-catching advert');
+    expect(writes[0].system).toContain('"poster" is the short text printed on the picture');
+    expect(writes[0].jsonSchema.required).toEqual(['description', 'poster']);
+    expect(images[0]).toContain('eye-catching advertising photo');
+    expect(images[0]).toContain('the bottom third calm and simple');
+  });
+
+  it('without "poster", or with a brand image style, keeps the usual picture', async () => {
+    await writerReady();
+    writerAnswers({ description: DETAILED });
+    const res = await create(team.editor.token, { description: 'birthday cake' });
+    expect(res.body.poster).toBeNull();
+    expect(writes[0].system).not.toContain('eye-catching advert');
+    expect(writes[0].jsonSchema.required).toEqual(['description']);
+    expect(images[0]).not.toContain('advertising photo');
+    expect(images[0]).not.toContain('bottom third');
+
+    // The brand's own image style wins over the advert look; the space for text stays.
+    const workspace = await Workspace.findById(ws);
+    workspace.brandKit = { imageStyle: 'Soft pastel watercolour' };
+    await workspace.save();
+    writerAnswers({ description: DETAILED, poster: { headline: '' } });
+    const styled = await create(team.editor.token, { description: 'birthday cake', poster: true });
+    expect(styled.status).toBe(201);
+    expect(styled.body.poster).toBeNull();
+    expect(images[1]).not.toContain('advertising photo');
+    expect(images[1]).toContain('the bottom third calm and simple');
+
+    // No writer answer at all: no text from the server (the website uses the caption).
+    writerAnswers(new AiProviderError({ kind: 'OVERLOADED', provider: 'GEMINI', model: 'x' }));
+    const failed = await create(team.editor.token, { description: 'birthday cake', poster: true });
+    expect(failed.status).toBe(201);
+    expect(failed.body.poster).toBeNull();
+  });
+
   it('spends no AI call on an image that is refused', async () => {
     await writerReady();
     writerAnswers({ description: DETAILED });

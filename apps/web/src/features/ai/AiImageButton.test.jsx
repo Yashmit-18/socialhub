@@ -8,6 +8,7 @@ import { setAccessToken } from '../../lib/api.js';
 import { jsonResponse, mockFetch } from '../../test/fetchMock.js';
 import { AiImageButton } from './AiImageButton.jsx';
 import { BASE, workspace } from './fixtures.js';
+import { posterFile } from './poster.js';
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
@@ -15,6 +16,12 @@ vi.mock('sonner', () => ({
 vi.mock('./stamp.js', async (importOriginal) => ({
   ...(await importOriginal()),
   stampedFile: vi.fn(async () => new File(['x'], 'ai-branded.jpg', { type: 'image/jpeg' })),
+}));
+// jsdom has no canvas: the drawing itself is checked in a real browser.
+vi.mock('./poster.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  posterBlob: vi.fn(async () => new Blob(['x'], { type: 'image/jpeg' })),
+  posterFile: vi.fn(async () => new File(['x'], 'ai-poster.jpg', { type: 'image/jpeg' })),
 }));
 
 const MEDIA_ID = 'f'.repeat(24);
@@ -112,6 +119,8 @@ describe('Create image with AI', () => {
       'Fresh croissants today',
     );
     await user.click(within(dialog).getByRole('radio', { name: /Portrait/ }));
+    // The plain picture, without text on it.
+    await user.click(within(dialog).getByRole('checkbox', { name: /Put text on the picture/ }));
     expect(mock.count(`POST ${BASE}/ai/assist/image`)).toBe(0);
     await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
 
@@ -276,6 +285,7 @@ describe('Create image with AI', () => {
     await user.click(await screen.findByRole('button', { name: 'Create image with AI' }));
     const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
     expect(within(dialog).getByRole('checkbox', { name: /Add my logo/ })).toBeChecked();
+    await user.click(within(dialog).getByRole('checkbox', { name: /Put text on the picture/ }));
     await user.type(within(dialog).getByLabelText('Describe the picture'), 'A cake on a plate');
     await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
     await within(dialog).findByRole('img', { name: /Created with AI/ });
@@ -284,5 +294,91 @@ describe('Create image with AI', () => {
     expect(onAddFiles.mock.calls[0][0][0].name).toBe('ai-branded.jpg');
     // The unstamped server copy is not added as well.
     expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('puts the AI’s text on the picture: every word can be changed, in the chosen look', async () => {
+    const user = userEvent.setup();
+    const brandKit = { logo: 'data:image/png;base64,iVBORw0KGgo=', colors: ['#C8102E'] };
+    const { mock, dispatch, onAddFiles } = renderButton({
+      brandKit,
+      answer: {
+        poster: {
+          headline: 'Fresh Croissants Daily',
+          subline: 'Baked every morning',
+          badge: 'NEW',
+          cta: 'Order now',
+        },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create image with AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    const box = within(dialog).getByRole('checkbox', { name: /Put text on the picture/ });
+    expect(box).toBeChecked();
+    expect(box.closest('label')).toHaveTextContent('written by Google Gemini');
+    await user.type(within(dialog).getByLabelText('Describe the picture'), 'croissants');
+    await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
+
+    const headline = await within(dialog).findByLabelText('Headline');
+    expect(headline).toHaveValue('Fresh Croissants Daily');
+    expect(within(dialog).getByLabelText('Second line')).toHaveValue('Baked every morning');
+    expect(within(dialog).getByLabelText('Label')).toHaveValue('NEW');
+    expect(within(dialog).getByLabelText('Button text')).toHaveValue('Order now');
+    expect(within(dialog).getByRole('img', { name: /Created with AI/ })).toBeInTheDocument();
+    expect(
+      JSON.parse(mock.calls.find((c) => c.key === `POST ${BASE}/ai/assist/image`).init.body).poster,
+    ).toBe(true);
+
+    await user.clear(headline);
+    await user.type(headline, 'Hot croissants');
+    await user.click(within(dialog).getByRole('radio', { name: /Card/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Add to post/ }));
+    await waitFor(() => expect(onAddFiles).toHaveBeenCalled());
+    expect(posterFile).toHaveBeenLastCalledWith(
+      'https://cdn.example.test/ai.jpg',
+      {
+        text: {
+          headline: 'Hot croissants',
+          subline: 'Baked every morning',
+          badge: 'NEW',
+          cta: 'Order now',
+        },
+        style: 'card',
+        kit: brandKit,
+        withLogo: true,
+      },
+      'ai-image-2026-12-04.jpg',
+    );
+    expect(onAddFiles.mock.calls[0][0][0].name).toBe('ai-poster.jpg');
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('starts from the caption without the AI’s text, and adds the plain picture without a headline', async () => {
+    const user = userEvent.setup();
+    posterFile.mockClear();
+    const { mock, dispatch, onAddFiles } = renderButton({
+      providers: [{ ...gemini, defaultModel: null }],
+      images: { available: true, provider: 'CLOUDFLARE', free: true, aspectRatios: ['1:1'] },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create image with AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    expect(
+      within(dialog)
+        .getByRole('checkbox', { name: /Put text on the picture/ })
+        .closest('label'),
+    ).toHaveTextContent('made from your caption');
+    await user.type(within(dialog).getByLabelText('Describe the picture'), 'croissants');
+    await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
+    const headline = await within(dialog).findByLabelText('Headline');
+    expect(headline).toHaveValue('Fresh croissants today');
+    expect(
+      JSON.parse(mock.calls.find((c) => c.key === `POST ${BASE}/ai/assist/image`).init.body),
+    ).toMatchObject({ enhance: false, poster: true });
+
+    await user.clear(headline);
+    expect(within(dialog).getByText('Write a headline to put text on the picture.')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: /Add to post/ }));
+    await waitFor(() => expect(dispatch).toHaveBeenCalled());
+    expect(posterFile).not.toHaveBeenCalled();
+    expect(onAddFiles).not.toHaveBeenCalled();
   });
 });

@@ -12,10 +12,34 @@ import { jsonResponse, mockFetch } from '../../test/fetchMock.js';
 import { BASE, workspace } from './fixtures.js';
 import { PlanWeekButton } from './PlanWeekDialog.jsx';
 import { parseHashtags } from './planWeek.js';
+import { posterFile } from './poster.js';
 
 vi.setConfig({ testTimeout: 30_000 });
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+}));
+// Uploads (switched on in one test only) and the drawing: jsdom has no canvas or storage.
+const uploads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('../composer/services/composerApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  createMediaUpload: vi.fn(async () => {
+    uploads.count += 1;
+    return { media: { id: `${'d'.repeat(23)}${uploads.count}` }, upload: {} };
+  }),
+  uploadFileToStorage: vi.fn(async () => undefined),
+  completeMediaUpload: vi.fn(async (_ws, id) => ({
+    media: {
+      id,
+      kind: 'IMAGE',
+      status: 'READY',
+      fileName: 'drawn.jpg',
+      url: `https://cdn.example.test/${id}.jpg`,
+    },
+  })),
+}));
+vi.mock('./poster.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  posterFile: vi.fn(async () => new File(['x'], 'ai-poster.jpg', { type: 'image/jpeg' })),
 }));
 
 const PAGE = '1'.repeat(24);
@@ -183,6 +207,93 @@ describe('Plan my week', () => {
     expect(new Date(job.scheduledAt).getUTCHours()).toBe(10);
     // A simulated workspace sends no real-post confirmation.
     expect(job.confirmRealPost).toBeUndefined();
+  });
+
+  it('puts each post’s text on its picture, and draws changed text on the same picture', async () => {
+    vi.stubEnv('VITE_COMPOSER_MEDIA_UPLOAD', 'true');
+    const user = userEvent.setup();
+    const planned = (time, caption, poster) => ({
+      time,
+      title: `Idea ${time + 1}`,
+      caption,
+      hashtags: [],
+      imagePrompt: `Bread picture ${time + 1}`,
+      needsDetails: false,
+      poster,
+    });
+    const mock = renderButton({
+      routes: {
+        [`POST ${BASE}/ai/assist/week`]: () =>
+          jsonResponse(200, {
+            posts: [
+              planned(0, 'Fresh bread is here. Come early!', {
+                headline: 'Fresh Bread Daily',
+                subline: '',
+                badge: 'NEW',
+                cta: 'Order now',
+              }),
+              planned(1, 'Our cakes are the best in town. Try one!', null),
+            ],
+            usedRecentPosts: 0,
+            provider: 'GEMINI',
+            model: 'gemini-3.6-flash',
+            simulated: false,
+          }),
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    await user.selectOptions(await within(dialog).findByLabelText(/How many posts\?/), '2');
+    expect(
+      within(dialog).getByRole('checkbox', { name: /Put text on the pictures/ }),
+    ).toBeChecked();
+    await user.selectOptions(within(dialog).getByLabelText('Look of the text'), 'panel');
+    await user.click(within(dialog).getByRole('button', { name: /Write 2 posts/ }));
+
+    const list = await within(dialog).findByRole('list', { name: 'Planned posts' });
+    await waitFor(() => expect(within(list).getAllByRole('img')).toHaveLength(2));
+    // Advert pictures with room for the text.
+    expect(bodies(mock, `POST ${BASE}/ai/assist/image`).map((b) => b.poster)).toEqual([true, true]);
+    expect(
+      posterFile.mock.calls.map(([source, options]) => [
+        source,
+        options.text.headline,
+        options.style,
+      ]),
+    ).toEqual([
+      ['https://cdn.example.test/ai-1.jpg', 'Fresh Bread Daily', 'panel'],
+      // No text from AI for this one: the caption's first sentence.
+      ['https://cdn.example.test/ai-2.jpg', 'Our cakes are the best in town', 'panel'],
+    ]);
+    const [first] = within(list).getAllByRole('listitem');
+    expect(within(first).getByRole('img')).toHaveAttribute(
+      'src',
+      `https://cdn.example.test/${'d'.repeat(23)}1.jpg`,
+    );
+
+    // Changed words are drawn on the same AI picture: no new picture is made.
+    await user.click(within(first).getByText(/Text on the picture: Fresh Bread Daily/));
+    const headline = within(first).getByLabelText('Headline for Idea 1');
+    await user.clear(headline);
+    await user.type(headline, 'Hot Bread Daily');
+    await user.click(within(first).getByRole('button', { name: 'Put this text on the picture' }));
+    await waitFor(() => expect(posterFile).toHaveBeenCalledTimes(3));
+    expect(posterFile.mock.calls[2][0]).toBe('https://cdn.example.test/ai-1.jpg');
+    expect(posterFile.mock.calls[2][1].text.headline).toBe('Hot Bread Daily');
+    expect(bodies(mock, `POST ${BASE}/ai/assist/image`)).toHaveLength(2);
+    await waitFor(() =>
+      expect(
+        within(first).queryByRole('button', { name: 'Put this text on the picture' }),
+      ).toBeNull(),
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Schedule 2 posts' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    // People who cannot see the picture are told its text.
+    expect(bodies(mock, `POST ${BASE}/content-packages`).map((d) => d.media[0].altText)).toEqual([
+      'Bread picture 1 Text on the picture: NEW · Hot Bread Daily · Order now',
+      'Bread picture 2 Text on the picture: Our cakes are the best in town',
+    ]);
   });
 
   it('needs the real-post confirmation in a live workspace', async () => {

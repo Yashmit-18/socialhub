@@ -236,6 +236,8 @@ light, colours and mood, angle and framing, and style. Free with a Gemini free-t
 - **Order:** the step runs after every check that could refuse the image (daily limit, storage,
   shape, Gemini key), so no AI call is spent on a refused image.
 - **Plan my week** sends `enhance: false`: its picture descriptions are already detailed.
+- **Text on the picture:** with `poster: true`, the same call also writes the words for the
+  picture. See "Text on AI pictures" below.
 - **The dialog:** a **Let AI improve my description** checkbox, on by default.
 
 ### Brand kit (added 2026-12-05)
@@ -331,8 +333,10 @@ imagePrompt, needsDetails }], usedRecentPosts }`. It sends:
 
 3. With **Create a picture for each post**, the website asks `POST /ai/assist/image` for each
    post's picture, one after the other, with the brand style. It stamps the logo and frame in
-   the browser when the brand kit has them and uploads are on. Once the daily image limit is
-   reached, the remaining posts are left without a picture.
+   the browser when the brand kit has them and uploads are on. With **Put text on the pictures**
+   (added 2026-12-11), it draws each post's `poster` text on its picture instead (see "Text on
+   AI pictures"). Once the daily image limit is reached, the remaining posts are left without a
+   picture.
 4. The person edits or unticks posts, then **Schedule N posts** saves each one as a team draft
    and creates a publish job at its time. Each job has its own idempotency key and the
    explicit accounts, the same flow as Bulk upload. A LIVE workspace needs the real-post
@@ -366,6 +370,48 @@ Nothing runs on a timer: AI is used only when the person presses **Write posts**
   60 characters) on one photo in the browser (`features/ai/textOverlay.js`), as a top bar, a
   bottom bar or a centred badge in a brand colour. The new JPEG (`…-text.jpg`) replaces the
   original. No AI and no server are involved.
+
+### Text on AI pictures (added 2026-12-11)
+
+AI pictures can come out as eye-catching adverts with text on them: a headline, a second line,
+a small label (such as NEW) and a call to action. The AI writer writes the words. The browser
+draws them, because image models often misspell the words they write themselves.
+
+- **Request:** `POST /ai/assist/image` takes `poster: true`. The image prompt then asks for an
+  advertising photo: vivid colours, dramatic light and shallow depth of field. When the brand
+  kit has its own image style, that style is used instead of this advert look. The prompt also
+  asks for the bottom third of the picture to stay calm, without text.
+- **The words:** with `poster`, the detailed-description call (source `IMAGE_PROMPT`, same
+  inputs, still one call) also answers
+  `poster: { headline ≤ 40, subline ≤ 70, badge ≤ 18, cta ≤ 32 }`.
+- **Cleaning (`cleanPoster`):** each part is cut at a space and kept on one line, with
+  hashtags removed. A part with a number that is not in the caption or the idea is left out,
+  so no price, discount, date or phone number is ever made up. Without a headline, `poster` is
+  `null`.
+- **When there is no text:** without the AI writer (or with `enhance: false`), `poster` is
+  `null`. The website then makes the headline from the caption's first sentence
+  (`posterTextFromCaption`).
+- **Plan my week:** each planned post also has `poster` (same rules; the numbers must be in its
+  caption or the notes). Its pictures are sent with `poster: true`.
+- **Drawing (`features/ai/poster.js`):** the browser offers three looks, all in the brand kit's
+  colours (amber without brand colours):
+  - **Bold:** big capitals on a dark fade.
+  - **Colour band:** a band of the brand colour.
+  - **Card:** a white card.
+
+  With **Add my logo**, the logo goes on a white backing in a top corner, and the frame is drawn
+  too. The label goes in the opposite corner. The result is a JPEG (`…-poster.jpg`), uploaded
+  like any photo, so what is posted is exactly what was shown.
+
+- **Composer:** in **Create image with AI**, **Put text on the picture** is on by default when
+  uploads are on. The person can change every word and the look, with a live preview, before
+  **Add to post**. With an empty headline, the plain picture is added.
+- **Plan my week:**
+  - **Put text on the pictures** (on by default) and **Look of the text** are in the options.
+  - Each planned post has a folded **Text on the picture** section.
+  - **Put this text on the picture** redraws the changed words on the same AI picture. No new
+    picture is made.
+  - The alt text of the post's picture includes the words on it.
 
 ### Ready-made designs (added 2026-12-10, no AI)
 

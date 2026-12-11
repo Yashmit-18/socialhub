@@ -500,6 +500,20 @@ export const aiImageSchema = z.strictObject({
    * already detailed, with this off.
    */
   enhance: z.boolean().default(true),
+  /**
+   * "Put text on the picture": the picture is made as an advert (vivid, with calm space for
+   * text), and the AI writer also writes short text for it (`poster` in the answer), which the
+   * browser draws on the picture.
+   */
+  poster: z.boolean().default(false),
+});
+
+/** Text drawn on an AI picture ("Put text on the picture"), as the AI writes it. */
+export const AI_POSTER_LIMITS = Object.freeze({
+  HEADLINE_MAX: 40,
+  SUBLINE_MAX: 70,
+  BADGE_MAX: 18,
+  CTA_MAX: 32,
 });
 
 /** A usage month, `YYYY-MM` (UTC). */

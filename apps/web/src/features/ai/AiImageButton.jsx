@@ -13,6 +13,14 @@ import { cn } from '../../lib/utils.js';
 import { composerActions } from '../composer/model/composerState.js';
 import { mediaItemFromAsset } from '../composer/model/serialize.js';
 import { readyProvider } from './labels.js';
+import {
+  DEFAULT_POSTER_STYLE,
+  EMPTY_POSTER,
+  hasPosterText,
+  posterFile,
+  posterTextFromCaption,
+} from './poster.js';
+import { PosterEditor } from './PosterEditor.jsx';
 import { canStamp, stampedFile } from './stamp.js';
 import { useAiStatus } from './useAi.js';
 
@@ -70,6 +78,10 @@ function ShapePicker({ ratios, value, onChange, disabled }) {
  * square only, or the workspace's Google Gemini key, billed by Google), which SocialHub keeps as
  * one of their files. It is shown first and only goes into the post when they choose "Add to
  * post". Nothing is created without a click.
+ *
+ * With "Put text on the picture" (on by default when photos can be uploaded) the picture is made
+ * as an advert, the AI writer writes a short headline, line, label and call to action, and the
+ * browser draws them on it (poster.js); the person can change every word and the look first.
  */
 export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles, className }) {
   const { workspace, can } = useWorkspace();
@@ -80,6 +92,9 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
   const [useBrand, setUseBrand] = useState(true);
   const [improve, setImprove] = useState(true);
   const [stamp, setStamp] = useState(true);
+  const [poster, setPoster] = useState(true);
+  const [posterText, setPosterText] = useState(EMPTY_POSTER);
+  const [posterStyle, setPosterStyle] = useState(DEFAULT_POSTER_STYLE);
   const [adding, setAdding] = useState(false);
   const create = useMutation({
     mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/image`, body),
@@ -103,23 +118,56 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
   const hasBrandStyle = Boolean(brandKit.imageStyle?.trim() || brandKit.colors?.length);
   const stampable = canStamp(brandKit);
   const full = state.media.length >= mediaMax;
+  // The text is drawn in the browser and the new picture uploaded, so it needs uploads.
+  const withPoster = Boolean(onAddFiles) && poster;
   const result = create.data;
   const close = () => {
     setOpen(false);
     create.reset();
   };
   const ask = () =>
-    create.mutate({
-      description: description.trim(),
-      aspectRatio: chosenShape,
-      caption: state.caption.trim().slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
-      ...(pageName ? { pageName } : {}),
-      useBrandStyle: hasBrandStyle && useBrand,
-      enhance: improving,
-    });
+    create.mutate(
+      {
+        description: description.trim(),
+        aspectRatio: chosenShape,
+        caption: state.caption.trim().slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
+        ...(pageName ? { pageName } : {}),
+        useBrandStyle: hasBrandStyle && useBrand,
+        enhance: improving,
+        ...(withPoster ? { poster: true } : {}),
+      },
+      {
+        // The AI writer's text for the picture; without one, the caption's first sentence
+        // (text the person already changed is kept).
+        onSuccess: (answer) =>
+          setPosterText((current) =>
+            answer?.poster
+              ? { ...EMPTY_POSTER, ...answer.poster }
+              : hasPosterText(current)
+                ? current
+                : posterTextFromCaption(state.caption),
+          ),
+      },
+    );
   const add = async () => {
-    // With "Add my logo and frame", the stamped copy is uploaded like any photo instead.
-    if (stampable && stamp && onAddFiles) {
+    // With text on the picture, the drawn copy is uploaded like any photo instead.
+    if (withPoster && hasPosterText(posterText)) {
+      setAdding(true);
+      try {
+        const file = await posterFile(
+          result.media.url,
+          { text: posterText, style: posterStyle, kit: brandKit, withLogo: stampable && stamp },
+          result.media.fileName,
+        );
+        onAddFiles([file]);
+      } catch (err) {
+        toast.error(err?.message || 'The text could not be put on this image.');
+        setAdding(false);
+        return;
+      }
+      setAdding(false);
+    } else if (stampable && stamp && onAddFiles) {
+      // With "Add my logo and frame", the stamped copy is uploaded like any photo instead.
       setAdding(true);
       try {
         const file = await stampedFile(result.media.url, brandKit, result.media.fileName);
@@ -262,6 +310,28 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                 look alike.
               </p>
             )}
+            {onAddFiles && (
+              <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-sm dark:border-white/10">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-brand-600"
+                  checked={poster}
+                  disabled={create.isPending || adding}
+                  onChange={(e) => setPoster(e.target.checked)}
+                />
+                <span>
+                  <span className="font-medium text-slate-900 dark:text-white">
+                    Put text on the picture
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    An eye-catching advert picture with a headline, a label and a call to action
+                    {improving ? `, written by ${writerName}` : ', made from your caption'} and
+                    drawn in your brand colours. You can change every word before it goes in your
+                    post.
+                  </span>
+                </span>
+              </label>
+            )}
             {stampable && onAddFiles && (
               <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
                 <input
@@ -274,7 +344,8 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                 <span>
                   Add my logo{brandKit.frame ? ' and frame' : ''}
                   <span className="block text-xs text-muted">
-                    From your Brand kit, added when you put the image in your post.
+                    From your Brand kit, added when you put the image in your post
+                    {withPoster ? ' (in a top corner, clear of the text)' : ''}.
                   </span>
                 </span>
               </label>
@@ -288,7 +359,9 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
               />
             )}
             <p className="text-xs text-muted">
-              Sent to {improving ? `${writerName} and ${service}` : service}: your description
+              Sent to{' '}
+              {improving && writerName !== service ? `${writerName} and ${service}` : service}: your
+              description
               {state.caption.trim() ? ', your caption (as context)' : ''}
               {pageName ? ` and the Page name (${pageName})` : ''}.{' '}
               {images.free
@@ -304,11 +377,26 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                     Simulated image: no AI provider was contacted.
                   </Callout>
                 )}
-                <img
-                  src={resolveApiLink(result.media.url) ?? result.media.url}
-                  alt={`Created with AI: ${description.trim()}`}
-                  className="mx-auto max-h-80 rounded-xl border border-slate-200 object-contain dark:border-white/10"
-                />
+                {withPoster ? (
+                  <PosterEditor
+                    source={result.media.url}
+                    previewUrl={resolveApiLink(result.media.url) ?? result.media.url}
+                    pictureAlt={`Created with AI: ${description.trim()}`}
+                    text={posterText}
+                    onTextChange={setPosterText}
+                    style={posterStyle}
+                    onStyleChange={setPosterStyle}
+                    kit={brandKit}
+                    withLogo={stampable && stamp}
+                    disabled={create.isPending || adding}
+                  />
+                ) : (
+                  <img
+                    src={resolveApiLink(result.media.url) ?? result.media.url}
+                    alt={`Created with AI: ${description.trim()}`}
+                    className="mx-auto max-h-80 rounded-xl border border-slate-200 object-contain dark:border-white/10"
+                  />
+                )}
                 {result.enhancedDescription && (
                   <details className="rounded-xl border border-slate-200 p-3 text-sm dark:border-white/10">
                     <summary className="flex cursor-pointer items-center gap-1.5 font-medium text-slate-900 dark:text-white">

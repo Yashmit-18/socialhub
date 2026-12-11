@@ -1,6 +1,7 @@
 import {
   isRepeatedCaption,
   AI_ASSIST_GOALS,
+  AI_POSTER_LIMITS,
   AI_LANGUAGES,
   AI_LIMITS,
   AI_PROVIDER_LABELS,
@@ -54,6 +55,13 @@ import { readyProvider } from './labels.js';
 import { hasPlaceholder, parseHashtags } from './planWeek.js';
 import { repeatText, useSimilarPosts } from '../publishing/similarPosts.js';
 import { useDebounced } from '../composer/components/audience/api.js';
+import {
+  DEFAULT_POSTER_STYLE,
+  POSTER_STYLES,
+  hasPosterText,
+  posterFile,
+  posterTextFromCaption,
+} from './poster.js';
 import { canStamp, stampedFile } from './stamp.js';
 import { useAiStatus } from './useAi.js';
 import { useHashtagSetActions, useHashtagSets } from '../hashtagSets/api.js';
@@ -68,7 +76,7 @@ const PLAN_DAYS = 7;
 const DEFAULT_POSTS = 7;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Uploads a stamped picture like any photo and waits until the server has checked it. */
+/** Uploads a finished picture like any photo and waits until the server has checked it. */
 async function uploadImage(workspaceId, file) {
   const { media, upload } = await createMediaUpload(workspaceId, {
     fileName: file.name,
@@ -82,7 +90,7 @@ async function uploadImage(workspaceId, file) {
     await pause(1000);
     ({ media: current } = await getMedia(workspaceId, media.id));
   }
-  if (current.status !== 'READY') throw new Error('The picture with your logo could not be saved.');
+  if (current.status !== 'READY') throw new Error('The finished picture could not be saved.');
   return current;
 }
 
@@ -101,6 +109,66 @@ function Check({ checked, onChange, disabled, title, hint }) {
         {hint && <span className="mt-0.5 block text-xs text-muted">{hint}</span>}
       </span>
     </label>
+  );
+}
+
+/** The picture's description for people who cannot see it, with the text drawn on it. */
+function altTextOf(post) {
+  const text = post.image.drawn;
+  const words = text ? [text.badge, text.headline, text.subline, text.cta].filter(Boolean) : [];
+  return words.length
+    ? `${post.imagePrompt} Text on the picture: ${words.join(' · ')}`
+    : post.imagePrompt;
+}
+
+const PICTURE_TEXT_FIELDS = [
+  ['headline', 'Headline', AI_POSTER_LIMITS.HEADLINE_MAX],
+  ['subline', 'Second line', AI_POSTER_LIMITS.SUBLINE_MAX],
+  ['badge', 'Label', AI_POSTER_LIMITS.BADGE_MAX],
+  ['cta', 'Button text', AI_POSTER_LIMITS.CTA_MAX],
+];
+
+/** The text drawn on a planned post's picture: shown folded, redrawn on request. */
+function PictureText({ post, disabled, onChange, onRedraw }) {
+  const poster = post.poster ?? {};
+  const changed =
+    post.image.state === 'ready' &&
+    PICTURE_TEXT_FIELDS.some(
+      ([field]) => (poster[field] ?? '') !== (post.image.drawn?.[field] ?? ''),
+    );
+  return (
+    <details className="rounded-xl border border-slate-200 p-2.5 text-sm dark:border-white/10">
+      <summary className="cursor-pointer font-medium text-slate-900 dark:text-white">
+        Text on the picture
+        {hasPosterText(poster) ? `: ${poster.headline}` : ' (none)'}
+      </summary>
+      <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+        {PICTURE_TEXT_FIELDS.map(([field, label, max]) => (
+          <Input
+            key={field}
+            label={`${label} for ${post.title}`}
+            maxLength={max}
+            value={poster[field] ?? ''}
+            disabled={disabled}
+            onChange={(e) => onChange({ ...poster, [field]: e.target.value })}
+          />
+        ))}
+      </div>
+      {onRedraw && changed && (
+        <Button
+          className="mt-2.5"
+          variant="secondary"
+          size="sm"
+          disabled={disabled}
+          onClick={onRedraw}
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          {hasPosterText(poster)
+            ? 'Put this text on the picture'
+            : 'Remove the text from the picture'}
+        </Button>
+      )}
+    </details>
   );
 }
 
@@ -177,6 +245,8 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
   const [makeImages, setMakeImages] = useState(true);
   const [useBrand, setUseBrand] = useState(true);
   const [stamp, setStamp] = useState(true);
+  const [withText, setWithText] = useState(true);
+  const [posterStyle, setPosterStyle] = useState(DEFAULT_POSTER_STYLE);
   const [avoidRecent, setAvoidRecent] = useState(true);
   const [posts, setPosts] = useState(null);
   const [results, setResults] = useState({});
@@ -198,7 +268,10 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
   const brandKit = workspace.brandKit ?? {};
   const hasBrandStyle = Boolean(brandKit.imageStyle?.trim() || brandKit.colors?.length);
   // A stamped picture is uploaded like a photo, so stamping needs uploads.
-  const stampable = canStamp(brandKit) && getComposerCapabilities().mediaUpload;
+  const uploads = getComposerCapabilities().mediaUpload;
+  const stampable = canStamp(brandKit) && uploads;
+  // So does a picture with text drawn on it.
+  const drawText = withText && uploads;
   const pageNames = pages.filter((p) => accountIds.includes(p.id)).map((p) => p.name);
   const pageName = pageNames[0]?.slice(0, AI_LIMITS.ASSIST_LABEL_MAX);
   const maxPosts = Math.min(AI_LIMITS.WEEK_PLAN_POSTS_MAX, free.slots.length);
@@ -227,6 +300,27 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
       ),
     );
 
+  /**
+   * The picture as it is posted: with the post's text drawn on it, or with the logo stamped on,
+   * uploaded like any photo; otherwise the AI picture itself. `drawn` is the text drawn on it.
+   */
+  async function finishedPicture(original, poster) {
+    const source = resolveApiLink(original.url) ?? original.url;
+    if (drawText && hasPosterText(poster)) {
+      const file = await posterFile(
+        source,
+        { text: poster, style: posterStyle, kit: brandKit, withLogo: stampable && stamp },
+        original.fileName,
+      );
+      return { media: await uploadImage(workspace.id, file), drawn: poster };
+    }
+    if (stampable && stamp) {
+      const file = await stampedFile(source, brandKit, original.fileName);
+      return { media: await uploadImage(workspace.id, file), drawn: null };
+    }
+    return { media: original, drawn: null };
+  }
+
   async function createPicture(index, post) {
     updatePost(index, { image: { state: 'creating' } });
     try {
@@ -238,17 +332,13 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
         useBrandStyle: hasBrandStyle && useBrand,
         // Its picture descriptions are already detailed: no extra AI call.
         enhance: false,
+        // An advert picture with calm space for the text drawn on it.
+        ...(drawText ? { poster: true } : {}),
       });
-      let media = made.media;
-      if (stampable && stamp) {
-        const file = await stampedFile(
-          resolveApiLink(media.url) ?? media.url,
-          brandKit,
-          media.fileName,
-        );
-        media = await uploadImage(workspace.id, file);
+      const finished = await finishedPicture(made.media, post.poster);
+      if (open.current) {
+        updatePost(index, { image: { state: 'ready', ...finished, original: made.media } });
       }
-      if (open.current) updatePost(index, { image: { state: 'ready', media } });
       return true;
     } catch (error) {
       const limit = error?.status === 429;
@@ -263,6 +353,19 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
         });
       }
       return !limit;
+    }
+  }
+
+  /** Draws the post's (changed) text on the same AI picture again: no new AI picture. */
+  async function redrawPicture(index, post) {
+    const { original } = post.image;
+    updatePost(index, { image: { ...post.image, state: 'creating' } });
+    try {
+      const finished = await finishedPicture(original, post.poster);
+      if (open.current) updatePost(index, { image: { state: 'ready', ...finished, original } });
+    } catch (error) {
+      if (open.current) updatePost(index, { image: post.image });
+      toast.error(errorMessages(error).join(' ') || 'The text could not be put on the picture.');
     }
   }
 
@@ -311,6 +414,8 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
               .join(' '),
             imagePrompt: post.imagePrompt,
             needsDetails: post.needsDetails,
+            // The text for its picture; without one from AI, the caption's first sentence.
+            poster: post.poster ?? posterTextFromCaption(post.caption),
             include: true,
             image: { state: makeImages && imagesReady ? 'waiting' : 'none' },
           }));
@@ -345,7 +450,7 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
               ? [
                   {
                     mediaId: post.image.media.id,
-                    altText: post.imagePrompt.slice(0, COMPOSER_LIMITS.ALT_TEXT_MAX),
+                    altText: altTextOf(post).slice(0, COMPOSER_LIMITS.ALT_TEXT_MAX),
                   },
                 ]
               : [];
@@ -682,6 +787,29 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
                   hint={brandKit.imageStyle?.trim() || 'Your brand colours'}
                 />
               )}
+              {imagesReady && makeImages && uploads && (
+                <Check
+                  checked={withText}
+                  onChange={setWithText}
+                  disabled={write.isPending}
+                  title="Put text on the pictures"
+                  hint={`Eye-catching advert pictures: ${writerName} writes a short headline, label and call to action for each, drawn in your brand colours. You can change the words.`}
+                />
+              )}
+              {imagesReady && makeImages && drawText && (
+                <Select
+                  label="Look of the text"
+                  value={posterStyle}
+                  disabled={write.isPending}
+                  onChange={(e) => setPosterStyle(e.target.value)}
+                >
+                  {POSTER_STYLES.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}: {option.hint}
+                    </option>
+                  ))}
+                </Select>
+              )}
               {imagesReady && makeImages && stampable && (
                 <Check
                   checked={stamp}
@@ -784,6 +912,18 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
                         disabled={locked}
                         onChange={(e) => updatePost(index, { hashtagsText: e.target.value })}
                       />
+                      {drawText && imagesReady && (
+                        <PictureText
+                          post={post}
+                          disabled={locked || picturesBusy}
+                          onChange={(poster) => updatePost(index, { poster })}
+                          onRedraw={
+                            post.image.state === 'ready' && post.image.original
+                              ? () => redrawPicture(index, post)
+                              : null
+                          }
+                        />
+                      )}
                       {post.include && repeatOf(index) && (
                         <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-200">
                           <AlertTriangle
