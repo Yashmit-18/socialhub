@@ -154,6 +154,10 @@ const FIELD_LABELS = {
   timezone: 'time zone',
   postingSlots: 'posting schedule',
   approvalRequired: 'approval rule',
+  brandKit: 'brand kit',
+  weeklyThemes: 'weekly themes',
+  latePostLimitMinutes: 'late-post limit',
+  propertyPoster: 'property poster details',
 };
 
 /** Human-readable rendering of an activity entry: `{ icon, tone, text }` where text is [actor, rest]. */

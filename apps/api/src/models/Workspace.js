@@ -79,6 +79,41 @@ const workspaceSchema = new mongoose.Schema(
      * is held back (TOO_LATE) and its author is told. null: always post it, however late.
      */
     latePostLimitMinutes: { type: Number, default: DEFAULT_LATE_POST_LIMIT_MINUTES },
+    /**
+     * Saved details of the "Property poster" design (propertyPosterSchema in
+     * @socialhub/shared): drawn in the browser only, never sent to an AI provider.
+     */
+    propertyPoster: {
+      type: new mongoose.Schema(
+        {
+          headline: { type: String, default: '' },
+          headlineAccent: { type: String, default: '' },
+          tagline: { type: String, default: '' },
+          projectName: { type: String, default: '' },
+          projectTagline: { type: String, default: '' },
+          registration: { type: String, default: '' },
+          facts: {
+            type: [
+              new mongoose.Schema(
+                { label: { type: String, default: '' }, value: { type: String, default: '' } },
+                { _id: false },
+              ),
+            ],
+            default: [],
+          },
+          amenitiesTitle: { type: String, default: '' },
+          amenities: { type: [String], default: [] },
+          badge: { type: String, default: '' },
+          benefits: { type: [String], default: [] },
+          marketedBy: { type: String, default: '' },
+          phone: { type: String, default: '' },
+          address: { type: String, default: '' },
+          cta: { type: String, default: '' },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     /** What kind of post each weekday is for (Monday = 0); "Plan my week" follows it. */
     weeklyThemes: {
       type: [

@@ -317,6 +317,84 @@ export const weeklyThemesSchema = z
   .transform((list) => [...list].sort((a, b) => a.weekday - b.weekday));
 
 /**
+ * "Property poster" (Design a picture): the details a real-estate poster shows, saved once per
+ * workspace so every poster is ready without typing them again. Only drawn in the browser:
+ * nothing here is sent to an AI provider.
+ */
+export const PROPERTY_POSTER_LIMITS = Object.freeze({
+  /** Each headline line, the line under it and the call to action at the bottom. */
+  LINE_MAX: 40,
+  /** The project name and the short line under it, and the amenities title. */
+  NAME_MAX: 30,
+  FACT_MAX: 24,
+  FACTS_MAX: 3,
+  AMENITY_MAX: 26,
+  AMENITIES_MAX: 7,
+  BADGE_MAX: 30,
+  BENEFIT_MAX: 40,
+  BENEFITS_MAX: 3,
+  REGISTRATION_MAX: 40,
+  MARKETED_BY_MAX: 50,
+  PHONE_MAX: 24,
+  ADDRESS_MAX: 110,
+});
+
+/** One line of poster text: trimmed, with line breaks and repeated spaces made single spaces. */
+const posterLine = (max) =>
+  z
+    .string()
+    .transform((v) => v.replace(/\s+/g, ' ').trim())
+    .pipe(z.string().max(max, { error: `Use at most ${max} characters` }))
+    .default('');
+
+const posterList = (item, max, noun) =>
+  z
+    .array(item)
+    .max(max, { error: `Use at most ${max} ${noun}` })
+    .default([]);
+
+export const propertyPosterSchema = z.strictObject({
+  /** The headline: the first line, and the second line in the accent colour. */
+  headline: posterLine(PROPERTY_POSTER_LIMITS.LINE_MAX),
+  headlineAccent: posterLine(PROPERTY_POSTER_LIMITS.LINE_MAX),
+  /** A short line under the headline, such as PREMIUM VILLA TOWNSHIP. */
+  tagline: posterLine(PROPERTY_POSTER_LIMITS.LINE_MAX),
+  /** Shown with the logo in the top-left crest. */
+  projectName: posterLine(PROPERTY_POSTER_LIMITS.NAME_MAX),
+  projectTagline: posterLine(PROPERTY_POSTER_LIMITS.NAME_MAX),
+  /** The RERA registration number (empty: no registration box). */
+  registration: posterLine(PROPERTY_POSTER_LIMITS.REGISTRATION_MAX),
+  /** Up to three key facts, such as "Plot size" and "30 ft × 40 ft"; empty ones are left out. */
+  facts: posterList(
+    z.strictObject({
+      label: posterLine(PROPERTY_POSTER_LIMITS.FACT_MAX),
+      value: posterLine(PROPERTY_POSTER_LIMITS.FACT_MAX),
+    }),
+    PROPERTY_POSTER_LIMITS.FACTS_MAX,
+    'facts',
+  ).transform((facts) => facts.filter((f) => f.label || f.value)),
+  amenitiesTitle: posterLine(PROPERTY_POSTER_LIMITS.NAME_MAX),
+  amenities: posterList(
+    posterLine(PROPERTY_POSTER_LIMITS.AMENITY_MAX),
+    PROPERTY_POSTER_LIMITS.AMENITIES_MAX,
+    'amenities',
+  ).transform((list) => list.filter(Boolean)),
+  /** The round seal, such as "Limited villas available". */
+  badge: posterLine(PROPERTY_POSTER_LIMITS.BADGE_MAX),
+  /** Up to three selling points on the white band, such as "Easy payment plan". */
+  benefits: posterList(
+    posterLine(PROPERTY_POSTER_LIMITS.BENEFIT_MAX),
+    PROPERTY_POSTER_LIMITS.BENEFITS_MAX,
+    'selling points',
+  ).transform((list) => list.filter(Boolean)),
+  marketedBy: posterLine(PROPERTY_POSTER_LIMITS.MARKETED_BY_MAX),
+  phone: posterLine(PROPERTY_POSTER_LIMITS.PHONE_MAX),
+  address: posterLine(PROPERTY_POSTER_LIMITS.ADDRESS_MAX),
+  /** The line at the very bottom, such as "Book your site visit today!". */
+  cta: posterLine(PROPERTY_POSTER_LIMITS.LINE_MAX),
+});
+
+/**
  * How late a scheduled post may still go out (minutes after its planned time). A post that
  * would be later is held back and its author is told. `null`: always post it, however late.
  */
@@ -333,6 +411,8 @@ export const updateWorkspaceSchema = z
     /** Editors send drafts for review; owners and admins review and publish them. */
     approvalRequired: z.boolean().optional(),
     weeklyThemes: weeklyThemesSchema.optional(),
+    /** Saved details of the "Property poster" design. */
+    propertyPoster: propertyPosterSchema.optional(),
     latePostLimitMinutes: z
       .number()
       .int()

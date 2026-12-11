@@ -164,3 +164,52 @@ describe('weekly themes', () => {
     expect(weeklyThemesSchema.safeParse([{ weekday: 1, theme: '' }]).success).toBe(false);
   });
 });
+
+describe('property poster details', () => {
+  it('keeps each part on one line, leaves out empty facts and lines, and fills defaults', async () => {
+    const { propertyPosterSchema, PROPERTY_POSTER_LIMITS } = await import('../src/index.js');
+    const details = propertyPosterSchema.parse({
+      headline: '  More than a Home,\n',
+      headlineAccent: 'A Luxury   Villa Lifestyle',
+      facts: [
+        { label: 'Plot Size', value: '30 ft × 40 ft' },
+        { label: ' ', value: '' },
+      ],
+      amenities: ['Gated Community', '', 'Temple'],
+      benefits: ['Easy & Flexible Payment Plan'],
+      phone: '+91 95495 68999',
+    });
+    expect(details).toMatchObject({
+      headline: 'More than a Home,',
+      headlineAccent: 'A Luxury Villa Lifestyle',
+      facts: [{ label: 'Plot Size', value: '30 ft × 40 ft' }],
+      amenities: ['Gated Community', 'Temple'],
+      benefits: ['Easy & Flexible Payment Plan'],
+      phone: '+91 95495 68999',
+      registration: '',
+      cta: '',
+    });
+    expect(propertyPosterSchema.parse({})).toMatchObject({ facts: [], amenities: [], badge: '' });
+
+    const tooMany = (n, item) => Array.from({ length: n }, () => item);
+    expect(
+      propertyPosterSchema.safeParse({
+        amenities: tooMany(PROPERTY_POSTER_LIMITS.AMENITIES_MAX + 1, 'Gym'),
+      }).success,
+    ).toBe(false);
+    expect(
+      propertyPosterSchema.safeParse({
+        facts: tooMany(PROPERTY_POSTER_LIMITS.FACTS_MAX + 1, { label: 'a', value: 'b' }),
+      }).success,
+    ).toBe(false);
+    expect(
+      propertyPosterSchema.safeParse({ phone: '9'.repeat(PROPERTY_POSTER_LIMITS.PHONE_MAX + 1) })
+        .success,
+    ).toBe(false);
+    expect(propertyPosterSchema.safeParse({ price: '₹50 lakh' }).success).toBe(false);
+    expect(propertyPosterSchema.safeParse({ headline: 5 }).success).toBe(false);
+    expect(
+      updateWorkspaceSchema.safeParse({ propertyPoster: { headline: 'Royal Prime' } }).success,
+    ).toBe(true);
+  });
+});

@@ -1,5 +1,6 @@
 // "Design a picture": the layout maths, and the dialog in the composer. Drawing needs a real
 // canvas (not in jsdom), so the dialog test uses a stand-in for it.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -125,9 +126,11 @@ describe('design layout', () => {
 function renderButton({ items = [], brandKit, onAddFiles = vi.fn(), mediaMax = 20 } = {}) {
   const media = { getFile: vi.fn(() => null) };
   render(
-    <WorkspaceProvider workspace={{ ...workspace('EDITOR'), ...(brandKit ? { brandKit } : {}) }}>
-      <DesignPostButton items={items} media={media} onAddFiles={onAddFiles} mediaMax={mediaMax} />
-    </WorkspaceProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <WorkspaceProvider workspace={{ ...workspace('EDITOR'), ...(brandKit ? { brandKit } : {}) }}>
+        <DesignPostButton items={items} media={media} onAddFiles={onAddFiles} mediaMax={mediaMax} />
+      </WorkspaceProvider>
+    </QueryClientProvider>,
   );
   return { media, onAddFiles };
 }

@@ -47,7 +47,7 @@ export const PRIVACY_POLICY = {
         {
           list: [
             '**Account details:** your name, email address and password. Your password is never stored as you typed it; SocialHub keeps only a one-way bcrypt hash.',
-            '**Workspace content:** workspace names; invitations (the invited person’s email address); members’ roles and account access; post drafts and saved captions, including captions, hashtags, first comments and image descriptions; media files you upload or create with AI; labels and notes you add to accounts; and Facebook Group directory entries and sharing tasks your team creates.',
+            '**Workspace content:** workspace names; invitations (the invited person’s email address); members’ roles and account access; post drafts and saved captions, including captions, hashtags, first comments and image descriptions; media files you upload or create with AI; labels and notes you add to accounts; property poster details you save (such as a phone number, address and RERA number); and Facebook Group directory entries and sharing tasks your team creates.',
           ],
         },
       ],

@@ -201,7 +201,7 @@ const fontAt = (size, weight) =>
   `${weight} ${size}px "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif`;
 
 /** Draws `picture` to fill the whole canvas, cropping what does not fit (like object-fit: cover). */
-function drawCover(ctx, picture, width, height) {
+export function drawCover(ctx, picture, width, height) {
   const scale = Math.max(width / picture.width, height / picture.height);
   const w = picture.width * scale;
   const h = picture.height * scale;
