@@ -49,6 +49,7 @@ import { UnsavedChangesDialog } from './components/drafts/UnsavedChangesDialog.j
 import { MediaDropzone } from './components/media/MediaDropzone.jsx';
 import { MediaGrid } from './components/media/MediaGrid.jsx';
 import { MediaPreviewDialog } from './components/media/MediaPreviewDialog.jsx';
+import { PostScoreCard } from './components/preview/PostScoreCard.jsx';
 import { PublishingPreview } from './components/preview/PublishingPreview.jsx';
 import { ReadinessPanel } from './components/preview/ReadinessPanel.jsx';
 import { CaptionEditor } from './components/text/CaptionEditor.jsx';
@@ -891,6 +892,12 @@ function Composer() {
               quiet={!contentPresent}
             />
           </div>
+          <PostScoreCard
+            state={state}
+            platforms={validation.platforms}
+            brandKit={workspace.brandKit}
+            onSelect={showSection}
+          />
           {server.draft && (
             <DraftComments
               workspaceId={workspace.id}

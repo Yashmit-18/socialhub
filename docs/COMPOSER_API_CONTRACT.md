@@ -349,6 +349,35 @@ The composer offers them under the caption (**Saved captions**, **Save caption**
 `VITE_COMPOSER_SERVER_DRAFTS` is on. Using one puts its text into the caption (after a blank
 line when there is text already) and adds its hashtags.
 
+### 6.3 Post score (frontend only, added 2026-12-11)
+
+The **Post score** card beside the preview checks the post as it is written, out of 100. It
+runs in the browser (`features/composer/model/postScore.js`). There is no API, no AI and
+nothing is sent. Each tip is a button that goes to its field.
+
+| Check                     | Points | Good when                                                                                         |
+| ------------------------- | -----: | ------------------------------------------------------------------------------------------------- |
+| Short opening line        |     15 | the first line is at most 80 characters (half points up to 125)                                   |
+| Search words near the top |     15 | a brand kit search keyword, a part of its place, or a post keyword is in the first 150 characters |
+| Photo or video            |     15 | the post has one                                                                                  |
+| Clear next step           |     10 | a call to action (English, or Hindi in Latin letters), a phone number or a link                   |
+| No engagement bait        |     10 | no "like if", "share if", "tag 3 friends" and the like                                            |
+| Good length               |     10 | 20 to 600 characters without hashtags (half points up to 1,000; 1,500 on Instagram)               |
+| A few specific hashtags   |     10 | 1 to 5 (3 to 15 when only Instagram is chosen); none earns half points                            |
+| Easy to read              |      5 | no wall of text over 300 characters, and not mostly capital letters                               |
+| A few emojis              |      5 | 1 to 8                                                                                            |
+| Photos described          |      5 | every photo has alt text                                                                          |
+
+- **Points:** a check earns all its points when good, half when it could be better, none when it
+  needs a fix. 80 or more is "Great", 60 "Good", 40 "Needs work", below that "Weak".
+- **Which text:** the Facebook text, unless only Instagram accounts are chosen.
+- **Search words:** a keyword matches when all its words (except "in", "near", "best" and the
+  like) appear as whole words, in any order. Without any search words, the check earns half
+  points and points to Brand kit › Be found in search.
+- **What it is not:** a guide built on common, published advice. Facebook does not publish how
+  it ranks posts, so the card says the score is not a promise of reach. Posting time is not
+  scored: the schedule step already offers **Use my best time**.
+
 ## 7. Publishing (future; not built)
 
 The composer only documents the shape here. The engine design is in `docs/ARCHITECTURE.md`
