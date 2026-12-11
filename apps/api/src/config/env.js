@@ -135,6 +135,12 @@ const envSchema = z.object({
     .string()
     .min(32, { error: 'HEALTH_DETAILS_TOKEN must be at least 32 characters' })
     .optional(),
+  /**
+   * The deployed git commit, set by the host itself (Render: RENDER_GIT_COMMIT, Vercel:
+   * VERCEL_GIT_COMMIT_SHA). Shown on /health/details so a deploy can be checked; never set it.
+   */
+  RENDER_GIT_COMMIT: z.string().optional(),
+  VERCEL_GIT_COMMIT_SHA: z.string().optional(),
 
   /* --- Publishing engine (BullMQ on Redis). --- */
   /** redis:// or rediss:// URL. Unset = no queue: publishing answers 503 QUEUE_UNAVAILABLE. */
@@ -239,6 +245,11 @@ const envSchema = z.object({
 
 function formatIssues(issues) {
   return issues.map((i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`).join('\n');
+}
+
+/** First 7 characters of a git commit id; null when unset or not a commit id (never throws). */
+function shortCommit(value) {
+  return /^[0-9a-f]{7,40}$/i.test(value ?? '') ? value.slice(0, 7).toLowerCase() : null;
 }
 
 export function loadConfig(source = process.env) {
@@ -433,6 +444,7 @@ export function loadConfig(source = process.env) {
           : null,
     },
     healthDetailsToken: env.HEALTH_DETAILS_TOKEN ?? null,
+    commit: shortCommit(env.RENDER_GIT_COMMIT ?? env.VERCEL_GIT_COMMIT_SHA),
     publishing: {
       // The server's ceiling; a workspace's own mode decides within it (publishing.settings.js).
       mode: { simulated: 'SIMULATED', live: 'LIVE' }[env.PUBLISHING_MODE] ?? 'DISABLED',

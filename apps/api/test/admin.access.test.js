@@ -186,6 +186,7 @@ describe('health endpoints keep their behaviour', () => {
     expect(Object.keys(res.body)).toEqual([
       'status',
       'version',
+      'commit',
       'uptimeSeconds',
       'database',
       'publishing',

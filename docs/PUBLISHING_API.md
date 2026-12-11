@@ -203,7 +203,9 @@ schedules up to 50 text posts to Facebook Pages from one CSV file.
 The public `GET /api/v1/health` only says whether the API and its database are up.
 Server-wide queue counts and worker numbers are on `GET /api/v1/health/details`, which answers
 only with `Authorization: Bearer <HEALTH_DETAILS_TOKEN>` (set in `apps/api/.env`; without it
-the route does not exist).
+the route does not exist). Its `commit` is the first 7 characters of the deployed git commit,
+taken from the host (`RENDER_GIT_COMMIT` on Render, `VERCEL_GIT_COMMIT_SHA` on Vercel), or
+`null` when the host gives none (for example on a PC).
 
 ### Create a job
 

@@ -202,6 +202,10 @@ Full guide: [`docs/ADMIN_PANEL.md`](../ADMIN_PANEL.md). For this setup:
 ## 8. Checks after a deploy
 
 - `https://socialhub-nnzc.onrender.com/api/v1/health` returns `{"status":"ok","database":"connected"}`.
+- Which commit is live: with `HEALTH_DETAILS_TOKEN` set on Render (Environment tab, 32+
+  characters), `GET /api/v1/health/details` with the header
+  `Authorization: Bearer <that token>` shows `"commit"`: the first 7 characters of the commit
+  Render deployed. It must match the newest commit on GitHub.
 - `https://socialhub-nnzc.onrender.com/api/v1/oauth/facebook/callback?error=access_denied`
   redirects to `https://socialhub-beta-blond.vercel.app/oauth/meta/result?...`.
   If it redirects to an old tunnel address, the new settings are not live.

@@ -51,6 +51,7 @@ export async function healthSnapshot() {
   return {
     status: db === 'connected' ? 'ok' : 'degraded',
     version: API_VERSION,
+    commit: config.commit,
     uptimeSeconds: Math.round(process.uptime()),
     database: db,
     publishing: { mode: publishingSettings().mode, queue: queueStatus, counts, workers },

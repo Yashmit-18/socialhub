@@ -103,6 +103,14 @@ describe('environment configuration', () => {
     );
   });
 
+  it("takes the deployed commit from the host's own variable and never fails on it", () => {
+    const sha = '4B1FBD6a0c2e9d8f7a6b5c4d3e2f1a0b9c8d7e6f';
+    expect(loadConfig(base).commit).toBeNull();
+    expect(loadConfig({ ...base, RENDER_GIT_COMMIT: sha }).commit).toBe('4b1fbd6');
+    expect(loadConfig({ ...base, VERCEL_GIT_COMMIT_SHA: 'c0986c2' }).commit).toBe('c0986c2');
+    expect(loadConfig({ ...base, RENDER_GIT_COMMIT: 'main; not a commit' }).commit).toBeNull();
+  });
+
   it('parses TRUST_PROXY hop counts', () => {
     expect(loadConfig({ ...base, TRUST_PROXY: '1' }).trustProxy).toBe(1);
     expect(loadConfig({ ...base, TRUST_PROXY: 'true' }).trustProxy).toBe(true);
