@@ -16,6 +16,7 @@ export const POSTER_STYLES = Object.freeze([
   { id: 'bold', name: 'Bold', hint: 'Big white letters on a dark fade' },
   { id: 'panel', name: 'Colour band', hint: 'Text on a band of your brand colour' },
   { id: 'card', name: 'Card', hint: 'A white card in the middle' },
+  { id: 'luxury', name: 'Luxury', hint: 'Cream and gold, an elegant headline at the top' },
 ]);
 export const DEFAULT_POSTER_STYLE = 'bold';
 export const posterStyleById = (id) => POSTER_STYLES.find((s) => s.id === id) ?? POSTER_STYLES[0];
@@ -240,6 +241,267 @@ export function posterLayout({ width, height, style, text, measureAt, logo = nul
   };
 }
 
+/* ------------------------------------------------------------------ luxury look */
+
+/**
+ * The details the luxury look shows, like a property advert: the registration number (top
+ * right) and the phone and address (bottom). Taken from the saved Property poster details
+ * ("Design a picture"), the address otherwise from the brand kit's location. Only drawn in the
+ * browser: never sent to an AI provider.
+ */
+export function posterDetails(workspace) {
+  const saved = workspace?.propertyPoster ?? {};
+  const line = (value) =>
+    String(value ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const address = line(saved.address) || line(workspace?.brandKit?.location);
+  return {
+    registration: line(saved.registration),
+    contact: [line(saved.phone), address].filter(Boolean).join(' | '),
+  };
+}
+
+const STYLE_KEY = (workspaceId) => `socialhub:posterStyle:${workspaceId}`;
+
+/** The look last chosen in this workspace (in this browser), so it is chosen only once. */
+export function rememberedPosterStyle(workspaceId) {
+  try {
+    const saved = globalThis.localStorage?.getItem(STYLE_KEY(workspaceId));
+    return POSTER_STYLES.some((option) => option.id === saved) ? saved : DEFAULT_POSTER_STYLE;
+  } catch {
+    return DEFAULT_POSTER_STYLE;
+  }
+}
+
+export function rememberPosterStyle(workspaceId, style) {
+  try {
+    globalThis.localStorage?.setItem(STYLE_KEY(workspaceId), style);
+  } catch {
+    // Not remembered (private browsing): the default look is offered next time.
+  }
+}
+
+const luminance = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+};
+
+/** Cream and gold, with the darkest brand colour (or a deep brown) for the bottom band. */
+export function luxuryColors(kit) {
+  const dark = (kit?.colors ?? [])
+    .filter(isHex)
+    .filter((c) => textColorFor(c) === '#ffffff')
+    .sort((a, b) => luminance(a) - luminance(b))[0];
+  const band = dark ?? '#3a2414';
+  return {
+    veil: '255,250,240',
+    ink: '#2b1a0f',
+    subInk: '#4a3a2c',
+    gold: ['#8a5d17', '#c99a3a', '#9a6b1f'],
+    goldLight: ['#f6dd8a', '#d9a944', '#f3d27a'],
+    band,
+    bandInk: '#f8ecd0',
+    badgeFill: band,
+    badgeInk: '#f3d98b',
+  };
+}
+
+/**
+ * The headline in two balanced lines when it has three words or more (the second is drawn in
+ * gold), breaking after a comma or colon when that is close to the middle.
+ */
+export function balancedLines(text) {
+  const words = String(text ?? '')
+    .split(' ')
+    .filter(Boolean);
+  if (words.length < 3) return [words.join(' ')].filter(Boolean);
+  let best = null;
+  for (let i = 1; i < words.length; i += 1) {
+    const first = words.slice(0, i).join(' ');
+    const second = words.slice(i).join(' ');
+    const diff =
+      Math.abs(chars(first).length - chars(second).length) - (/[,:;–—]$/.test(first) ? 6 : 0);
+    if (!best || diff < best.diff) best = { lines: [first, second], diff };
+  }
+  return best.lines;
+}
+
+/**
+ * Where everything goes in the luxury look on a `width` × `height` picture: the logo's row at
+ * the top (the registration on the right), the label, the two-tone headline with a gold swoosh
+ * and the second line below it, and at the bottom a band with the call to action and the
+ * contact line. Sizes follow the shorter side, so wide pictures fit too.
+ * `measureAt(text, size, weight, family)` gives a string's width ("serif" or "sans").
+ */
+export function luxuryLayout({
+  width,
+  height,
+  text,
+  measureAt,
+  details = null,
+  logo = null,
+  border = 0,
+}) {
+  const unit = Math.min(width, height);
+  const margin = border + Math.round(unit * 0.055);
+  const maxWidth = width - 2 * margin;
+  const clean = cleanPosterText(text);
+  const sans = (weight) => (s, px) => measureAt(s, px, weight, 'sans');
+
+  let registration = null;
+  if (details?.registration) {
+    const label = 'RERA Registration No.';
+    const labelSize = Math.round(unit * 0.022);
+    const number = fitText(details.registration, {
+      maxWidth: Math.round(width * 0.42),
+      maxLines: 1,
+      largest: Math.round(unit * 0.03),
+      smallest: Math.round(unit * 0.02),
+      measureAt: sans(800),
+    });
+    const w = Math.round(
+      Math.max(
+        measureAt(label, labelSize, 600, 'sans'),
+        sans(800)(number.lines[0], number.fontSize),
+      ),
+    );
+    const h = Math.round(labelSize * 1.35 + number.fontSize * 1.25);
+    const x = width - margin - w;
+    registration = {
+      x,
+      y: margin,
+      w,
+      h,
+      bar: { x: x - Math.round(unit * 0.02), w: Math.max(3, Math.round(unit * 0.006)) },
+      label: { text: label, fontSize: labelSize },
+      number: { text: number.lines[0], fontSize: number.fontSize },
+    };
+  }
+  const topBottom = Math.max(
+    margin,
+    logo ? logo.y + logo.h : 0,
+    registration ? registration.y + registration.h : 0,
+  );
+
+  let y = topBottom + Math.round(unit * 0.035);
+  let badge = null;
+  if (clean.badge) {
+    const fontSize = Math.round(unit * 0.03);
+    const h = Math.round(fontSize * 2.1);
+    const w = Math.round(Math.min(maxWidth, sans(700)(clean.badge, fontSize) + fontSize * 2.2));
+    badge = { text: clean.badge, fontSize, x: margin, y, w, h };
+    y += h + Math.round(unit * 0.025);
+  }
+
+  // Two lines in the largest size that fits; otherwise wrapped like the other looks.
+  const serif = (i) => (s, px) => measureAt(s, px, i === 0 ? 600 : 700, 'serif');
+  const largest = Math.round(unit * 0.085);
+  const smallest = Math.round(unit * 0.05);
+  let lines = balancedLines(clean.headline);
+  let fontSize = null;
+  for (let size = largest; size >= smallest; size -= 2) {
+    if (lines.every((line, i) => serif(i)(line, size) <= maxWidth)) {
+      fontSize = size;
+      break;
+    }
+  }
+  if (fontSize === null) {
+    const fit = fitText(clean.headline, {
+      maxWidth,
+      maxLines: 3,
+      largest,
+      smallest,
+      measureAt: serif(1),
+    });
+    ({ lines, fontSize } = fit);
+  }
+  const lineHeight = Math.round(fontSize * 1.18);
+  const headline = { lines, fontSize, lineHeight, top: y, x: margin };
+  y += lines.length * lineHeight;
+
+  const widest = Math.max(0, ...lines.map((line, i) => serif(i)(line, fontSize)));
+  const swoosh = {
+    x: margin,
+    y: y + Math.round(unit * 0.008),
+    w: Math.round(Math.min(width * 0.42, Math.max(unit * 0.2, widest * 0.75))),
+    h: Math.max(4, Math.round(unit * 0.018)),
+  };
+  y = swoosh.y + swoosh.h + Math.round(unit * 0.022);
+
+  const sub = fitText(clean.subline, {
+    maxWidth,
+    maxLines: 2,
+    largest: Math.round(unit * 0.036),
+    smallest: Math.round(unit * 0.027),
+    measureAt: sans(500),
+  });
+  const subline = { ...sub, lineHeight: Math.round(sub.fontSize * 1.32), top: y };
+  y += sub.lines.length * subline.lineHeight;
+  const veilBottom = Math.round(Math.min(height * 0.78, y + height * 0.12));
+
+  // The bottom band: the call to action in a gold pill, and the contact line.
+  const pad = Math.round(unit * 0.03);
+  const ctaFit = fitText(clean.cta.toLocaleUpperCase(), {
+    maxWidth: maxWidth - Math.round(unit * 0.1),
+    maxLines: 1,
+    largest: Math.round(unit * 0.03),
+    smallest: Math.round(unit * 0.022),
+    measureAt: sans(800),
+  });
+  const contactFit = fitText(details?.contact ?? '', {
+    maxWidth,
+    maxLines: 1,
+    largest: Math.round(unit * 0.026),
+    smallest: Math.round(unit * 0.02),
+    measureAt: sans(600),
+  });
+  let band = null;
+  let cta = null;
+  let contact = null;
+  if (ctaFit.lines.length || contactFit.lines.length) {
+    const ctaH = ctaFit.lines.length ? Math.round(ctaFit.fontSize * 2.5) : 0;
+    const between = ctaH && contactFit.lines.length ? Math.round(unit * 0.018) : 0;
+    const contactH = contactFit.lines.length ? Math.round(contactFit.fontSize * 1.4) : 0;
+    const h = pad + ctaH + between + contactH + pad;
+    band = { x: 0, y: height - border - h, w: width, h };
+    if (ctaH) {
+      const w = Math.round(sans(800)(ctaFit.lines[0], ctaFit.fontSize) + ctaFit.fontSize * 3.2);
+      cta = {
+        text: ctaFit.lines[0],
+        fontSize: ctaFit.fontSize,
+        x: Math.round((width - w) / 2),
+        y: band.y + pad,
+        w,
+        h: ctaH,
+      };
+    }
+    if (contactH) {
+      contact = {
+        text: contactFit.lines[0],
+        fontSize: contactFit.fontSize,
+        y: band.y + pad + ctaH + between,
+      };
+    }
+  }
+
+  return {
+    style: 'luxury',
+    unit,
+    margin,
+    maxWidth,
+    registration,
+    badge,
+    headline,
+    swoosh,
+    subline,
+    veilBottom,
+    band,
+    cta,
+    contact,
+  };
+}
+
 const fontAt = (size, weight) =>
   `${weight} ${size}px "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif`;
 
@@ -261,49 +523,13 @@ function roundRect(ctx, { x, y, w, h }, radius) {
 
 const dataUrlToBlob = async (dataUrl) => (await fetch(dataUrl)).blob();
 
-/**
- * `image` (a Blob) with the poster text on it → a JPEG Blob of the same size. With `withLogo`,
- * the brand kit's logo (on a small white backing, in a top corner) and frame are added too.
- */
-export async function posterBlob(
-  image,
-  { text, style = DEFAULT_POSTER_STYLE, kit = null, withLogo = true },
-) {
-  await fontsReady();
-  const picture = await bitmapOf(image);
-  const width = picture.width;
-  const height = picture.height;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(picture, 0, 0, width, height);
-
-  const logoImage = withLogo && kit?.logo ? await bitmapOf(await dataUrlToBlob(kit.logo)) : null;
-  const frame = Boolean(withLogo && kit?.frame && kit?.colors?.length);
-  const corner = String(kit?.logoPosition ?? '').endsWith('left') ? 'top-left' : 'top-right';
-  const stamp = stampLayout({
-    width,
-    height,
-    logoWidth: logoImage?.width,
-    logoHeight: logoImage?.height,
-    position: corner,
-    size: kit?.logoSize,
-    frame,
-  });
+/** Draws the Bold, Colour band and Card looks (text stacked from the bottom). */
+function drawClassic(ctx, { width, height, style, text, kit, logo, border }) {
   const measureAt = (s, px, weight) => {
     ctx.font = fontAt(px, weight);
     return ctx.measureText(s).width;
   };
-  const spot = posterLayout({
-    width,
-    height,
-    style,
-    text,
-    measureAt,
-    logo: stamp.logo,
-    border: stamp.border,
-  });
+  const spot = posterLayout({ width, height, style, text, measureAt, logo, border });
   const colors = posterColors(kit, spot.style);
 
   if (spot.veilTop !== null) {
@@ -381,13 +607,167 @@ export async function posterBlob(
     ctx.textBaseline = 'middle';
     ctx.fillText(spot.badge.text, spot.badge.x + spot.badge.w / 2, spot.badge.y + spot.badge.h / 2);
   }
+}
+
+const SERIF = 'Georgia, "Times New Roman", "Noto Serif", serif';
+const serifAt = (size, weight) => `italic ${weight} ${size}px ${SERIF}`;
+
+/** A left-to-right gold gradient over `w` pixels from `x`. */
+function goldAcross(ctx, x, w, stops) {
+  const gradient = ctx.createLinearGradient(x, 0, x + Math.max(1, w), 0);
+  gradient.addColorStop(0, stops[0]);
+  gradient.addColorStop(0.5, stops[1]);
+  gradient.addColorStop(1, stops[2]);
+  return gradient;
+}
+
+/** Draws the luxury look: cream top, two-tone serif headline, gold details, a bottom band. */
+function drawLuxury(ctx, { width, height, text, kit, details, logo, border }) {
+  const measureAt = (s, px, weight, family) => {
+    ctx.font = family === 'serif' ? serifAt(px, weight) : fontAt(px, weight);
+    return ctx.measureText(s).width;
+  };
+  const spot = luxuryLayout({ width, height, text, measureAt, details, logo, border });
+  const colors = luxuryColors(kit);
+
+  // A cream fade from the top keeps the dark text readable on any sky.
+  const veil = ctx.createLinearGradient(0, 0, 0, spot.veilBottom);
+  veil.addColorStop(0, `rgba(${colors.veil},0.94)`);
+  veil.addColorStop(0.6, `rgba(${colors.veil},0.72)`);
+  veil.addColorStop(1, `rgba(${colors.veil},0)`);
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 0, width, spot.veilBottom);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  if (spot.registration) {
+    const r = spot.registration;
+    ctx.fillStyle = goldAcross(ctx, r.bar.x, r.bar.w, colors.gold);
+    ctx.fillRect(r.bar.x, r.y, r.bar.w, r.h);
+    ctx.fillStyle = colors.ink;
+    ctx.font = fontAt(r.label.fontSize, 600);
+    ctx.fillText(r.label.text, r.x, r.y);
+    ctx.font = fontAt(r.number.fontSize, 800);
+    ctx.fillText(r.number.text, r.x, r.y + Math.round(r.label.fontSize * 1.35));
+  }
+  if (spot.badge) {
+    ctx.fillStyle = colors.badgeFill;
+    roundRect(ctx, spot.badge, spot.badge.h / 2);
+    ctx.fillStyle = colors.badgeInk;
+    ctx.font = fontAt(spot.badge.fontSize, 700);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(spot.badge.text, spot.badge.x + spot.badge.w / 2, spot.badge.y + spot.badge.h / 2);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+  }
+
+  const head = spot.headline;
+  head.lines.forEach((line, i) => {
+    const weight = i === 0 ? 600 : 700;
+    ctx.font = serifAt(head.fontSize, weight);
+    // The first line in dark brown, the rest in gold.
+    ctx.fillStyle =
+      i === 0 && head.lines.length > 1
+        ? colors.ink
+        : head.lines.length > 1
+          ? goldAcross(ctx, head.x, ctx.measureText(line).width, colors.gold)
+          : colors.ink;
+    ctx.fillText(line, head.x, head.top + i * head.lineHeight);
+  });
+
+  const { x, y, w, h } = spot.swoosh;
+  ctx.fillStyle = goldAcross(ctx, x, w, colors.gold);
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.quadraticCurveTo(x + w * 0.45, y - h * 0.4, x + w, y);
+  ctx.quadraticCurveTo(x + w * 0.5, y + h * 0.55, x, y + h);
+  ctx.fill();
+
+  ctx.fillStyle = colors.subInk;
+  ctx.font = fontAt(spot.subline.fontSize, 500);
+  spot.subline.lines.forEach((line, i) =>
+    ctx.fillText(line, spot.margin, spot.subline.top + i * spot.subline.lineHeight),
+  );
+
+  if (spot.band) {
+    ctx.fillStyle = colors.band;
+    ctx.fillRect(spot.band.x, spot.band.y, spot.band.w, spot.band.h);
+    ctx.fillStyle = goldAcross(ctx, 0, width, colors.goldLight);
+    ctx.fillRect(0, spot.band.y, width, Math.max(2, Math.round(spot.unit * 0.004)));
+  }
+  if (spot.cta) {
+    const gradient = ctx.createLinearGradient(0, spot.cta.y, 0, spot.cta.y + spot.cta.h);
+    gradient.addColorStop(0, colors.goldLight[0]);
+    gradient.addColorStop(0.55, colors.goldLight[1]);
+    gradient.addColorStop(1, colors.goldLight[2]);
+    ctx.fillStyle = gradient;
+    roundRect(ctx, spot.cta, spot.cta.h / 2);
+    ctx.fillStyle = colors.ink;
+    ctx.font = fontAt(spot.cta.fontSize, 800);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(spot.cta.text, spot.cta.x + spot.cta.w / 2, spot.cta.y + spot.cta.h / 2);
+  }
+  if (spot.contact) {
+    ctx.fillStyle = colors.bandInk;
+    ctx.font = fontAt(spot.contact.fontSize, 600);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(spot.contact.text, width / 2, spot.contact.y);
+  }
+}
+
+/**
+ * `image` (a Blob) with the poster text on it → a JPEG Blob of the same size. With `withLogo`,
+ * the brand kit's logo (on a small white backing, in a top corner) and frame are added too.
+ * `details` ({ registration, contact }) are drawn by the luxury look only.
+ */
+export async function posterBlob(
+  image,
+  { text, style = DEFAULT_POSTER_STYLE, kit = null, withLogo = true, details = null },
+) {
+  await fontsReady();
+  const picture = await bitmapOf(image);
+  const width = picture.width;
+  const height = picture.height;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(picture, 0, 0, width, height);
+
+  const logoImage = withLogo && kit?.logo ? await bitmapOf(await dataUrlToBlob(kit.logo)) : null;
+  const frame = Boolean(withLogo && kit?.frame && kit?.colors?.length);
+  // The luxury look keeps the logo top left, like a letterhead.
+  const corner =
+    style === 'luxury' || String(kit?.logoPosition ?? '').endsWith('left')
+      ? 'top-left'
+      : 'top-right';
+  const stamp = stampLayout({
+    width,
+    height,
+    logoWidth: logoImage?.width,
+    logoHeight: logoImage?.height,
+    position: corner,
+    size: kit?.logoSize,
+    frame,
+  });
+  if (style === 'luxury') {
+    drawLuxury(ctx, { width, height, text, kit, details, logo: stamp.logo, border: stamp.border });
+  } else {
+    drawClassic(ctx, { width, height, style, text, kit, logo: stamp.logo, border: stamp.border });
+  }
 
   if (stamp.border) {
     ctx.strokeStyle = kit.colors[0];
     ctx.lineWidth = stamp.border * 2;
     ctx.strokeRect(0, 0, width, height);
   }
-  if (logoImage && stamp.logo) {
+  if (logoImage && stamp.logo && style === 'luxury') {
+    // On the cream top of the luxury look, no backing is needed.
+    ctx.drawImage(logoImage, stamp.logo.x, stamp.logo.y, stamp.logo.w, stamp.logo.h);
+  } else if (logoImage && stamp.logo) {
     // A white backing keeps any logo readable on a busy picture.
     const back = Math.round(width * 0.012);
     ctx.fillStyle = 'rgba(255,255,255,0.92)';

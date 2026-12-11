@@ -28,6 +28,8 @@ export function PosterEditor({
   onStyleChange,
   kit,
   withLogo,
+  details = null,
+  onDetailsChange = null,
   disabled,
 }) {
   const name = useId();
@@ -38,6 +40,7 @@ export function PosterEditor({
     text,
     style,
     withLogo,
+    style === 'luxury' ? details : null,
   ]);
   const shown = ready && preview.key === previewKey ? preview.url : null;
 
@@ -52,6 +55,7 @@ export function PosterEditor({
           style,
           kit,
           withLogo,
+          details,
         });
         if (cancelled) return;
         url = URL.createObjectURL(blob);
@@ -65,7 +69,7 @@ export function PosterEditor({
       clearTimeout(timer);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [previewKey, ready, source, kit, text, style, withLogo]);
+  }, [previewKey, ready, source, kit, text, style, withLogo, details]);
 
   return (
     <div className="space-y-3">
@@ -91,7 +95,7 @@ export function PosterEditor({
       </div>
       <fieldset disabled={disabled}>
         <legend className="mb-1.5 text-sm font-medium text-slate-900 dark:text-white">Look</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {POSTER_STYLES.map((option) => (
             <label
               key={option.id}
@@ -116,6 +120,27 @@ export function PosterEditor({
           ))}
         </div>
       </fieldset>
+      {style === 'luxury' && details && onDetailsChange && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Registration number (top right)"
+            hint="Your RERA number, if you have one."
+            maxLength={40}
+            placeholder="RAJ/P/2026/0000"
+            value={details.registration}
+            disabled={disabled}
+            onChange={(e) => onDetailsChange({ ...details, registration: e.target.value })}
+          />
+          <Input
+            label="Phone and address (bottom)"
+            maxLength={140}
+            placeholder="+91 98290 12345 | Talwandi, Kota"
+            value={details.contact}
+            disabled={disabled}
+            onChange={(e) => onDetailsChange({ ...details, contact: e.target.value })}
+          />
+        </div>
+      )}
       {!ready && <p className="text-xs text-muted">Write a headline to put text on the picture.</p>}
     </div>
   );

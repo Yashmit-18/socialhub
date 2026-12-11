@@ -1,8 +1,16 @@
 // The poster layout, colours and caption fallback (pure: the drawing itself is checked in a real
 // browser, as jsdom has no canvas).
 import { describe, expect, it } from 'vitest';
+import { AI_POSTER_STYLES } from '@socialhub/shared';
 import {
   POSTER_DEFAULT_COLOR,
+  POSTER_STYLES,
+  balancedLines,
+  luxuryColors,
+  luxuryLayout,
+  posterDetails,
+  rememberPosterStyle,
+  rememberedPosterStyle,
   clipWords,
   cleanPosterText,
   hasPosterText,
@@ -46,13 +54,22 @@ describe('poster text', () => {
     });
     // Too long: split at the colon, the rest becomes the second line.
     expect(
-      posterTextFromCaption('Weekend treat: our cinnamon rolls are back! 🥐\n\n#weekend #bakery'),
-    ).toMatchObject({ headline: 'Weekend treat', subline: 'our cinnamon rolls are back!' });
+      posterTextFromCaption(
+        'Weekend treat: our famous cinnamon rolls are back in the shop! 🥐\n\n#weekend #bakery',
+      ),
+    ).toMatchObject({
+      headline: 'Weekend treat',
+      subline: 'our famous cinnamon rolls are back in the shop!',
+    });
+    // Short enough: the whole sentence is the headline.
+    expect(posterTextFromCaption('Weekend treat: our cinnamon rolls are back! 🥐').headline).toBe(
+      'Weekend treat: our cinnamon rolls are back!',
+    );
     expect(
       posterTextFromCaption(
         'Our bakery opens early every single morning so you can grab warm bread',
       ).headline,
-    ).toBe('Our bakery opens early every single');
+    ).toBe('Our bakery opens early every single morning so you');
     expect(posterTextFromCaption('#bread https://example.test/x').headline).toBe('');
     expect(posterTextFromCaption('').headline).toBe('');
   });
@@ -153,5 +170,107 @@ describe('poster layout', () => {
     expect(spot.subline.lines).toEqual([]);
     expect(spot.headline.lines.length).toBeLessThanOrEqual(2);
     expect(bottomOf(spot.headline)).toBe(940);
+  });
+});
+
+describe('luxury look', () => {
+  const luxury = (options) =>
+    luxuryLayout({
+      width: 1000,
+      height: 1000,
+      text: {
+        headline: 'Don’t just ask Kitne ki hai?',
+        subline: 'Premium 3 BHK villas near Tulsi Resort',
+        badge: 'Booking open',
+        cta: 'Book your site visit today',
+      },
+      measureAt,
+      details: { registration: 'RAJ/P/2026/5141', contact: '+91 95495 68999 | Manpura, Kota' },
+      logo: { x: 55, y: 55, w: 180, h: 120 },
+      ...options,
+    });
+
+  it('matches the looks the server knows', () => {
+    expect(POSTER_STYLES.map((s) => s.id)).toEqual([...AI_POSTER_STYLES]);
+  });
+
+  it('splits the headline into two balanced lines, after a comma when it can', () => {
+    expect(balancedLines('Don’t just ask Kitne ki hai?')).toEqual([
+      'Don’t just ask',
+      'Kitne ki hai?',
+    ]);
+    expect(balancedLines('More Than a Home, It’s a Complete Lifestyle')).toEqual([
+      'More Than a Home,',
+      'It’s a Complete Lifestyle',
+    ]);
+    expect(balancedLines('Lifestyle')).toEqual(['Lifestyle']);
+    expect(balancedLines('')).toEqual([]);
+  });
+
+  it('puts the registration top right, the text under the logo and a band at the bottom', () => {
+    const spot = luxury();
+    expect(spot.registration.x + spot.registration.w).toBe(945);
+    expect(spot.registration.y).toBe(55);
+    expect(spot.registration.number.text).toBe('RAJ/P/2026/5141');
+    // Under the logo: the label, the two-line headline, the swoosh and the second line.
+    expect(spot.badge.y).toBeGreaterThan(175);
+    expect(spot.headline.top).toBeGreaterThan(spot.badge.y + spot.badge.h);
+    expect(spot.headline.lines).toEqual(['Don’t just ask', 'Kitne ki hai?']);
+    const headBottom = spot.headline.top + 2 * spot.headline.lineHeight;
+    expect(spot.swoosh.y).toBeGreaterThanOrEqual(headBottom);
+    expect(spot.subline.top).toBeGreaterThan(spot.swoosh.y + spot.swoosh.h);
+    expect(spot.veilBottom).toBeGreaterThan(spot.subline.top);
+    // The band: full width at the very bottom, the call to action centred in capitals.
+    expect(spot.band.y + spot.band.h).toBe(1000);
+    expect(spot.cta.text).toBe('BOOK YOUR SITE VISIT TODAY');
+    expect(Math.abs(spot.cta.x + spot.cta.w / 2 - 500)).toBeLessThanOrEqual(1);
+    expect(spot.contact.y).toBeGreaterThan(spot.cta.y + spot.cta.h);
+    expect(spot.contact.text).toBe('+91 95495 68999 | Manpura, Kota');
+    const subBottom = spot.subline.top + spot.subline.lines.length * spot.subline.lineHeight;
+    expect(subBottom).toBeLessThan(spot.band.y);
+  });
+
+  it('leaves out what is not there, and fits a wide picture', () => {
+    const plain = luxury({ details: null, logo: null, text: { headline: 'Lifestyle' } });
+    expect(plain.registration).toBeNull();
+    expect(plain.badge).toBeNull();
+    expect(plain.band).toBeNull();
+    expect(plain.headline.lines).toEqual(['Lifestyle']);
+    expect(plain.headline.top).toBe(55 + Math.round(1000 * 0.035));
+
+    const wide = luxury({ width: 1024, height: 576, logo: { x: 32, y: 32, w: 140, h: 90 } });
+    const subBottom = wide.subline.top + wide.subline.lines.length * wide.subline.lineHeight;
+    expect(subBottom).toBeLessThan(wide.band.y);
+    expect(wide.band.y + wide.band.h).toBe(576);
+  });
+
+  it('uses the darkest brand colour for the band, or a deep brown', () => {
+    expect(luxuryColors({ colors: ['#f5e6d3', '#0b3d2e', '#c8102e'] }).band).toBe('#0b3d2e');
+    expect(luxuryColors({ colors: ['#f5e6d3'] }).band).toBe('#3a2414');
+    expect(luxuryColors(null).band).toBe('#3a2414');
+  });
+
+  it('shows the saved Property poster details, the address otherwise from the brand kit', () => {
+    expect(
+      posterDetails({
+        propertyPoster: {
+          registration: ' RAJ/P/2026/5141 ',
+          phone: '+91 95495 68999',
+          address: '',
+        },
+        brandKit: { location: 'Manpura,  Kota' },
+      }),
+    ).toEqual({ registration: 'RAJ/P/2026/5141', contact: '+91 95495 68999 | Manpura, Kota' });
+    expect(posterDetails({ brandKit: {} })).toEqual({ registration: '', contact: '' });
+    expect(posterDetails(undefined)).toEqual({ registration: '', contact: '' });
+  });
+
+  it('remembers the chosen look per workspace', () => {
+    expect(rememberedPosterStyle('w1')).toBe('bold');
+    rememberPosterStyle('w1', 'luxury');
+    expect(rememberedPosterStyle('w1')).toBe('luxury');
+    expect(rememberedPosterStyle('w2')).toBe('bold');
+    localStorage.setItem('socialhub:posterStyle:w3', 'neon');
+    expect(rememberedPosterStyle('w3')).toBe('bold');
   });
 });

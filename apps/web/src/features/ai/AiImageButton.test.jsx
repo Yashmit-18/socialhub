@@ -62,6 +62,7 @@ function renderButton({
   brandKit,
   onAddFiles = vi.fn(),
   answer = {},
+  extra = {},
 } = {}) {
   const mock = mockFetch({
     [`GET ${BASE}/ai/status`]: () => jsonResponse(200, status(providers, images)),
@@ -92,7 +93,9 @@ function renderButton({
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <WorkspaceProvider workspace={{ ...workspace(role), ...(brandKit ? { brandKit } : {}) }}>
+      <WorkspaceProvider
+        workspace={{ ...workspace(role), ...(brandKit ? { brandKit } : {}), ...extra }}
+      >
         <AiImageButton
           state={{ caption: 'Fresh croissants today', media }}
           dispatch={dispatch}
@@ -345,6 +348,8 @@ describe('Create image with AI', () => {
         style: 'card',
         kit: brandKit,
         withLogo: true,
+        // Only the luxury look draws these.
+        details: { registration: '', contact: '' },
       },
       'ai-image-2026-12-04.jpg',
     );
@@ -380,5 +385,50 @@ describe('Create image with AI', () => {
     await waitFor(() => expect(dispatch).toHaveBeenCalled());
     expect(posterFile).not.toHaveBeenCalled();
     expect(onAddFiles).not.toHaveBeenCalled();
+  });
+
+  it('luxury look: chosen before the picture is made, remembered, with the saved property details', async () => {
+    const user = userEvent.setup();
+    posterFile.mockClear();
+    const { mock, onAddFiles } = renderButton({
+      extra: {
+        brandKit: { location: 'Manpura, Kota' },
+        propertyPoster: { registration: 'RAJ/P/2026/0001', phone: '+91 90000 00000', address: '' },
+      },
+      answer: {
+        poster: { headline: 'Your Royal Home', subline: '', badge: '', cta: 'Book a site visit' },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create image with AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    const look = within(dialog).getByLabelText('Look of the text');
+    expect(look).toHaveValue('bold');
+    await user.selectOptions(look, 'luxury');
+    await user.type(within(dialog).getByLabelText('Describe the picture'), 'modern villa');
+    await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
+    await within(dialog).findByLabelText('Headline', { exact: true });
+    expect(
+      JSON.parse(mock.calls.find((c) => c.key === `POST ${BASE}/ai/assist/image`).init.body),
+    ).toMatchObject({ poster: true, posterStyle: 'luxury' });
+    // Picked once: the editor shows it, with the details from the Property poster and brand kit.
+    expect(within(dialog).getByRole('radio', { name: /Luxury/ })).toBeChecked();
+    expect(within(dialog).getByLabelText('Registration number (top right)')).toHaveValue(
+      'RAJ/P/2026/0001',
+    );
+    const contact = within(dialog).getByLabelText('Phone and address (bottom)');
+    expect(contact).toHaveValue('+91 90000 00000 | Manpura, Kota');
+    await user.clear(contact);
+    await user.type(contact, 'Call 90000 00000');
+    await user.click(within(dialog).getByRole('button', { name: /Add to post/ }));
+    await waitFor(() => expect(onAddFiles).toHaveBeenCalled());
+    expect(posterFile.mock.calls[0][1]).toMatchObject({
+      style: 'luxury',
+      details: { registration: 'RAJ/P/2026/0001', contact: 'Call 90000 00000' },
+    });
+
+    // Next time the same look is offered first.
+    await user.click(screen.getByRole('button', { name: 'Create image with AI' }));
+    const again = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    expect(within(again).getByLabelText('Look of the text')).toHaveValue('luxury');
   });
 });

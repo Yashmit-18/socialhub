@@ -483,6 +483,9 @@ export const AI_IMAGE_ASPECT_RATIOS = Object.freeze(['1:1', '4:5', '16:9', '9:16
  * POST /ai/assist/image: one image for a post. Only the description, the caption (optional,
  * as context) and the Page name are sent to Google.
  */
+/** The looks "Put text on the picture" can draw (features/ai/poster.js). */
+export const AI_POSTER_STYLES = Object.freeze(['bold', 'panel', 'card', 'luxury']);
+
 export const aiImageSchema = z.strictObject({
   description: z
     .string()
@@ -506,11 +509,17 @@ export const aiImageSchema = z.strictObject({
    * browser draws on the picture.
    */
   poster: z.boolean().default(false),
+  /**
+   * The look the text is drawn in, which decides where the picture keeps calm space for it:
+   * "luxury" has the text at the top (a bright, open top third and warm golden-hour light), the
+   * others at the bottom.
+   */
+  posterStyle: z.enum(AI_POSTER_STYLES).default('bold'),
 });
 
 /** Text drawn on an AI picture ("Put text on the picture"), as the AI writes it. */
 export const AI_POSTER_LIMITS = Object.freeze({
-  HEADLINE_MAX: 40,
+  HEADLINE_MAX: 50,
   SUBLINE_MAX: 70,
   BADGE_MAX: 18,
   CTA_MAX: 32,

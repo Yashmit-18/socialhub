@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/Button.jsx';
 import { Callout } from '../../components/ui/Callout.jsx';
-import { FormError, Textarea } from '../../components/ui/Field.jsx';
+import { FormError, Select, Textarea } from '../../components/ui/Field.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { api, resolveApiLink } from '../../lib/api.js';
@@ -14,11 +14,14 @@ import { composerActions } from '../composer/model/composerState.js';
 import { mediaItemFromAsset } from '../composer/model/serialize.js';
 import { readyProvider } from './labels.js';
 import {
-  DEFAULT_POSTER_STYLE,
   EMPTY_POSTER,
+  POSTER_STYLES,
   hasPosterText,
+  posterDetails,
   posterFile,
   posterTextFromCaption,
+  rememberPosterStyle,
+  rememberedPosterStyle,
 } from './poster.js';
 import { PosterEditor } from './PosterEditor.jsx';
 import { canStamp, stampedFile } from './stamp.js';
@@ -94,7 +97,13 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
   const [stamp, setStamp] = useState(true);
   const [poster, setPoster] = useState(true);
   const [posterText, setPosterText] = useState(EMPTY_POSTER);
-  const [posterStyle, setPosterStyle] = useState(DEFAULT_POSTER_STYLE);
+  // The look last chosen in this workspace, and the luxury look's registration and contact line.
+  const [posterStyle, setPosterStyle] = useState(() => rememberedPosterStyle(workspace.id));
+  const [details, setDetails] = useState(() => posterDetails(workspace));
+  const chooseStyle = (style) => {
+    setPosterStyle(style);
+    rememberPosterStyle(workspace.id, style);
+  };
   const [adding, setAdding] = useState(false);
   const create = useMutation({
     mutationFn: (body) => api.post(`/workspaces/${workspace.id}/ai/assist/image`, body),
@@ -134,7 +143,8 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
         ...(pageName ? { pageName } : {}),
         useBrandStyle: hasBrandStyle && useBrand,
         enhance: improving,
-        ...(withPoster ? { poster: true } : {}),
+        // The look decides where the picture keeps calm space for the text.
+        ...(withPoster ? { poster: true, posterStyle } : {}),
       },
       {
         // The AI writer's text for the picture; without one, the caption's first sentence
@@ -156,7 +166,13 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
       try {
         const file = await posterFile(
           result.media.url,
-          { text: posterText, style: posterStyle, kit: brandKit, withLogo: stampable && stamp },
+          {
+            text: posterText,
+            style: posterStyle,
+            kit: brandKit,
+            withLogo: stampable && stamp,
+            details,
+          },
           result.media.fileName,
         );
         onAddFiles([file]);
@@ -332,6 +348,21 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                 </span>
               </label>
             )}
+            {withPoster && !result && (
+              <Select
+                label="Look of the text"
+                hint="Luxury keeps the top of the picture bright for the text, in warm golden light."
+                value={posterStyle}
+                disabled={create.isPending}
+                onChange={(e) => chooseStyle(e.target.value)}
+              >
+                {POSTER_STYLES.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}: {option.hint}
+                  </option>
+                ))}
+              </Select>
+            )}
             {stampable && onAddFiles && (
               <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
                 <input
@@ -385,9 +416,11 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                     text={posterText}
                     onTextChange={setPosterText}
                     style={posterStyle}
-                    onStyleChange={setPosterStyle}
+                    onStyleChange={chooseStyle}
                     kit={brandKit}
                     withLogo={stampable && stamp}
+                    details={details}
+                    onDetailsChange={setDetails}
                     disabled={create.isPending || adding}
                   />
                 ) : (

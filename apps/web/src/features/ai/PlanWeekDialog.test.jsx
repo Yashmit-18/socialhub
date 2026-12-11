@@ -253,7 +253,13 @@ describe('Plan my week', () => {
     const list = await within(dialog).findByRole('list', { name: 'Planned posts' });
     await waitFor(() => expect(within(list).getAllByRole('img')).toHaveLength(2));
     // Advert pictures with room for the text.
-    expect(bodies(mock, `POST ${BASE}/ai/assist/image`).map((b) => b.poster)).toEqual([true, true]);
+    expect(
+      bodies(mock, `POST ${BASE}/ai/assist/image`).map((b) => [b.poster, b.posterStyle]),
+    ).toEqual([
+      [true, 'panel'],
+      [true, 'panel'],
+    ]);
+    expect(posterFile.mock.calls[0][1].details).toEqual({ registration: '', contact: '' });
     expect(
       posterFile.mock.calls.map(([source, options]) => [
         source,

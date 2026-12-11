@@ -309,7 +309,7 @@ describe('the text printed on a picture', () => {
     expect(
       cleanPoster(
         {
-          headline: `${'Biggest '.repeat(6)}#sale`,
+          headline: `${'Biggest '.repeat(8)}#sale`,
           subline: 'Open from 9 to 5\non 12 December',
           badge: 'BUY 1 GET 1',
           cta: 'Call 98290-12345',
@@ -318,7 +318,7 @@ describe('the text printed on a picture', () => {
       ),
     ).toEqual({
       // Cut at a space: no half words.
-      headline: 'Biggest '.repeat(5).trim(),
+      headline: 'Biggest '.repeat(6).trim(),
       subline: 'Open from 9 to 5 on 12 December',
       badge: '',
       cta: 'Call 98290-12345',

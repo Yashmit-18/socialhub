@@ -56,11 +56,13 @@ import { hasPlaceholder, parseHashtags } from './planWeek.js';
 import { repeatText, useSimilarPosts } from '../publishing/similarPosts.js';
 import { useDebounced } from '../composer/components/audience/api.js';
 import {
-  DEFAULT_POSTER_STYLE,
   POSTER_STYLES,
   hasPosterText,
+  posterDetails,
   posterFile,
   posterTextFromCaption,
+  rememberPosterStyle,
+  rememberedPosterStyle,
 } from './poster.js';
 import { canStamp, stampedFile } from './stamp.js';
 import { useAiStatus } from './useAi.js';
@@ -246,7 +248,7 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
   const [useBrand, setUseBrand] = useState(true);
   const [stamp, setStamp] = useState(true);
   const [withText, setWithText] = useState(true);
-  const [posterStyle, setPosterStyle] = useState(DEFAULT_POSTER_STYLE);
+  const [posterStyle, setPosterStyle] = useState(() => rememberedPosterStyle(workspace.id));
   const [avoidRecent, setAvoidRecent] = useState(true);
   const [posts, setPosts] = useState(null);
   const [results, setResults] = useState({});
@@ -309,7 +311,13 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
     if (drawText && hasPosterText(poster)) {
       const file = await posterFile(
         source,
-        { text: poster, style: posterStyle, kit: brandKit, withLogo: stampable && stamp },
+        {
+          text: poster,
+          style: posterStyle,
+          kit: brandKit,
+          withLogo: stampable && stamp,
+          details: posterDetails(workspace),
+        },
         original.fileName,
       );
       return { media: await uploadImage(workspace.id, file), drawn: poster };
@@ -333,7 +341,7 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
         // Its picture descriptions are already detailed: no extra AI call.
         enhance: false,
         // An advert picture with calm space for the text drawn on it.
-        ...(drawText ? { poster: true } : {}),
+        ...(drawText ? { poster: true, posterStyle } : {}),
       });
       const finished = await finishedPicture(made.media, post.poster);
       if (open.current) {
@@ -801,7 +809,10 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
                   label="Look of the text"
                   value={posterStyle}
                   disabled={write.isPending}
-                  onChange={(e) => setPosterStyle(e.target.value)}
+                  onChange={(e) => {
+                    setPosterStyle(e.target.value);
+                    rememberPosterStyle(workspace.id, e.target.value);
+                  }}
                 >
                   {POSTER_STYLES.map((option) => (
                     <option key={option.id} value={option.id}>

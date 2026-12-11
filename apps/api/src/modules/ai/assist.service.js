@@ -494,7 +494,7 @@ export async function suggestPostIdeas(workspace, actor, input) {
  */
 const POSTER_TEXT_RULES = [
   '"poster" is the short text printed on the picture, in the language of the post (or of the idea when there is no post). No hashtags and no emojis:',
-  '- "headline": 2 to 6 catchy words (at most 40 characters) that make people stop scrolling.',
+  '- "headline": 2 to 8 catchy words (at most 50 characters) that make people stop scrolling.',
   '- "subline": one short line that supports the headline (at most 70 characters), or empty.',
   '- "badge": 1 to 3 words for a small label, such as NEW, FRESH TODAY or MUST TRY (at most 18 characters), or empty.',
   '- "cta": a short call to action such as "Order now" or "Visit us today" (at most 32 characters), or empty.',
@@ -504,7 +504,7 @@ const POSTER_TEXT_RULES = [
 const POSTER_SCHEMA = {
   type: 'object',
   properties: {
-    headline: { type: 'string', description: '2 to 6 catchy words.' },
+    headline: { type: 'string', description: '2 to 8 catchy words.' },
     subline: { type: 'string', description: 'One short supporting line, or empty.' },
     badge: { type: 'string', description: '1 to 3 words for a label, or empty.' },
     cta: { type: 'string', description: 'A short call to action, or empty.' },
@@ -1115,19 +1115,20 @@ const startOfUtcDay = (now = new Date()) =>
 /** The caption, as context for an image, is cut here so it never crowds out the description. */
 const IMAGE_CAPTION_CONTEXT_MAX = 500;
 
-function imagePrompt({ description, caption, pageName }, brand = null, { poster = false } = {}) {
+function imagePrompt(
+  { description, caption, pageName },
+  brand = null,
+  { poster = false, posterStyle = 'bold' } = {},
+) {
+  const top = posterStyle === 'luxury';
   const context = caption ? [...caption].slice(0, IMAGE_CAPTION_CONTEXT_MAX).join('') : '';
   return [
     'Create one high-quality image for a social media post of a small business.',
     'Show only what the description asks for. Do not add any words, letters, logos or watermarks to the image unless the description asks for text.',
     'Make it look natural and appealing, well lit and well composed, suitable for Facebook and Instagram.',
     // "Put text on the picture": an advert look, with calm space where the text goes.
-    poster && !brand?.imageStyle
-      ? 'Make it an eye-catching advertising photo: vivid, rich colours, dramatic professional lighting, shallow depth of field and fine detail; food looks fresh and delicious.'
-      : null,
-    poster
-      ? 'Keep the main subject in the upper two thirds and the bottom third calm and simple, without important detail: text is added there later. Do not write any text yourself.'
-      : null,
+    poster && !brand?.imageStyle ? (top ? LUXURY_LOOK : ADVERT_LOOK) : null,
+    poster ? `${top ? TOP_SPACE : BOTTOM_SPACE} Do not write any text yourself.` : null,
     // The brand's signature look comes first and applies to every image, so they all match.
     brand?.imageStyle
       ? `Signature brand style and background, used for every image of this brand: ${brand.imageStyle}.`
@@ -1156,14 +1157,25 @@ const PICTURE_SYSTEM = [...PICTURE_LINES, 'Answer only with JSON: {"description"
   '\n',
 );
 
+/** The advert looks and where the picture keeps calm space for the text drawn on it. */
+const ADVERT_LOOK =
+  'Make it an eye-catching advertising photo: vivid, rich colours, dramatic professional lighting, shallow depth of field and fine detail; food looks fresh and delicious.';
+const LUXURY_LOOK =
+  'Make it a premium, elegant advertising photo: warm golden-hour light, soft glowing highlights, clean modern lines, lush greenery where it fits, rich detail and an aspirational, high-end feel.';
+const BOTTOM_SPACE =
+  'Keep the main subject in the upper two thirds and the bottom third calm and simple, without important detail: text is added there later.';
+const TOP_SPACE =
+  'Keep the top third bright, calm and simple (open sky or a plain light background) and the bottom edge simple, without important detail: text is added there later. Put the main subject in the middle and lower part.';
+
 /** "Put text on the picture": an advert picture with calm space for text, and the text. */
-const POSTER_PICTURE_SYSTEM = [
-  ...PICTURE_LINES,
-  'The picture becomes an eye-catching advert. Unless the brand has its own image style, make it a professional advertising photo: vivid, rich colours, dramatic light, shallow depth of field and fine detail (food looks fresh and delicious).',
-  'Text is added on top later: keep the main subject in the upper two thirds and the bottom third calm and simple, without important detail.',
-  ...POSTER_TEXT_RULES,
-  'Answer only with JSON: {"description": "…", "poster": {"headline": "…", "subline": "…", "badge": "…", "cta": "…"}}.',
-].join('\n');
+const posterPictureSystem = (top) =>
+  [
+    ...PICTURE_LINES,
+    `The picture becomes an advert. Unless the brand has its own image style: ${top ? LUXURY_LOOK : ADVERT_LOOK}`,
+    `Text is added on top later. ${top ? TOP_SPACE : BOTTOM_SPACE}`,
+    ...POSTER_TEXT_RULES,
+    'Answer only with JSON: {"description": "…", "poster": {"headline": "…", "subline": "…", "badge": "…", "cta": "…"}}.',
+  ].join('\n');
 
 const PICTURE_SCHEMA = Object.freeze({
   type: 'object',
@@ -1192,13 +1204,13 @@ async function detailedDescription(
   actor,
   { description, caption, pageName },
   brand,
-  { poster = false } = {},
+  { poster = false, posterStyle = 'bold' } = {},
 ) {
   const none = { description: null, poster: null };
   try {
     const { json } = await generateJson(workspace, actor, {
       source: AI_EXECUTION_SOURCES.IMAGE_PROMPT,
-      system: poster ? POSTER_PICTURE_SYSTEM : PICTURE_SYSTEM,
+      system: poster ? posterPictureSystem(posterStyle === 'luxury') : PICTURE_SYSTEM,
       prompt: [
         `Idea for the picture: ${description}`,
         pageName ? `Business name: ${pageName}` : null,
@@ -1312,12 +1324,14 @@ export async function createImage(workspace, actor, input, context) {
     if (input.enhance !== false) {
       const detail = await detailedDescription(workspace, actor, input, brand, {
         poster: input.poster === true,
+        posterStyle: input.posterStyle,
       });
       enhancedDescription = detail.description;
       poster = detail.poster;
     }
     return imagePrompt({ ...input, description: enhancedDescription ?? input.description }, brand, {
       poster: input.poster === true,
+      posterStyle: input.posterStyle,
     });
   };
   // "Same look every time": one fixed seed per workspace (Cloudflare's model accepts a seed).

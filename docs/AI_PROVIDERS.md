@@ -377,13 +377,17 @@ AI pictures can come out as eye-catching adverts with text on them: a headline, 
 a small label (such as NEW) and a call to action. The AI writer writes the words. The browser
 draws them, because image models often misspell the words they write themselves.
 
-- **Request:** `POST /ai/assist/image` takes `poster: true`. The image prompt then asks for an
-  advertising photo: vivid colours, dramatic light and shallow depth of field. When the brand
-  kit has its own image style, that style is used instead of this advert look. The prompt also
-  asks for the bottom third of the picture to stay calm, without text.
+- **Request:** `POST /ai/assist/image` takes `poster: true` and `posterStyle` (`bold`, `panel`,
+  `card` or `luxury`; default `bold`).
+  - `luxury` asks for a premium photo in warm golden-hour light, with the top third bright and
+    calm and the main subject lower.
+  - The others ask for the vivid look described next. The image prompt then asks for an
+    advertising photo: vivid colours, dramatic light and shallow depth of field. When the brand
+    kit has its own image style, that style is used instead of this advert look. The prompt also
+    asks for the bottom third of the picture to stay calm, without text.
 - **The words:** with `poster`, the detailed-description call (source `IMAGE_PROMPT`, same
   inputs, still one call) also answers
-  `poster: { headline ≤ 40, subline ≤ 70, badge ≤ 18, cta ≤ 32 }`.
+  `poster: { headline ≤ 50, subline ≤ 70, badge ≤ 18, cta ≤ 32 }`.
 - **Cleaning (`cleanPoster`):** each part is cut at a space and kept on one line, with
   hashtags removed. A part with a number that is not in the caption or the idea is left out,
   so no price, discount, date or phone number is ever made up. Without a headline, `poster` is
@@ -393,11 +397,19 @@ draws them, because image models often misspell the words they write themselves.
   (`posterTextFromCaption`).
 - **Plan my week:** each planned post also has `poster` (same rules; the numbers must be in its
   caption or the notes). Its pictures are sent with `poster: true`.
-- **Drawing (`features/ai/poster.js`):** the browser offers three looks, all in the brand kit's
+- **Drawing (`features/ai/poster.js`):** the browser offers four looks, in the brand kit's
   colours (amber without brand colours):
   - **Bold:** big capitals on a dark fade.
   - **Colour band:** a band of the brand colour.
   - **Card:** a white card.
+  - **Luxury** (added 2026-12-11, modelled on the user's real-estate posts), with the text at
+    the top:
+    - a cream fade at the top, with the logo on the left;
+    - "RERA Registration No." on the right;
+    - an italic serif headline in two balanced lines, dark then gold, with a gold swoosh;
+    - at the bottom, a band in the darkest brand colour with a gold call-to-action pill and
+      the phone and address;
+    - fonts: the system serif (Georgia, Times or Noto Serif) and Inter.
 
   With **Add my logo**, the logo goes on a white backing in a top corner, and the frame is drawn
   too. The label goes in the opposite corner. The result is a JPEG (`…-poster.jpg`), uploaded
@@ -412,6 +424,16 @@ draws them, because image models often misspell the words they write themselves.
   - **Put this text on the picture** redraws the changed words on the same AI picture. No new
     picture is made.
   - The alt text of the post's picture includes the words on it.
+- **The luxury look's details:**
+  - the registration number and the phone and address come from the saved Property poster
+    details (`workspace.propertyPoster`: `registration`, `phone`, `address`; "Design a picture");
+  - the address falls back to the brand kit's location;
+  - they can be changed for each picture in the composer;
+  - they are only drawn in the browser and never sent to an AI provider.
+- **The chosen look** is remembered per workspace in the browser (`localStorage`
+  `socialhub:posterStyle:<workspaceId>`). It is chosen before the picture is made, because it
+  decides where the picture keeps room for the text.
+- **Headline limit:** 50 characters (raised from 40 for two-line luxury headlines).
 
 ### Ready-made designs (added 2026-12-10, no AI)
 

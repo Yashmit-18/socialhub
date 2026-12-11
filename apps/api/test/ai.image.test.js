@@ -559,11 +559,41 @@ describe('a detailed description written by AI before the image is made', () => 
       badge: 'MUST TRY',
       cta: 'Order your cake today',
     });
-    expect(writes[0].system).toContain('The picture becomes an eye-catching advert');
+    expect(writes[0].system).toContain('The picture becomes an advert');
+    expect(writes[0].system).toContain('eye-catching advertising photo');
+    expect(writes[0].system).toContain('the bottom third calm and simple');
     expect(writes[0].system).toContain('"poster" is the short text printed on the picture');
     expect(writes[0].jsonSchema.required).toEqual(['description', 'poster']);
     expect(images[0]).toContain('eye-catching advertising photo');
     expect(images[0]).toContain('the bottom third calm and simple');
+  });
+
+  it('with the luxury look, keeps the top bright and calm, in warm golden-hour light', async () => {
+    await writerReady();
+    writerAnswers({
+      description: DETAILED,
+      poster: { headline: 'Your Royal Home', subline: '', badge: '', cta: 'Book a site visit' },
+    });
+    const res = await create(team.editor.token, {
+      description: 'modern villa',
+      poster: true,
+      posterStyle: 'luxury',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.poster.headline).toBe('Your Royal Home');
+    expect(writes[0].system).toContain('warm golden-hour light');
+    expect(writes[0].system).toContain('Keep the top third bright, calm and simple');
+    expect(writes[0].system).not.toContain('bottom third calm');
+    expect(images[0]).toContain('premium, elegant advertising photo');
+    expect(images[0]).toContain('Keep the top third bright, calm and simple');
+    expect(images[0]).not.toContain('bottom third calm');
+
+    const odd = await create(team.editor.token, {
+      description: 'modern villa',
+      poster: true,
+      posterStyle: 'neon',
+    });
+    expect(odd.status).toBe(422);
   });
 
   it('without "poster", or with a brand image style, keeps the usual picture', async () => {
@@ -571,7 +601,7 @@ describe('a detailed description written by AI before the image is made', () => 
     writerAnswers({ description: DETAILED });
     const res = await create(team.editor.token, { description: 'birthday cake' });
     expect(res.body.poster).toBeNull();
-    expect(writes[0].system).not.toContain('eye-catching advert');
+    expect(writes[0].system).not.toContain('The picture becomes an advert');
     expect(writes[0].jsonSchema.required).toEqual(['description']);
     expect(images[0]).not.toContain('advertising photo');
     expect(images[0]).not.toContain('bottom third');
