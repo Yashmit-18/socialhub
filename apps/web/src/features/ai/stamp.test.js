@@ -91,7 +91,11 @@ describe('logo data links (never fetched: the live CSP blocks fetch of data: URL
   });
 
   it('reads a data link without fetch(), and still fetches stored files', async () => {
-    const fetchSpy = vi.fn(async () => new Response(new Blob(['x'], { type: 'image/jpeg' })));
+    // A plain stand-in answer: Node 22's Response cannot wrap jsdom's Blob.
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      blob: async () => new Blob(['x'], { type: 'image/jpeg' }),
+    }));
     vi.stubGlobal('fetch', fetchSpy);
     const logo = await fetchImage(PNG_DATA_URL);
     expect([...new Uint8Array(await logo.arrayBuffer())]).toEqual(PNG_BYTES);
