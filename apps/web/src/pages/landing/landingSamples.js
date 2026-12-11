@@ -19,14 +19,14 @@ export const GROUP_TASKS = [
   {
     group: 'Neighbourhood Foodies',
     initials: 'NF',
-    tint: 'bg-[#2263d7]',
+    tint: 'bg-[#304fa6]',
     by: { initials: 'PR', name: 'Priya', tint: 'bg-[#b45309]' },
   },
   {
     group: 'Weekend Markets',
     initials: 'WM',
     tint: 'bg-[#0f766e]',
-    by: { initials: 'DS', name: 'Dev', tint: 'bg-[#1a4094]' },
+    by: { initials: 'DS', name: 'Dev', tint: 'bg-[#1f326f]' },
   },
   { group: 'Local Bakers', initials: 'LB', tint: 'bg-[#4c5561]', by: null },
 ];

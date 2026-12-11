@@ -401,7 +401,7 @@ function BackToTop({ show, ringRef }) {
           cy="24"
           r="22.5"
           fill="none"
-          stroke="#3c7fed"
+          stroke="#5377c6"
           strokeWidth="2"
           strokeLinecap="round"
           pathLength="1"

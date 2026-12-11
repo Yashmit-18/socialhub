@@ -107,7 +107,7 @@ function TaskButtons({ at }) {
       <span className="relative inline-flex">
         <span
           className={cn(
-            'inline-flex items-center gap-1 rounded-full bg-[#2263d7] px-2.5 py-1 text-[10px] font-medium text-white',
+            'inline-flex items-center gap-1 rounded-full bg-[#304fa6] px-2.5 py-1 text-[10px] font-medium text-white',
             at && 'lp-share-press',
           )}
           style={at ? { animationDelay: `${at - 80}ms` } : undefined}

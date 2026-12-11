@@ -75,7 +75,7 @@ function MiniSidebar({ active }) {
   return (
     <aside className="hidden w-48 shrink-0 border-r border-(--lp-border) p-3 md:block">
       <div className="mb-4 flex items-center gap-2 rounded-xl bg-(--lp-surface) p-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2263d7] text-[11px] font-bold text-white">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#304fa6] text-[11px] font-bold text-white">
           BS
         </span>
         <div className="min-w-0">
@@ -200,7 +200,7 @@ export function HeroDashboard() {
                   Bloom Studio
                 </p>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#2263d7] px-3 py-1.5 text-[11px] font-semibold text-white">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#304fa6] px-3 py-1.5 text-[11px] font-semibold text-white">
                 <SquarePen className="h-3 w-3" /> Create post
               </span>
             </div>
@@ -316,10 +316,10 @@ function OrbitItem({ angle, ringReversed = false, children }) {
 }
 
 const ORBIT_PAGES = [
-  ['BB', 'bg-[#2263d7]'],
+  ['BB', 'bg-[#304fa6]'],
   ['NW', 'bg-[#0f766e]'],
   ['LS', 'bg-[#4c5561]'],
-  ['KC', 'bg-[#1a4094]'],
+  ['KC', 'bg-[#1f326f]'],
 ];
 
 export function OrbitGraphic({ className }) {
@@ -377,7 +377,7 @@ export function WorkspaceSwitcher() {
       aria-hidden="true"
       className="relative mt-6 grid grid-cols-3 rounded-full border border-(--lp-border) bg-(--lp-surface) p-1 text-[11px] font-medium"
     >
-      <span className="lp-switcher-thumb absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-[#2263d7]" />
+      <span className="lp-switcher-thumb absolute top-1 bottom-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-[#304fa6]" />
       {WORKSPACES.map((name, i) => (
         <span
           key={name}
@@ -654,7 +654,7 @@ function PublishButton({ t }) {
         published
           ? 'lp-tone lp-tone-mint'
           : armed
-            ? 'bg-[#2263d7] text-white'
+            ? 'bg-[#304fa6] text-white'
             : 'bg-(--lp-surface-2) text-(--lp-muted)',
         t >= PRESS_AT && t < PRESS_AT + 4 && 'scale-95',
       )}
@@ -783,7 +783,7 @@ export function ComposerDemo() {
               className={cn(
                 'mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors duration-300',
                 confirmed
-                  ? 'border-transparent bg-[#2263d7] text-white'
+                  ? 'border-transparent bg-[#304fa6] text-white'
                   : 'border-(--lp-border-strong) bg-(--lp-card-solid) text-transparent',
               )}
             >
@@ -994,8 +994,8 @@ function TourCompose() {
 }
 
 const TEAM = [
-  ['MA', 'Maya', 'Owner', 'bg-[#2263d7]', 'blue'],
-  ['DS', 'Dev', 'Admin', 'bg-[#1a4094]', 'blue'],
+  ['MA', 'Maya', 'Owner', 'bg-[#304fa6]', 'blue'],
+  ['DS', 'Dev', 'Admin', 'bg-[#1f326f]', 'blue'],
   ['PR', 'Priya', 'Editor', 'bg-[#b45309]', 'mint'],
   ['LK', 'Leo', 'Viewer', 'bg-[#0f766e]', 'slate'],
 ];
@@ -1020,8 +1020,8 @@ function TourTeam() {
 
 function TourActivity() {
   const items = [
-    ['Maya', 'connected a Facebook login', 'bg-[#2263d7]'],
-    ['Dev', 'gave Priya access to 2 accounts', 'bg-[#1a4094]'],
+    ['Maya', 'connected a Facebook login', 'bg-[#304fa6]'],
+    ['Dev', 'gave Priya access to 2 accounts', 'bg-[#1f326f]'],
     ['Priya', 'updated the draft “Autumn menu”', 'bg-[#b45309]'],
     ['Daily sync', 'refreshed @bloom.bakes', 'bg-emerald-500'],
   ];
@@ -1060,7 +1060,7 @@ function TourAccount() {
   return (
     <div className="space-y-2">
       <Row>
-        <Initials text="MA" className="h-8 w-8 bg-[#2263d7]" />
+        <Initials text="MA" className="h-8 w-8 bg-[#304fa6]" />
         <div className="space-y-1">
           <Line w="w-20" />
           <Line w="w-28" className="opacity-60" />

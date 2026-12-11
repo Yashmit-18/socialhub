@@ -5,8 +5,10 @@
  * before first paint by public/theme-init.js and kept in sync by useTheme, so the landing page
  * and the app share one light/dark preference.
  *
- * Palette: the app's. Deep navy for the hero, the numbers band, the closing card and the
- * footer; one blue for actions, links and highlights; cool neutral greys for everything else.
+ * Palette: the app's ("midnight and champagne"). Midnight navy for the hero, the numbers band,
+ * the closing card and the footer; a deep sapphire for actions and links on light sections;
+ * champagne gold for highlights on navy, section kickers, step numbers and the main call to
+ * action on navy; a warm ivory for alternate sections; cool neutral greys for everything else.
  * Green, amber and red only for status; the Facebook and Instagram colours only where they
  * stand for those platforms. Surfaces are flat: hairline borders and soft neutral shadows.
  *
@@ -21,7 +23,7 @@
 
   .lp-root {
     --lp-bg: #ffffff;
-    --lp-bg-2: #f6f8fb;
+    --lp-bg-2: #f8f6f3;
     --lp-text: #131923;
     --lp-muted: #4c5561;
     --lp-faint: #6a737f;
@@ -35,21 +37,21 @@
     --lp-card-solid: #ffffff;
     --lp-card-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.04);
     --lp-window: #ffffff;
-    --lp-window-inset: #f6f8fb;
+    --lp-window-inset: #f8f6f3;
     --lp-glass: rgb(255 255 255 / 0.9);
     --lp-header: rgb(255 255 255 / 0.9);
-    --lp-shadow-xl: 0 1px 2px rgb(16 24 40 / 0.06), 0 28px 64px -28px rgb(14 30 53 / 0.38);
-    --lp-shadow-md: 0 1px 2px rgb(16 24 40 / 0.05), 0 12px 28px -16px rgb(14 30 53 / 0.26);
+    --lp-shadow-xl: 0 1px 2px rgb(16 24 40 / 0.06), 0 28px 64px -28px rgb(11 22 46 / 0.38);
+    --lp-shadow-md: 0 1px 2px rgb(16 24 40 / 0.05), 0 12px 28px -16px rgb(11 22 46 / 0.26);
     --lp-grid-line: rgb(19 25 35 / 0.05);
-    /* Highlighted words in headings: one blue, very slightly deepening. */
-    --lp-grad: linear-gradient(100deg, #2263d7, #1b50b9);
-    --lp-accent: #2263d7;
-    --lp-kicker: #2263d7;
-    --lp-link: #1b50b9;
+    /* Highlighted words in headings: sapphire, very slightly deepening (gold on navy). */
+    --lp-grad: linear-gradient(100deg, #304fa6, #273f8b);
+    --lp-accent: #304fa6;
+    --lp-kicker: #896027;
+    --lp-link: #273f8b;
 
-    --lp-chip-fg: #2263d7;
-    --lp-chip-bg: #eff6ff;
-    --lp-chip-ring: rgb(34 99 215 / 0.14);
+    --lp-chip-fg: #304fa6;
+    --lp-chip-bg: #f1f6fe;
+    --lp-chip-ring: rgb(48 79 166 / 0.14);
 
     --lp-mint: #047857;
     --lp-mint-bg: rgb(16 185 129 / 0.1);
@@ -57,9 +59,9 @@
     --lp-amber: #b45309;
     --lp-amber-bg: rgb(245 158 11 / 0.12);
     --lp-amber-ring: rgb(245 158 11 / 0.32);
-    --lp-blue: #1b50b9;
-    --lp-blue-bg: rgb(34 99 215 / 0.08);
-    --lp-blue-ring: rgb(34 99 215 / 0.22);
+    --lp-blue: #273f8b;
+    --lp-blue-bg: rgb(48 79 166 / 0.08);
+    --lp-blue-ring: rgb(48 79 166 / 0.22);
     --lp-rose: #be123c;
     --lp-rose-bg: rgb(244 63 94 / 0.07);
     --lp-rose-ring: rgb(244 63 94 / 0.24);
@@ -87,8 +89,8 @@
    */
   .dark .lp-root,
   .lp-on-ink {
-    --lp-bg: #0b1016;
-    --lp-bg-2: #0f151d;
+    --lp-bg: #0a0f19;
+    --lp-bg-2: #0d131f;
     --lp-text: #f3f5f8;
     --lp-muted: #a3acb9;
     --lp-faint: #808a98;
@@ -98,24 +100,24 @@
     --lp-surface-2: rgb(255 255 255 / 0.065);
     --lp-hover: rgb(255 255 255 / 0.05);
     --lp-line: rgb(255 255 255 / 0.1);
-    --lp-card: #141a22;
-    --lp-card-solid: #141a22;
+    --lp-card: #121926;
+    --lp-card-solid: #121926;
     --lp-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.3);
-    --lp-window: #141a22;
-    --lp-window-inset: #0f151d;
-    --lp-glass: rgb(20 26 34 / 0.85);
-    --lp-header: rgb(11 16 22 / 0.86);
+    --lp-window: #121926;
+    --lp-window-inset: #0d131f;
+    --lp-glass: rgb(18 25 38 / 0.85);
+    --lp-header: rgb(10 15 25 / 0.86);
     --lp-shadow-xl: 0 30px 80px -30px rgb(0 0 0 / 0.85);
     --lp-shadow-md: 0 16px 40px -20px rgb(0 0 0 / 0.75);
     --lp-grid-line: rgb(255 255 255 / 0.045);
-    --lp-grad: linear-gradient(100deg, #96c0fe, #649ef9);
-    --lp-accent: #649ef9;
-    --lp-kicker: #96c0fe;
-    --lp-link: #96c0fe;
+    --lp-grad: linear-gradient(100deg, #f3ddb1, #deb36a);
+    --lp-accent: #deb36a;
+    --lp-kicker: #ebc98b;
+    --lp-link: #a6c0f0;
 
-    --lp-chip-fg: #96c0fe;
-    --lp-chip-bg: rgb(100 158 249 / 0.12);
-    --lp-chip-ring: rgb(100 158 249 / 0.2);
+    --lp-chip-fg: #a6c0f0;
+    --lp-chip-bg: rgb(120 155 223 / 0.12);
+    --lp-chip-ring: rgb(120 155 223 / 0.2);
 
     --lp-mint: #6ee7b7;
     --lp-mint-bg: rgb(52 211 153 / 0.12);
@@ -123,9 +125,9 @@
     --lp-amber: #fcd34d;
     --lp-amber-bg: rgb(251 191 36 / 0.12);
     --lp-amber-ring: rgb(251 191 36 / 0.26);
-    --lp-blue: #bfd9ff;
-    --lp-blue-bg: rgb(100 158 249 / 0.13);
-    --lp-blue-ring: rgb(100 158 249 / 0.3);
+    --lp-blue: #c8dafa;
+    --lp-blue-bg: rgb(120 155 223 / 0.13);
+    --lp-blue-ring: rgb(120 155 223 / 0.3);
     --lp-rose: #fda4af;
     --lp-rose-bg: rgb(244 63 94 / 0.08);
     --lp-rose-ring: rgb(251 113 133 / 0.22);
@@ -145,7 +147,7 @@
   }
 
   .lp-root ::selection {
-    background: rgb(34 99 215 / 0.22);
+    background: rgb(48 79 166 / 0.22);
   }
 
   .lp-root :focus-visible {
@@ -191,8 +193,8 @@
     padding: 0.125rem 0.5rem;
     font-size: 11px;
     font-weight: 600;
-    color: #fff;
-    background: #2263d7;
+    color: #0b162e;
+    background: #deb36a;
   }
 
   /* The small line above a section heading. */
@@ -233,8 +235,8 @@
     overflow: hidden;
     pointer-events: none;
     background:
-      radial-gradient(60% 55% at 50% 0%, rgb(60 127 237 / 0.2), transparent 70%),
-      linear-gradient(180deg, #0e1e35 0%, #0c1a2e 100%);
+      radial-gradient(60% 55% at 50% 0%, rgb(83 119 198 / 0.2), transparent 70%),
+      linear-gradient(180deg, #0f1c3a 0%, #0b162e 100%);
   }
 
   .lp-hero-ink::before {
@@ -258,14 +260,14 @@
   /* A card painted in the hero's navy (the numbers band and the closing card). */
   .lp-card.lp-ink-card {
     background:
-      radial-gradient(70% 120% at 0% 0%, rgb(60 127 237 / 0.16), transparent 60%), #0e1e35;
+      radial-gradient(70% 120% at 0% 0%, rgb(83 119 198 / 0.16), transparent 60%), #0b162e;
     border-color: rgb(255 255 255 / 0.08);
-    box-shadow: 0 24px 48px -28px rgb(14 30 53 / 0.55);
+    box-shadow: 0 24px 48px -28px rgb(11 22 46 / 0.55);
   }
 
   /* The footer closes the page in the same navy (both themes). */
   .lp-footer-ink {
-    background: #0c1a2e;
+    background: #08101f;
   }
 
   /* Every other section sits on a slightly different band, so the long page has a rhythm. */
@@ -370,7 +372,7 @@
     font-size: 0.9375rem;
     font-weight: 600;
     color: #fff;
-    background: #2263d7;
+    background: #304fa6;
     box-shadow:
       0 1px 2px rgb(16 24 40 / 0.14),
       inset 0 1px 0 rgb(255 255 255 / 0.12);
@@ -380,11 +382,28 @@
   }
 
   .lp-btn-primary:hover {
-    background: #1b50b9;
+    background: #273f8b;
   }
 
   .lp-btn-primary:active {
-    background: #1a4094;
+    background: #1f326f;
+  }
+
+  /* On navy (the hero, its header, the closing card) the main action is champagne gold. */
+  .lp-on-ink .lp-btn-primary {
+    color: #0b162e;
+    background: #deb36a;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.25),
+      inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+
+  .lp-on-ink .lp-btn-primary:hover {
+    background: #ebc98b;
+  }
+
+  .lp-on-ink .lp-btn-primary:active {
+    background: #ca9c4e;
   }
 
   .lp-btn-primary .lp-arrow,
@@ -431,7 +450,7 @@
     height: 2px;
     transform-origin: left;
     transform: scaleX(0);
-    background: #3c7fed;
+    background: #ca9c4e;
     pointer-events: none;
   }
 
@@ -528,8 +547,8 @@
 
   .lp-theme-switch[aria-checked='true'] .lp-theme-switch-thumb {
     translate: 1.375rem 0;
-    color: #96c0fe;
-    background: #1c222c;
+    color: #ebc98b;
+    background: #1a2230;
   }
 
   .lp-theme-switch-thumb svg {

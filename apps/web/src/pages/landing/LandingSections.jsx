@@ -223,7 +223,7 @@ export function HowItWorksSection() {
                 className="lp-step-node relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-(--lp-card-solid) text-(--lp-text) shadow-(--lp-card-shadow) ring-1 ring-(--lp-border-strong) lg:mx-auto"
               >
                 <Icon className="h-6 w-6" />
-                <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#2263d7] text-[11px] font-semibold text-white ring-2 ring-(--lp-bg-2)">
+                <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#deb36a] text-[11px] font-semibold text-[#0b162e] ring-2 ring-(--lp-bg-2)">
                   {i + 1}
                 </span>
               </span>
@@ -447,7 +447,7 @@ export function ComposerSection() {
 /* ------------------------------------------------------------------ */
 
 const ROLE_BADGES = [
-  'bg-[#2263d7] text-white',
+  'bg-[#304fa6] text-white',
   'lp-tone lp-tone-blue',
   'lp-tone lp-tone-mint',
   'lp-tone lp-tone-slate',
@@ -713,7 +713,7 @@ export function MetaSection() {
 
 const ROADMAP_TONES = {
   mint: { dot: 'bg-emerald-500', pill: 'lp-tone-mint', bar: 'bg-emerald-500' },
-  blue: { dot: 'bg-[#3c7fed]', pill: 'lp-tone-blue', bar: 'bg-[#3c7fed]' },
+  blue: { dot: 'bg-[#5377c6]', pill: 'lp-tone-blue', bar: 'bg-[#5377c6]' },
   amber: { dot: 'bg-amber-500', pill: 'lp-tone-amber', bar: 'bg-amber-500' },
 };
 
