@@ -74,9 +74,17 @@ function CheckRow({ check, onSelect }) {
  * "Post score": the post checked against common advice for Facebook Page posts, out of 100,
  * with one short tip for each thing that could be better. Free and instant: worked out in the
  * browser, nothing is sent anywhere. `onSelect(field)` (optional) goes to the field a tip is
- * about.
+ * about. `renderFix({ result, caption, platform, customized })` (optional) adds a way to fix
+ * the text, such as "Fix with AI", under the tips.
  */
-export function PostScoreCard({ state, platforms = [], brandKit = null, onSelect, className }) {
+export function PostScoreCard({
+  state,
+  platforms = [],
+  brandKit = null,
+  onSelect,
+  renderFix,
+  className,
+}) {
   const passedId = useId();
   const [showPassed, setShowPassed] = useState(false);
   const platform = scoredPlatform(platforms);
@@ -152,6 +160,13 @@ export function PostScoreCard({ state, platforms = [], brandKit = null, onSelect
                 Every check passed.
               </p>
             )}
+
+            {renderFix?.({
+              result,
+              caption,
+              platform,
+              customized: state.platformCaptions?.[platform] != null,
+            })}
 
             {passed.length > 0 && toImprove.length > 0 && (
               <div>

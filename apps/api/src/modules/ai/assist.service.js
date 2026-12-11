@@ -294,8 +294,39 @@ const CAPTION_SCHEMA = {
 };
 
 /**
+ * "Fix with AI" on the post score: one fixed instruction per point to fix (the score's check
+ * ids, AI_CAPTION_FIXES). Written here, so no instruction text comes from the request.
+ */
+const CAPTION_FIX_TEXT = {
+  opening:
+    'Make the first line short (under 80 characters) and clear about what the post is about: it is often all people read before "See more".',
+  search:
+    'Work one of the search keywords or the place from the context lines naturally into the first two lines. Never stuff or repeat keywords.',
+  action:
+    'End with one clear next step (call, visit, order, book or comment). Use only contact details that are already in the caption; never invent a phone number, address or link.',
+  bait: 'Remove any engagement bait: asking for likes, shares or tags, or to "comment yes".',
+  length:
+    'Bring the text (without hashtags) to between 20 and 600 characters: if it is very short, add a sentence that explains what it already says, without new facts; if it is long, cut what is not needed and keep the main point at the top.',
+  readable:
+    'Break the text into short paragraphs with an empty line between them, and do not write words in capital letters except for names.',
+  emojis: 'Use one to three emojis where they help, and remove the rest.',
+};
+
+/** The extra system text for a fix, or null when the whole caption is to be improved. */
+function captionFixRules(fix) {
+  const points = (fix ?? []).map((id) => CAPTION_FIX_TEXT[id]).filter(Boolean);
+  if (points.length === 0) return null;
+  return [
+    'This time, fix the caption instead of rewriting it: a post check found the points below.',
+    'Keep the wording, the language, the tone and every fact; change only what is needed to fix these points:',
+    ...points.map((point) => `- ${point}`),
+  ].join('\n');
+}
+
+/**
  * POST /ai/assist/caption: a better caption, hashtags, keywords and a few tips, for the person
- * to review. `input` was validated by aiCaptionAssistSchema.
+ * to review. With `fix` ("Fix with AI" on the post score), only those points are fixed.
+ * `input` was validated by aiCaptionAssistSchema.
  */
 export async function improveCaption(workspace, actor, input) {
   const writing = brandWriting(workspace);
@@ -314,7 +345,7 @@ export async function improveCaption(workspace, actor, input) {
     .join('\n\n');
   const answer = await generateJson(workspace, actor, {
     source: AI_EXECUTION_SOURCES.CAPTION_ASSIST,
-    system: CAPTION_SYSTEM,
+    system: [CAPTION_SYSTEM, captionFixRules(input.fix)].filter(Boolean).join('\n\n'),
     prompt,
     jsonSchema: CAPTION_SCHEMA,
   });

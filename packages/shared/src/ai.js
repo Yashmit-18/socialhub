@@ -317,6 +317,20 @@ const assistLabel = z.string().trim().max(L.ASSIST_LABEL_MAX).optional();
  * that helps (the platform, the Page's name, keywords the person already chose). Only this is
  * sent to the provider.
  */
+/**
+ * Points of the composer's post score that "Fix with AI" can fix in the text (the score's check
+ * ids). The server turns each into a fixed instruction; no free text is sent for them.
+ */
+export const AI_CAPTION_FIXES = Object.freeze([
+  'opening',
+  'search',
+  'action',
+  'bait',
+  'length',
+  'readable',
+  'emojis',
+]);
+
 export const aiCaptionAssistSchema = z.strictObject({
   caption: z
     .string()
@@ -327,6 +341,12 @@ export const aiCaptionAssistSchema = z.strictObject({
   platform: z.enum(['FACEBOOK_PAGE', 'INSTAGRAM_ACCOUNT']).default('FACEBOOK_PAGE'),
   pageName: assistLabel,
   keywords: z.array(z.string().trim().min(1).max(60)).max(25).default([]),
+  /** "Fix with AI" on the post score: fix only these points, keeping the rest of the text. */
+  fix: z
+    .array(z.enum(AI_CAPTION_FIXES))
+    .max(AI_CAPTION_FIXES.length)
+    .transform((list) => [...new Set(list)])
+    .default([]),
 });
 
 /**

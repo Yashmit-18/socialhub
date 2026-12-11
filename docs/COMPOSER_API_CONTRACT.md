@@ -377,6 +377,16 @@ nothing is sent. Each tip is a button that goes to its field.
 - **What it is not:** a guide built on common, published advice. Facebook does not publish how
   it ranks posts, so the card says the score is not a promise of reach. Posting time is not
   scored: the schedule step already offers **Use my best time**.
+- **Fix with AI** (added 2026-12-11): shown under the tips when AI is on, the person may use it,
+  and a text point can be improved.
+  - **What is sent:** the scored caption (the Facebook text, or the Instagram text when only
+    Instagram is chosen) and the ids of the text points to fix, to `POST /ai/assist/caption`
+    with `fix` (docs/AI_PROVIDERS.md). The photo and photo-description points are not sent.
+  - **Before anything changes:** the card shows the fixed caption and its new score, worked out
+    the same way. **Use this** puts the fixed text where it came from (the shared caption, or
+    that platform's own caption). It also adds the suggested hashtags, up to 5, only when the
+    post has none. **Keep mine** leaves the post as it is.
+  - **When the caption changes:** an answer for an older caption is dropped.
 
 ## 7. Publishing (future; not built)
 

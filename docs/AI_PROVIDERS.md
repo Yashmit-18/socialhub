@@ -107,6 +107,16 @@ provider, model, simulated }`.
     and 3 tips.
   - The composer shows the suggestion, and the person picks what to use: the caption, the
     hashtags, the keywords, or all of them.
+  - **Fix with AI** (added 2026-12-11) sends the same body plus `fix`, a list of post-score
+    check ids (`AI_CAPTION_FIXES`: `opening`, `search`, `action`, `bait`, `length`, `readable`,
+    `emojis`). Any other id is `422`.
+    - **Instructions:** the server writes one fixed instruction per id into the system prompt.
+      No instruction text comes from the request. It asks the AI to fix only those points and to
+      keep the wording, the language, the tone and every fact.
+    - **Next step:** the fix may only use contact details already in the caption; it never
+      invents a phone number, address or link.
+    - **Recording:** the call is recorded like any Improve with AI call (source
+      `CAPTION_ASSIST`), and nothing new is sent.
 - **Post ideas** (added 2026-12-04): **Get post ideas** in the composer. The body is
   `{ topic?, goal, platform, pageName?, count: 3–10 }` and the answer is
   `{ ideas: [{ title, caption, hashtags, media }] }`.

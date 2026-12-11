@@ -55,6 +55,7 @@ import { ReadinessPanel } from './components/preview/ReadinessPanel.jsx';
 import { CaptionEditor } from './components/text/CaptionEditor.jsx';
 import { SavedCaptions } from './components/text/SavedCaptions.jsx';
 import { AiCaptionHelper } from '../ai/AiCaptionHelper.jsx';
+import { FixWithAi } from '../ai/FixWithAi.jsx';
 import { AiImageButton } from '../ai/AiImageButton.jsx';
 import { BrandStampButton } from '../ai/BrandStampButton.jsx';
 import { TextOnPictureButton } from '../ai/TextOnPictureButton.jsx';
@@ -897,6 +898,16 @@ function Composer() {
             platforms={validation.platforms}
             brandKit={workspace.brandKit}
             onSelect={showSection}
+            renderFix={(score) => (
+              <FixWithAi
+                {...score}
+                state={state}
+                dispatch={dispatch}
+                platforms={validation.platforms}
+                brandKit={workspace.brandKit}
+                pageName={aiContext(accounts, state.selectedAccountIds).pageName}
+              />
+            )}
           />
           {server.draft && (
             <DraftComments

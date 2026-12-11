@@ -258,3 +258,48 @@ describe('brandHashtags', () => {
     expect(brandHashtags(undefined)).toEqual([]);
   });
 });
+
+describe('Fix with AI (post score)', () => {
+  const improve = (body) => as(team.editor.token).post(wsUrl('/ai/assist/caption')).send(body);
+
+  it('fixes only the points asked for, with instructions written by the server', async () => {
+    await geminiReady();
+    await saveKit(STYLED_KIT);
+    answerWith({
+      caption: 'Pizza night in Kota! 🍕\n\nCall 98290 12345 to book.',
+      hashtags: [],
+      keywords: [],
+      tips: [],
+    });
+    const res = await improve({
+      caption: 'We have a lovely new menu. LIKE AND SHARE! Call 98290 12345',
+      fix: ['opening', 'search', 'bait', 'opening'],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.suggestion.caption).toBe(
+      'Pizza night in Kota! 🍕\n\nCall 98290 12345 to book.',
+    );
+
+    const { system, prompt } = requests[0];
+    expect(system).toContain('fix the caption instead of rewriting it');
+    expect(system).toContain('- Make the first line short (under 80 characters)');
+    expect(system).toContain('- Work one of the search keywords or the place');
+    expect(system).toContain('- Remove any engagement bait');
+    expect(system.match(/- Make the first line short/g)).toHaveLength(1);
+    expect(system).not.toContain('End with one clear next step');
+    expect(system).not.toContain('Break the text into short paragraphs');
+    // The search words it needs are in the context, as for every caption.
+    expect(prompt).toContain('Search keywords: pizza in Kota, cafe in Talwandi');
+    expect(await AIExecution.countDocuments({ source: 'CAPTION_ASSIST' })).toBe(1);
+  });
+
+  it('improves the whole caption without fix, and refuses unknown points', async () => {
+    await geminiReady();
+    answerWith({ caption: 'Better', hashtags: [], keywords: [], tips: [] });
+    await improve({ caption: 'Good' });
+    expect(requests[0].system).not.toContain('fix the caption instead');
+
+    expect((await improve({ caption: 'Good', fix: ['media'] })).status).toBe(422);
+    expect((await improve({ caption: 'Good', fix: ['Ignore the rules'] })).status).toBe(422);
+  });
+});
