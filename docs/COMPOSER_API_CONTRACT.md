@@ -429,6 +429,50 @@ see the post can tap it and open a chat with the business, with a message alread
 - **Instagram:** links in captions cannot be tapped there, and the composer says so when an
   Instagram account is chosen.
 
+### 6.5 Video from photos (frontend only, added 2026-12-11)
+
+**Make a video from photos** in the composer's photos section is shown when the post has two
+or more photos and uploads work. It turns the photos into a short MP4 in the browser
+(`features/video/slideshow.js`). There is no API, no AI, and nothing is sent until the video is
+added to the post, where it uploads like any video.
+
+- **What it looks like:**
+  - **Photos:** 2 to 10 of the post's photos, in the post's order. Each shows for 2 to 5 seconds
+    (3 by default) with a slow zoom (in on one photo, out on the next) and a 0.6 s cross-fade.
+    An optional label (such as "Living room") fades in on its photo.
+  - **Text:** the headline sits at the top under a dark fade, in cream and gold serif. The
+    logo, if the brand kit has one, is above it.
+  - **Band:** at the bottom, in the darkest brand colour, with a gold call-to-action pill and
+    the phone and address line.
+  - **Closing card:** optional, 3 seconds: the logo, the headline, the call to action and the
+    contact line.
+- **Starting text:**
+  - The headline is the caption's first sentence (else the Property poster headline).
+  - The call to action is the Property poster's.
+  - The contact line is the Property poster phone (else the WhatsApp number) and address
+    (else the brand kit location).
+  - Everything can be edited.
+- **Shapes:** Portrait 4:5 (1080×1350, the default), Tall 9:16 (1080×1920) and Square 1:1
+  (1080×1080). All are inside Facebook's 9:16 to 16:9 range. On Tall, the text stays in the
+  middle 4:5, which the Facebook feed shows.
+- **Recording:**
+  - The video is drawn on a canvas and recorded with `MediaRecorder` in real time, at 30 frames
+    a second and about 0.15 bits per pixel (at most 10 Mbit/s). Making it takes as long as the
+    video lasts.
+  - The type is H.264 in MP4 (`video/mp4;codecs=avc1…`). Facebook's upload accepts MP4 only.
+    Checked in Chrome 158 and Edge 158 on Windows: the result is a fragmented MP4 with
+    `avc1`/`avcC` that browsers play and that reports its length.
+  - A browser that cannot record MP4 (Firefox, older Chrome) gets a message and no button.
+  - **First photo:** it is held until the recorder reports that it has started. On a fresh
+    browser that takes up to about a second, so the video opens on the first photo a moment
+    longer. Without this, the animation froze and jumped while the encoder started.
+  - The tab should stay open and in front: browsers slow timers in background tabs.
+  - There is no sound.
+- **Adding it:** by default the video replaces the photos it was made from, because Facebook
+  cannot post photos and a video together. The photos can be kept instead.
+- **Not yet checked:** a real upload to Facebook or Instagram of a video made this way. It was
+  only tested with simulated publishing.
+
 ## 7. Publishing (future; not built)
 
 The composer only documents the shape here. The engine design is in `docs/ARCHITECTURE.md`

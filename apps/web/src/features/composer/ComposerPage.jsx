@@ -63,6 +63,7 @@ import { TextOnPictureButton } from '../ai/TextOnPictureButton.jsx';
 import { DesignPostButton } from '../designs/DesignPostButton.jsx';
 import { HashtagSets } from '../hashtagSets/HashtagSets.jsx';
 import { WhatsAppButton } from '../whatsapp/WhatsAppButton.jsx';
+import { VideoFromPhotosButton } from '../video/VideoFromPhotosButton.jsx';
 import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
@@ -816,6 +817,12 @@ function Composer() {
                   media={media}
                   onAddFiles={media.uploadAvailable ? addFiles : null}
                   mediaMax={MEDIA_MAX_ITEMS}
+                />
+                <VideoFromPhotosButton
+                  items={state.media}
+                  media={media}
+                  onAddFiles={media.uploadAvailable ? addFiles : null}
+                  caption={state.caption}
                 />
                 <MediaDropzone
                   onFiles={addFiles}
