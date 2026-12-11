@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useReducer } from 'react';
+import { useEffect, useReducer } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceProvider } from '../../context/WorkspaceContext.jsx';
 import { setAccessToken } from '../../lib/api.js';
@@ -43,10 +43,15 @@ const FIXED = 'Pizza night in Kota! 🍕\n\nOur new menu is here.\n\nCall 98290 
 beforeEach(() => setAccessToken('test-token'));
 afterEach(() => vi.unstubAllGlobals());
 
+/** The composer state after the last change, for the checks. */
 let current;
+const remember = (state) => {
+  current = state;
+};
+
 function Harness({ initial }) {
   const [state, dispatch] = useReducer(composerReducer, initial);
-  current = state;
+  useEffect(() => remember(state), [state]);
   return (
     <PostScoreCard
       state={state}
