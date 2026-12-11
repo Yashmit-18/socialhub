@@ -9,7 +9,7 @@
  * is exactly what the person typed.
  */
 import { PROPERTY_POSTER_LIMITS as LIMITS, propertyPosterSchema } from '@socialhub/shared';
-import { bitmapOf } from '../ai/stamp.js';
+import { bitmapOf, dataUrlToBlob } from '../ai/stamp.js';
 import { textColorFor } from '../ai/textOverlay.js';
 import { DESIGN_SIZES, drawCover, fitText, shade } from './designTemplates.js';
 
@@ -661,7 +661,7 @@ function metal(ctx, color, x0, x1, darker = 0) {
 
 async function loadLogo(dataUrl) {
   try {
-    return await bitmapOf(await (await fetch(dataUrl)).blob());
+    return await bitmapOf(dataUrlToBlob(dataUrl));
   } catch {
     return null;
   }

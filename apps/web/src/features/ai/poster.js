@@ -9,7 +9,7 @@
  */
 import { AI_POSTER_LIMITS } from '@socialhub/shared';
 import { fitText, shade } from '../designs/designTemplates.js';
-import { bitmapOf, fetchImage, stampLayout } from './stamp.js';
+import { bitmapOf, dataUrlToBlob, fetchImage, stampLayout } from './stamp.js';
 import { textColorFor } from './textOverlay.js';
 
 export const POSTER_STYLES = Object.freeze([
@@ -523,8 +523,6 @@ function roundRect(ctx, { x, y, w, h }, radius) {
   else ctx.rect(x, y, w, h);
   ctx.fill();
 }
-
-const dataUrlToBlob = async (dataUrl) => (await fetch(dataUrl)).blob();
 
 /** Draws the Bold, Colour band and Card looks (text stacked from the bottom). */
 function drawClassic(ctx, { width, height, style, text, kit, logo, border }) {

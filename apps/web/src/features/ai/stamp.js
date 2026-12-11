@@ -59,10 +59,27 @@ export const bitmapOf = async (blob) => {
   }
 };
 
-const dataUrlToBlob = async (dataUrl) => (await fetch(dataUrl)).blob();
+/**
+ * A data: URL (the brand kit's logo) as a Blob, decoded here instead of with fetch(): the live
+ * site's Content-Security-Policy only lets fetch() reach the site and its API (connect-src), so
+ * fetch('data:…') is blocked there and every picture with the logo failed with "Failed to fetch".
+ */
+export function dataUrlToBlob(dataUrl) {
+  const match = /^data:([^,]*),(.*)$/is.exec(String(dataUrl ?? ''));
+  if (!match) throw new Error('The picture could not be read.');
+  const [, meta, data] = match;
+  const base64 = /;base64$/i.test(meta);
+  const type = meta.split(';')[0] || 'application/octet-stream';
+  if (!base64) return new Blob([decodeURIComponent(data)], { type });
+  const binary = atob(data.replace(/\s+/g, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
 
-/** The picture at `url` (a stored file or a blob: URL) as a Blob. */
+/** The picture at `url` (a stored file, a blob: URL or a data: URL) as a Blob. */
 export async function fetchImage(url) {
+  if (typeof url === 'string' && /^data:/i.test(url)) return dataUrlToBlob(url);
   const res = await fetch(resolveApiLink(url) ?? url);
   if (!res.ok) throw new Error('The picture could not be loaded.');
   return res.blob();

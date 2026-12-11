@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { canStamp, isStamped, stampLayout, stampedName } from './stamp.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  canStamp,
+  dataUrlToBlob,
+  fetchImage,
+  isStamped,
+  stampLayout,
+  stampedName,
+} from './stamp.js';
 
 describe('logo and frame layout', () => {
   it('puts a medium logo in the chosen corner, inside a margin', () => {
@@ -56,5 +63,41 @@ describe('logo and frame layout', () => {
     expect(stampedName('photo.png')).toBe('photo-branded.jpg');
     expect(isStamped('photo-branded.jpg')).toBe(true);
     expect(isStamped('photo.jpg')).toBe(false);
+  });
+});
+
+describe('logo data links (never fetched: the live CSP blocks fetch of data: URLs)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // The first bytes of a PNG file, as the brand kit stores a logo.
+  const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff];
+  const PNG_DATA_URL = `data:image/png;base64,${btoa(String.fromCharCode(...PNG_BYTES))}`;
+
+  it('decodes a base64 logo to the exact bytes and type', async () => {
+    const blob = dataUrlToBlob(PNG_DATA_URL);
+    expect(blob.type).toBe('image/png');
+    expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual(PNG_BYTES);
+  });
+
+  it('decodes a percent-encoded data link (an SVG logo)', async () => {
+    const blob = dataUrlToBlob('data:image/svg+xml,%3Csvg%20xmlns%3D%22x%22%2F%3E');
+    expect(blob.type).toBe('image/svg+xml');
+    expect(await blob.text()).toBe('<svg xmlns="x"/>');
+  });
+
+  it('refuses anything that is not a data link', () => {
+    expect(() => dataUrlToBlob('https://example.com/logo.png')).toThrow(/could not be read/);
+    expect(() => dataUrlToBlob(undefined)).toThrow(/could not be read/);
+  });
+
+  it('reads a data link without fetch(), and still fetches stored files', async () => {
+    const fetchSpy = vi.fn(async () => new Response(new Blob(['x'], { type: 'image/jpeg' })));
+    vi.stubGlobal('fetch', fetchSpy);
+    const logo = await fetchImage(PNG_DATA_URL);
+    expect([...new Uint8Array(await logo.arrayBuffer())]).toEqual(PNG_BYTES);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    await fetchImage('/api/v1/storage/objects/a.jpg?expires=1&signature=s');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

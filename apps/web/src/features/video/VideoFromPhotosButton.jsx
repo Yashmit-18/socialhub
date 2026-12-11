@@ -10,7 +10,7 @@ import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { cn } from '../../lib/utils.js';
 import { clipWords, posterDetails, posterTextFromCaption } from '../ai/poster.js';
-import { fetchImage } from '../ai/stamp.js';
+import { dataUrlToBlob, fetchImage } from '../ai/stamp.js';
 import {
   DEFAULT_SECONDS,
   makeScene,
@@ -82,7 +82,7 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
           setImages((current) => ({ ...current, [photo.id]: image }));
         }
         if (kit.logo) {
-          const image = await createImageBitmap(await (await fetch(kit.logo)).blob());
+          const image = await createImageBitmap(dataUrlToBlob(kit.logo));
           if (!cancelled) setLogo(image);
         }
       } catch {
