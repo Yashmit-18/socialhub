@@ -26,14 +26,20 @@ import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { api } from '../../lib/api.js';
 import { keys } from '../../lib/queries.js';
 import { cn } from '../../lib/utils.js';
+import { CopyStyleCard, SearchCard } from './BrandStyleCards.jsx';
 import { parseColor } from './colorCode.js';
 import { LogoCropDialog } from './LogoCropDialog.jsx';
+import { PictureColors } from './PictureColors.jsx';
 
 const EMPTY = {
   description: '',
   voice: '',
   avoid: '',
   imageStyle: '',
+  keywords: '',
+  location: '',
+  hashtags: '',
+  examplePosts: [],
   colors: [],
   consistentLook: true,
   logo: '',
@@ -113,11 +119,16 @@ function readAsDataUrl(file) {
 }
 
 const kitOf = (workspace) => ({ ...EMPTY, ...(workspace.brandKit ?? {}) });
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const payloadOf = (kit) => ({
   description: kit.description.trim(),
   voice: kit.voice.trim(),
   avoid: kit.avoid.trim(),
   imageStyle: kit.imageStyle.trim(),
+  keywords: kit.keywords.trim(),
+  location: kit.location.trim(),
+  hashtags: kit.hashtags.trim(),
+  examplePosts: kit.examplePosts.map((post) => post.trim()).filter(Boolean),
   colors: kit.colors.map((c) => c.toUpperCase()),
   consistentLook: Boolean(kit.consistentLook),
   logo: kit.logo ?? '',
@@ -207,6 +218,20 @@ function BrandPreview({ kit }) {
               {kit.voice.trim() || 'No tone of voice yet'}
             </dd>
           </div>
+          {kit.examplePosts.some((post) => post.trim()) && (
+            <div>
+              <dt className="text-xs font-medium text-muted">Copies the style of</dt>
+              <dd className="text-slate-800 dark:text-slate-100">
+                {plural(kit.examplePosts.filter((post) => post.trim()).length, 'example post')}
+              </dd>
+            </div>
+          )}
+          {kit.hashtags.trim() && (
+            <div>
+              <dt className="text-xs font-medium text-muted">Always adds</dt>
+              <dd className="break-words text-slate-800 dark:text-slate-100">{kit.hashtags}</dd>
+            </div>
+          )}
           {kit.avoid.trim() && (
             <div>
               <dt className="text-xs font-medium text-muted">Never says</dt>
@@ -432,6 +457,14 @@ export default function BrandKitPage() {
                     </p>
                   )
                 )}
+                {editable && (
+                  <div className="mt-2">
+                    <PictureColors
+                      colors={kit.colors}
+                      onAdd={(color) => set({ colors: [...kit.colors, color] })}
+                    />
+                  </div>
+                )}
               </div>
               <Check
                 checked={Boolean(kit.consistentLook)}
@@ -547,11 +580,13 @@ export default function BrandKitPage() {
             </CardBody>
           </Card>
 
+          <CopyStyleCard kit={kit} set={set} editable={editable} />
+
           <Card>
             <CardHeader
               icon={MessageSquareQuote}
               title="Brand voice"
-              description="Used by Improve with AI, post ideas and group versions, so every text sounds like you."
+              description="Used by every AI writing button (Improve with AI, post ideas, Plan my week, review posts and group versions), so every text sounds like you."
             />
             <CardBody className="space-y-4">
               <Textarea
@@ -587,6 +622,7 @@ export default function BrandKitPage() {
               </p>
             </CardBody>
           </Card>
+          <SearchCard kit={kit} set={set} editable={editable} />
         </div>
 
         <BrandPreview kit={kit} />

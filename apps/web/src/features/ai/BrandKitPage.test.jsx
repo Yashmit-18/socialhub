@@ -15,6 +15,12 @@ vi.mock('./logoCrop.js', async (importOriginal) => ({
   cropToDataUrl: vi.fn(() => 'data:image/png;base64,Y3JvcHBlZA=='),
 }));
 
+// jsdom has no canvas: the colour counting itself is checked in pictureColors.test.js.
+vi.mock('./pictureColors.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  colorsFromImage: vi.fn(async () => ['#C8102E', '#FFFFFF', '#1A1A1A']),
+}));
+
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
@@ -22,11 +28,12 @@ vi.mock('sonner', () => ({
 beforeEach(() => setAccessToken('test-token'));
 afterEach(() => vi.unstubAllGlobals());
 
-function renderCard({ role = 'OWNER', brandKit } = {}) {
+function renderCard({ role = 'OWNER', brandKit, routes = {} } = {}) {
   const ws = { ...workspace(role), ...(brandKit ? { brandKit } : {}) };
   const mock = mockFetch({
     'PATCH /workspaces/w1': (req) =>
       jsonResponse(200, { workspace: { ...ws, brandKit: JSON.parse(req.init.body).brandKit } }),
+    ...routes,
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -61,6 +68,10 @@ describe('brand kit', () => {
         avoid: '',
         imageStyle:
           'Plain cream background, soft warm daylight, minimal and clean, lots of empty space',
+        keywords: '',
+        location: '',
+        hashtags: '',
+        examplePosts: [],
         colors: ['#6366F1'],
         consistentLook: true,
         logo: '',
@@ -149,5 +160,122 @@ describe('brand kit', () => {
       'data:image/png;base64,b2xk',
     );
     expect(screen.getByRole('button', { name: 'Save brand kit' })).toBeDisabled();
+  });
+
+  it('learns a style from example posts, fills in the kit and saves the posts', async () => {
+    const user = userEvent.setup();
+    const post1 =
+      'Weekend plans sorted! 🍕🔥\n\nWood-fired pizzas fresh out of the oven.\n📍 Talwandi, Kota';
+    const mock = renderCard({
+      brandKit: { voice: 'Old voice' },
+      routes: {
+        'POST /workspaces/w1/ai/assist/brand-style': () =>
+          jsonResponse(200, {
+            suggestion: {
+              description: 'Restaurant in Talwandi, Kota',
+              voice: 'Short lines, a few emojis, friendly',
+              avoid: '',
+              keywords: 'pizza in Kota, restaurant Talwandi',
+              location: 'Talwandi, Kota',
+              hashtags: '#RoyalPrime #Kota',
+            },
+            provider: 'GEMINI',
+            model: 'gemini-2.5-flash',
+            simulated: false,
+          }),
+      },
+    });
+    const learn = screen.getByRole('button', { name: 'Learn from these posts' });
+    expect(learn).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Example post 1'), { target: { value: post1 } });
+    await user.click(screen.getByRole('button', { name: 'Add another post' }));
+    fireEvent.change(screen.getByLabelText('Example post 2'), { target: { value: 'too short' } });
+    await user.click(learn);
+
+    const region = await screen.findByRole('region', { name: 'Suggested brand kit' });
+    expect(region).toHaveTextContent('by Google Gemini');
+    expect(region).toHaveTextContent('Short lines, a few emojis, friendly');
+    expect(region).not.toHaveTextContent('Words or topics to avoid');
+    const sentLearn = JSON.parse(
+      mock.calls.find((c) => c.key === 'POST /workspaces/w1/ai/assist/brand-style').init.body,
+    );
+    // Posts too short to learn from are not sent.
+    expect(sentLearn).toEqual({ posts: [post1] });
+
+    await user.click(screen.getByRole('button', { name: 'Use these' }));
+    expect(screen.queryByRole('region', { name: 'Suggested brand kit' })).toBeNull();
+    expect(screen.getByLabelText('Tone of voice')).toHaveValue(
+      'Short lines, a few emojis, friendly',
+    );
+    expect(screen.getByLabelText('Search keywords')).toHaveValue(
+      'pizza in Kota, restaurant Talwandi',
+    );
+    expect(screen.getByLabelText('Where you are')).toHaveValue('Talwandi, Kota');
+    expect(screen.getByLabelText('Hashtags on every post')).toHaveValue('#RoyalPrime #Kota');
+
+    await user.click(screen.getByRole('button', { name: 'Remove example post 2' }));
+    await user.click(screen.getByRole('button', { name: 'Save brand kit' }));
+    await waitFor(() => expect(mock.count('PATCH /workspaces/w1')).toBe(1));
+    const sent = JSON.parse(mock.calls.find((c) => c.key === 'PATCH /workspaces/w1').init.body);
+    expect(sent.brandKit).toMatchObject({
+      description: 'Restaurant in Talwandi, Kota',
+      voice: 'Short lines, a few emojis, friendly',
+      keywords: 'pizza in Kota, restaurant Talwandi',
+      location: 'Talwandi, Kota',
+      hashtags: '#RoyalPrime #Kota',
+      examplePosts: [post1],
+    });
+  });
+
+  it('shows why learning failed, and hides it from people who cannot use AI', async () => {
+    const user = userEvent.setup();
+    renderCard({
+      brandKit: { examplePosts: ['A post that is long enough to learn from.'] },
+      routes: {
+        'POST /workspaces/w1/ai/assist/brand-style': () =>
+          jsonResponse(409, {
+            error: { code: 'CONFLICT', message: 'No AI provider is ready.' },
+          }),
+      },
+    });
+    expect(screen.getByLabelText('Example post 1')).toHaveValue(
+      'A post that is long enough to learn from.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Learn from these posts' }));
+    expect(await screen.findByText('No AI provider is ready.')).toBeInTheDocument();
+  });
+
+  it('shows the example posts and search details read-only for editors', () => {
+    renderCard({
+      role: 'EDITOR',
+      brandKit: { examplePosts: ['Our pizza is back!'], keywords: 'pizza Kota', hashtags: '#Kota' },
+    });
+    expect(screen.getByLabelText('Example post 1')).toBeDisabled();
+    expect(screen.getByLabelText('Search keywords')).toHaveValue('pizza Kota');
+    expect(screen.getByLabelText('Search keywords')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Learn from these posts' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add another post' })).toBeNull();
+    expect(screen.getByText('1 example post')).toBeInTheDocument();
+  });
+
+  it('adds brand colours found in a picture', async () => {
+    // A file of another type can still be chosen with "All files" in the file dialog.
+    const user = userEvent.setup({ applyAccept: false });
+    renderCard({ brandKit: { colors: ['#111111', '#222222'] } });
+    const picture = new File([new Uint8Array([137, 80, 78, 71])], 'shot.png', {
+      type: 'image/png',
+    });
+    await user.upload(screen.getByLabelText('Picture for colours'), picture);
+    await user.click(await screen.findByRole('button', { name: 'Add colour #C8102E' }));
+    expect(screen.getByLabelText('Colour code 3')).toHaveValue('#C8102E');
+    // Three colours: the others cannot be added until one is removed.
+    expect(screen.getByRole('button', { name: 'Add colour #FFFFFF' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '#C8102E added' })).toBeDisabled();
+
+    await user.upload(
+      screen.getByLabelText('Picture for colours'),
+      new File(['x'], 'doc.pdf', { type: 'application/pdf' }),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Use a PNG, JPEG or WebP picture.');
   });
 });

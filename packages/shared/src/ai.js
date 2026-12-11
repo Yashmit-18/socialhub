@@ -12,7 +12,7 @@
  * other modules that index.js re-exports.
  */
 import { z } from 'zod';
-import { objectIdSchema } from './schemas.js';
+import { BRAND_KIT_LIMITS, objectIdSchema } from './schemas.js';
 
 /** The providers a workspace can save a key for. Stored on configs, executions and usage. */
 export const AI_PROVIDERS = Object.freeze({
@@ -103,6 +103,8 @@ export const AI_EXECUTION_SOURCES = Object.freeze({
   TRANSLATE: 'TRANSLATE',
   /** "Review to post": a thank-you post from a customer's review. */
   REVIEW_POST: 'REVIEW_POST',
+  /** Brand kit "Learn from these posts": brand kit suggestions from example posts. */
+  BRAND_STYLE: 'BRAND_STYLE',
   STUDIO: 'STUDIO',
   WORKFLOW: 'WORKFLOW',
 });
@@ -427,6 +429,31 @@ export const aiReviewPostSchema = z.strictObject({
   source: z.enum(Object.keys(AI_REVIEW_SOURCES)).default('OTHER'),
   pageName: assistLabel,
   language: languageSchema.optional(),
+});
+
+/**
+ * POST /ai/assist/brand-style ("Learn from these posts" in the brand kit): example posts the
+ * business likes → suggested brand kit text (description, tone, words to avoid, search
+ * keywords, place and hashtags). Only these posts and the Page name are sent.
+ */
+export const aiBrandStyleSchema = z.strictObject({
+  posts: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(BRAND_KIT_LIMITS.EXAMPLE_POST_MAX, {
+          error: `Use at most ${BRAND_KIT_LIMITS.EXAMPLE_POST_MAX} characters for each post`,
+        }),
+    )
+    .max(BRAND_KIT_LIMITS.EXAMPLE_POSTS_MAX, {
+      error: `Use at most ${BRAND_KIT_LIMITS.EXAMPLE_POSTS_MAX} posts`,
+    })
+    .transform((posts) => posts.filter((post) => post.length >= 20))
+    .refine((posts) => posts.length > 0, {
+      error: 'Paste at least one post (a few sentences)',
+    }),
+  pageName: assistLabel,
 });
 
 /** Shapes an AI image can have: square, portrait (feed), landscape and story. */

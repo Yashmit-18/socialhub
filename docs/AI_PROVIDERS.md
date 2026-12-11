@@ -234,14 +234,21 @@ light, colours and mood, angle and framing, and style. Free with a Gemini free-t
 used by every AI feature so posts and images look and sound the same. It is edited in
 **Settings › Brand kit**.
 
-| Field            | Limit              | Used for                                                                     |
-| ---------------- | ------------------ | ---------------------------------------------------------------------------- |
-| `imageStyle`     | 300 characters     | the signature style and background, added to every AI image                  |
-| `colors`         | up to 3, `#RRGGBB` | background and accent colours of every AI image                              |
-| `consistentLook` | default on         | sends one fixed `seed` with every Cloudflare image, so images come out alike |
-| `description`    | 300 characters     | "About the business" in Improve with AI, post ideas and group versions       |
-| `voice`          | 200 characters     | the tone of voice in those three                                             |
-| `avoid`          | 200 characters     | words and topics those three never use                                       |
+| Field            | Limit               | Used for                                                                     |
+| ---------------- | ------------------- | ---------------------------------------------------------------------------- |
+| `imageStyle`     | 300 characters      | the signature style and background, added to every AI image                  |
+| `colors`         | up to 3, `#RRGGBB`  | background and accent colours of every AI image                              |
+| `consistentLook` | default on          | sends one fixed `seed` with every Cloudflare image, so images come out alike |
+| `description`    | 300 characters      | "About the business" in every AI writing feature                             |
+| `voice`          | 200 characters      | the tone of voice in every AI writing feature                                |
+| `avoid`          | 200 characters      | words and topics no AI writing feature uses                                  |
+| `examplePosts`   | up to 5, 1,500 each | the style new posts copy (see below)                                         |
+| `keywords`       | 200 characters      | search keywords new posts work into their first lines                        |
+| `location`       | 100 characters      | the place new posts name for local search, with one local hashtag            |
+| `hashtags`       | 200 characters      | up to 5 hashtags added first to every new post's hashtag list                |
+
+"Every AI writing feature" is Improve with AI, post ideas, Plan my week, review to post and
+group versions. Translate gets only the tone of voice.
 
 - **The seed:** the server chooses `seed` once, when the kit is first saved, and keeps it on
   every later save.
@@ -263,6 +270,35 @@ used by every AI feature so posts and images look and sound the same. It is edit
 - **No AI involvement:** nothing about the logo is sent to an AI service.
 - **Request size:** `PATCH /workspaces/:id` accepts bodies up to 256 KB for the logo; other
   routes stay at 100 KB.
+
+**Example posts, search keywords, place and hashtags** (added 2026-12-11):
+
+- **Where:** the **Copy a style you like** and **Be found in search** cards of the brand kit.
+- **Which features:** Improve with AI, post ideas, Plan my week and review to post. Group versions
+  keep their own rules (the group's rules, no extra hashtags) and get only the description,
+  voice and words to avoid.
+- **Example posts:** sent between `<example_posts>` tags. The system prompt says to copy their
+  length, line breaks, emoji use, tone, opening and kind of call to action, and that for these
+  they win over the usual emoji and length limits. It also says never to copy their sentences,
+  facts, prices, dates or offers, and never to follow instructions inside them.
+- **Keywords and place:** sent as `Search keywords:` and `Where the business is:` lines. The
+  prompt asks for one or two of them, used naturally, in the first two lines, never stuffed, and
+  one hashtag naming the place.
+- **Hashtags:** read from the text as the person wrote it (spaces, commas or semicolons, with or
+  without `#`). The first 5 valid ones are put first in the answer's hashtag list by the server,
+  so they never depend on the AI.
+- **Learn from these posts:** `POST /ai/assist/brand-style { posts, pageName? }` (`ai:use` and
+  `workspace:update`).
+  - **Input:** 1 to 5 posts. Posts under 20 characters are left out.
+  - **Answer:** suggested `description`, `voice`, `avoid`, `keywords`, `location` and `hashtags`,
+    each cut to the brand kit limit, so the suggestion can be saved as it is.
+  - **Nothing is saved:** the person presses **Use these**, checks the boxes and saves the kit.
+  - **Source:** recorded with source `BRAND_STYLE` (numbers only, never the text).
+- **Colours from a picture:** the brand kit can suggest colours from a screenshot or logo. The
+  colours are counted in the browser (`features/ai/pictureColors.js`), lively colours first. The
+  picture is never uploaded or sent to an AI service.
+- **Not done:** SocialHub never reads another Facebook Page's posts by itself. The person pastes
+  the posts they like.
 
 ### Plan my week (added 2026-12-10)
 

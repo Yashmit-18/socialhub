@@ -8,6 +8,7 @@ import {
   aiWeekPlanSchema,
   aiTranslateSchema,
   aiReviewPostSchema,
+  aiBrandStyleSchema,
   aiExecutionQuerySchema,
   objectIdSchema,
   aiProviderFromSlug,
@@ -70,6 +71,17 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
     validate({ body: aiReviewPostSchema }),
     async (req, res) => {
       res.json(await assist.reviewToPost(req.workspace, req.user, req.valid.body));
+    },
+  );
+
+  // Brand kit "Learn from these posts": only people who may change the brand kit.
+  scoped.post(
+    '/ai/assist/brand-style',
+    use,
+    requirePermission(PERMISSIONS.WORKSPACE_UPDATE),
+    validate({ body: aiBrandStyleSchema }),
+    async (req, res) => {
+      res.json(await assist.suggestBrandStyle(req.workspace, req.user, req.valid.body));
     },
   );
 

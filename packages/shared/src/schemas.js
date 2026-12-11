@@ -194,6 +194,16 @@ export const BRAND_KIT_LIMITS = Object.freeze({
   AVOID_MAX: 200,
   IMAGE_STYLE_MAX: 300,
   COLORS_MAX: 3,
+  /** Search words AI posts use naturally (Facebook and Google search). */
+  KEYWORDS_MAX: 200,
+  /** The town or area the business serves, for local search and local hashtags. */
+  LOCATION_MAX: 100,
+  /** Hashtags added to every AI-written post (the first HASHTAGS_COUNT valid ones). */
+  HASHTAGS_MAX: 200,
+  HASHTAGS_COUNT: 5,
+  /** Example posts whose style AI posts copy (style only, never the sentences). */
+  EXAMPLE_POSTS_MAX: 5,
+  EXAMPLE_POST_MAX: 1500,
   /** Largest logo, as stored (a data URL); about 110 KB of PNG or JPEG. */
   LOGO_MAX_CHARS: 150_000,
 });
@@ -218,13 +228,33 @@ const brandText = (max) =>
  * The workspace's brand kit: used by every AI feature so posts and images look and sound the
  * same. `imageStyle` is the signature look and background added to every AI image; `colors`
  * are hex colours images follow; `consistentLook` reuses one fixed seed so images come out alike
- * (the seed itself is chosen by the server).
+ * (the seed itself is chosen by the server). `examplePosts`, `keywords`, `location` and
+ * `hashtags` shape every AI-written post: its style, its search words and its hashtags.
  */
 export const brandKitSchema = z.strictObject({
   description: brandText(BRAND_KIT_LIMITS.DESCRIPTION_MAX),
   voice: brandText(BRAND_KIT_LIMITS.VOICE_MAX),
   avoid: brandText(BRAND_KIT_LIMITS.AVOID_MAX),
   imageStyle: brandText(BRAND_KIT_LIMITS.IMAGE_STYLE_MAX),
+  keywords: brandText(BRAND_KIT_LIMITS.KEYWORDS_MAX),
+  location: brandText(BRAND_KIT_LIMITS.LOCATION_MAX),
+  /** Written as the person likes ("#Kota #RoyalPrime" or "Kota, RoyalPrime"). */
+  hashtags: brandText(BRAND_KIT_LIMITS.HASHTAGS_MAX),
+  /** Posts the business likes the style of; empty ones are left out. */
+  examplePosts: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(BRAND_KIT_LIMITS.EXAMPLE_POST_MAX, {
+          error: `Use at most ${BRAND_KIT_LIMITS.EXAMPLE_POST_MAX} characters for each example post`,
+        }),
+    )
+    .max(BRAND_KIT_LIMITS.EXAMPLE_POSTS_MAX, {
+      error: `Use at most ${BRAND_KIT_LIMITS.EXAMPLE_POSTS_MAX} example posts`,
+    })
+    .transform((posts) => posts.filter(Boolean))
+    .default([]),
   colors: z
     .array(
       z
