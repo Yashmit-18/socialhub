@@ -246,8 +246,9 @@ export function posterLayout({ width, height, style, text, measureAt, logo = nul
 /**
  * The details the luxury look shows, like a property advert: the registration number (top
  * right) and the phone and address (bottom). Taken from the saved Property poster details
- * ("Design a picture"), the address otherwise from the brand kit's location. Only drawn in the
- * browser: never sent to an AI provider.
+ * ("Design a picture"), the phone otherwise the WhatsApp number and the address otherwise the
+ * brand kit's location (both from the Brand kit). Only drawn in the browser: never sent to an
+ * AI provider.
  */
 export function posterDetails(workspace) {
   const saved = workspace?.propertyPoster ?? {};
@@ -256,9 +257,11 @@ export function posterDetails(workspace) {
       .replace(/\s+/g, ' ')
       .trim();
   const address = line(saved.address) || line(workspace?.brandKit?.location);
+  // Without a poster phone number, the saved WhatsApp number (Brand kit).
+  const phone = line(saved.phone) || line(workspace?.whatsapp?.number);
   return {
     registration: line(saved.registration),
-    contact: [line(saved.phone), address].filter(Boolean).join(' | '),
+    contact: [phone, address].filter(Boolean).join(' | '),
   };
 }
 

@@ -61,6 +61,7 @@ import { BrandStampButton } from '../ai/BrandStampButton.jsx';
 import { TextOnPictureButton } from '../ai/TextOnPictureButton.jsx';
 import { DesignPostButton } from '../designs/DesignPostButton.jsx';
 import { HashtagSets } from '../hashtagSets/HashtagSets.jsx';
+import { WhatsAppButton } from '../whatsapp/WhatsAppButton.jsx';
 import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
@@ -765,6 +766,12 @@ function Composer() {
                 state={state}
                 dispatch={dispatch}
                 campaign={workspace.slug}
+                className="mt-2"
+              />
+              <WhatsAppButton
+                state={state}
+                dispatch={dispatch}
+                platforms={validation.platforms}
                 className="mt-2"
               />
             </SubSection>

@@ -1,5 +1,8 @@
 import {
+  addWhatsappLine,
   isRepeatedCaption,
+  removeWhatsappLines,
+  whatsappLine,
   AI_ASSIST_GOALS,
   AI_POSTER_LIMITS,
   AI_LANGUAGES,
@@ -67,6 +70,7 @@ import {
 import { canStamp, stampedFile } from './stamp.js';
 import { useAiStatus } from './useAi.js';
 import { useHashtagSetActions, useHashtagSets } from '../hashtagSets/api.js';
+import { whatsappOf } from '../whatsapp/whatsapp.js';
 
 const GOALS = [
   { value: AI_ASSIST_GOALS.REACH, label: 'Reach more people' },
@@ -250,6 +254,7 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
   const [withText, setWithText] = useState(true);
   const [posterStyle, setPosterStyle] = useState(() => rememberedPosterStyle(workspace.id));
   const [avoidRecent, setAvoidRecent] = useState(true);
+  const [addWhatsapp, setAddWhatsapp] = useState(true);
   const [posts, setPosts] = useState(null);
   const [results, setResults] = useState({});
   const [confirmed, setConfirmed] = useState(false);
@@ -274,6 +279,8 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
   const stampable = canStamp(brandKit) && uploads;
   // So does a picture with text drawn on it.
   const drawText = withText && uploads;
+  // The saved "Message us on WhatsApp" line (Brand kit), added at the end of each caption.
+  const savedWhatsappLine = whatsappLine(whatsappOf(workspace));
   const pageNames = pages.filter((p) => accountIds.includes(p.id)).map((p) => p.name);
   const pageName = pageNames[0]?.slice(0, AI_LIMITS.ASSIST_LABEL_MAX);
   const maxPosts = Math.min(AI_LIMITS.WEEK_PLAN_POSTS_MAX, free.slots.length);
@@ -335,7 +342,8 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
       const made = await api.post(`/workspaces/${workspace.id}/ai/assist/image`, {
         description: (post.imagePrompt || post.title).slice(0, AI_LIMITS.IMAGE_DESCRIPTION_MAX),
         aspectRatio: '1:1',
-        caption: post.caption.slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
+        // Without the WhatsApp line: the number is not needed for a picture.
+        caption: removeWhatsappLines(post.caption).slice(0, AI_LIMITS.ASSIST_TEXT_MAX),
         ...(pageName ? { pageName } : {}),
         useBrandStyle: hasBrandStyle && useBrand,
         // Its picture descriptions are already detailed: no extra AI call.
@@ -413,7 +421,10 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
             key: `${post.time}-${chosen[post.time].instant.getTime()}`,
             slot: chosen[post.time],
             title: post.title,
-            caption: post.caption,
+            caption:
+              addWhatsapp && savedWhatsappLine
+                ? addWhatsappLine(post.caption, savedWhatsappLine)
+                : post.caption,
             hashtagsText: [...post.hashtags, ...(chosenSet?.hashtags ?? [])]
               .filter(
                 (t, i, all) => all.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i,
@@ -828,6 +839,15 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
                   disabled={write.isPending}
                   title={`Add my logo${brandKit.frame ? ' and frame' : ''}`}
                   hint="From your Brand kit."
+                />
+              )}
+              {savedWhatsappLine && (
+                <Check
+                  checked={addWhatsapp}
+                  onChange={setAddWhatsapp}
+                  disabled={write.isPending}
+                  title="Add my WhatsApp link to each post"
+                  hint="At the end of each caption, from your Brand kit. Not sent to AI."
                 />
               )}
               <Check

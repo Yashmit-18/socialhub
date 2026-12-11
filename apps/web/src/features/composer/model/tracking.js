@@ -1,9 +1,11 @@
 /**
  * "Track link clicks": adds UTM tags to the web links in a caption, so that the website's
  * analytics (Google Analytics and similar) can tell visits that came from this post. Only
- * http(s) links are changed, a link that already has UTM tags is left alone, and everything else
- * in the text stays exactly as it was.
+ * http(s) links are changed, a link that already has UTM tags is left alone, WhatsApp chat links
+ * (wa.me) are left alone because no website analytics sees them, and everything else in the text
+ * stays exactly as it was.
  */
+import { isWhatsappLink } from '@socialhub/shared';
 
 /** A web link, up to white space or a character that cannot end it in running text. */
 const LINK = /\bhttps?:\/\/[^\s<>"'`]+/giu;
@@ -34,11 +36,11 @@ export const campaignName = (value) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 60) || 'socialhub';
 
-/** The links in `text` that can be tracked: valid web links without UTM tags. */
+/** The links in `text` that can be tracked: valid web links without UTM tags, not WhatsApp. */
 export function untrackedLinks(text) {
   return findLinks(text).filter(({ link }) => {
     try {
-      return !hasUtm(new URL(link));
+      return !hasUtm(new URL(link)) && !isWhatsappLink(link);
     } catch {
       return false;
     }

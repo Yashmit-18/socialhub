@@ -388,6 +388,47 @@ nothing is sent. Each tip is a button that goes to its field.
     post has none. **Keep mine** leaves the post as it is.
   - **When the caption changes:** an answer for an older caption is dropped.
 
+### 6.4 WhatsApp enquiry link (added 2026-12-11)
+
+A "Message us on WhatsApp" line that anyone writing a post can add with one click. People who
+see the post can tap it and open a chat with the business, with a message already typed.
+
+- **Saved once (Brand kit › WhatsApp enquiries):** `PATCH /workspaces/:id { whatsapp }` needs
+  `workspace:update` (owners and admins), the same as the brand kit. Every member reads it from
+  `GET /workspaces/:id`. It is saved by the page's **Save brand kit** button and is in the
+  activity log. Its schema is `whatsappSchema` in `packages/shared/src/whatsapp.js`:
+
+  | Field     | Limit | Meaning                                                                                                                                                                                |
+  | --------- | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `number`  |    24 | Kept as written. It must start with `+` or `00` and have 8 to 15 digits (`+91 98290 12345`, `0091-98290-12345`); spaces, dashes, dots, brackets and `(0)` are allowed. Empty: no link. |
+  | `message` |   300 | Typed into the chat when it opens. Empty: an empty chat.                                                                                                                               |
+  | `label`   |    60 | The words before the link. Empty: "Message us on WhatsApp".                                                                                                                            |
+
+  When no number is saved yet, the card offers the Property poster phone number, if it is a full
+  international number.
+
+- **The line:** `<label>: https://wa.me/<digits>?text=<message>` (`whatsappLine`). It is added
+  at the end of the caption after an empty line, and to every caption written for one platform
+  only. A caption that already has a `wa.me` link is not given a second one.
+- **Composer:** under the caption.
+  - **Add WhatsApp link:** adds the saved line, with an Undo.
+  - **Change the message first:** edits the number, words and message for this post only.
+  - Without a saved number, the button opens that form, so editors can still add a link.
+  - Once the line is in the post, **Remove it** takes out every line with a `wa.me` link.
+  - It is plain caption text, so the person sees what is posted and can edit it.
+- **Plan my week:** **Add my WhatsApp link to each post** (on by default, only shown when a
+  number is saved) adds the line to each caption the AI wrote. It is added after the AI
+  answers, so it is not sent to the AI. It is also taken out of the caption sent with each
+  picture request.
+- **Other features:**
+  - **Track clicks** leaves WhatsApp links alone (`isWhatsappLink`): no website analytics sees
+    them.
+  - The Luxury picture look shows the WhatsApp number when the Property poster has no phone
+    number.
+  - The post score already counts a link and the word "WhatsApp" as a next step.
+- **Instagram:** links in captions cannot be tapped there, and the composer says so when an
+  Instagram account is chosen.
+
 ## 7. Publishing (future; not built)
 
 The composer only documents the shape here. The engine design is in `docs/ARCHITECTURE.md`

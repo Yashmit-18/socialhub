@@ -30,6 +30,8 @@ import { CopyStyleCard, SearchCard } from './BrandStyleCards.jsx';
 import { parseColor } from './colorCode.js';
 import { LogoCropDialog } from './LogoCropDialog.jsx';
 import { PictureColors } from './PictureColors.jsx';
+import { WhatsAppCard } from '../whatsapp/WhatsAppCard.jsx';
+import { whatsappNumberOk, whatsappOf } from '../whatsapp/whatsapp.js';
 
 const EMPTY = {
   description: '',
@@ -263,27 +265,51 @@ export default function BrandKitPage() {
   const [colorError, setColorError] = useState(null);
   /** The picture open in the crop dialog (a data URL), or null. */
   const [cropSource, setCropSource] = useState(null);
+  // WhatsApp enquiries: saved with the same button, as its own part of the workspace.
+  const savedWhatsapp = whatsappOf(workspace);
+  const [whatsapp, setWhatsapp] = useState(savedWhatsapp);
+  const [whatsappSavedFor, setWhatsappSavedFor] = useState(JSON.stringify(savedWhatsapp));
 
   // Saved somewhere else meanwhile: show what is saved now.
   if (savedFor !== comparable(saved)) {
     setSavedFor(comparable(saved));
     setKit(saved);
   }
-  const dirty = comparable(kit) !== comparable(saved);
+  if (whatsappSavedFor !== JSON.stringify(savedWhatsapp)) {
+    setWhatsappSavedFor(JSON.stringify(savedWhatsapp));
+    setWhatsapp(savedWhatsapp);
+  }
+  const kitDirty = comparable(kit) !== comparable(saved);
+  const whatsappDirty = JSON.stringify(whatsapp) !== JSON.stringify(savedWhatsapp);
+  const dirty = kitDirty || whatsappDirty;
+  const valid = whatsappNumberOk(whatsapp.number);
   const set = (patch) => {
     setError(null);
     setKit((current) => ({ ...current, ...patch }));
+  };
+  const setWhatsappPart = (patch) => {
+    setError(null);
+    setWhatsapp((current) => ({ ...current, ...patch }));
   };
 
   async function save() {
     setSaving(true);
     setError(null);
     try {
-      await api.patch(`/workspaces/${workspace.id}`, { brandKit: payloadOf(kit) });
-      await queryClient.invalidateQueries({ queryKey: keys.workspaces });
-      toast.success('Brand kit saved', {
-        description: 'Every new AI image and text now follows it.',
+      await api.patch(`/workspaces/${workspace.id}`, {
+        ...(kitDirty || !whatsappDirty ? { brandKit: payloadOf(kit) } : {}),
+        ...(whatsappDirty ? { whatsapp } : {}),
       });
+      await queryClient.invalidateQueries({ queryKey: keys.workspaces });
+      if (kitDirty || !whatsappDirty) {
+        toast.success('Brand kit saved', {
+          description: 'Every new AI image and text now follows it.',
+        });
+      } else {
+        toast.success('WhatsApp link saved', {
+          description: 'Add it to a post with one click, under the caption.',
+        });
+      }
     } catch (err) {
       setError(err.message || 'The brand kit could not be saved.');
     } finally {
@@ -300,7 +326,7 @@ export default function BrandKitPage() {
           editable && (
             <div className="flex items-center gap-3">
               {dirty && <span className="text-xs text-muted">Unsaved changes</span>}
-              <Button loading={saving} disabled={!dirty} onClick={save}>
+              <Button loading={saving} disabled={!dirty || !valid} onClick={save}>
                 <Save className="h-4 w-4" aria-hidden="true" />
                 Save brand kit
               </Button>
@@ -623,6 +649,12 @@ export default function BrandKitPage() {
             </CardBody>
           </Card>
           <SearchCard kit={kit} set={set} editable={editable} />
+          <WhatsAppCard
+            value={whatsapp}
+            onChange={setWhatsappPart}
+            editable={editable}
+            posterPhone={workspace.propertyPoster?.phone ?? ''}
+          />
         </div>
 
         <BrandPreview kit={kit} />

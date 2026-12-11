@@ -12,3 +12,4 @@ export * from './notifications.js';
 export * from './audience.js';
 export * from './similarity.js';
 export * from './clientReview.js';
+export * from './whatsapp.js';

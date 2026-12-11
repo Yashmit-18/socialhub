@@ -32,6 +32,16 @@ describe('click tracking for links', () => {
     );
   });
 
+  it('leaves WhatsApp chat links alone: no website analytics sees them', () => {
+    const text =
+      'Chat: https://wa.me/919829012345?text=Hi%21 or https://chat.whatsapp.com/AbC, menu https://acme.example/menu';
+    expect(untrackedLinks(text).map((l) => l.link)).toEqual(['https://acme.example/menu']);
+    const { text: tracked, count } = addLinkTracking(text, { campaign: 'acme' });
+    expect(count).toBe(1);
+    expect(tracked).toContain('https://wa.me/919829012345?text=Hi%21 or');
+    expect(untrackedLinks('Only https://wa.me/919829012345')).toEqual([]);
+  });
+
   it('makes a campaign name that is safe in reports', () => {
     expect(campaignName('Café Délice!')).toBe('cafe-delice');
     expect(campaignName('')).toBe('socialhub');

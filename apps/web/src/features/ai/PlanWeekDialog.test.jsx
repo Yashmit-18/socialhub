@@ -84,6 +84,7 @@ function renderButton({
   weeklyThemes = [],
   role = 'OWNER',
   approvalRequired = false,
+  whatsapp,
 } = {}) {
   let images = 0;
   let drafts = 0;
@@ -140,7 +141,13 @@ function renderButton({
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <WorkspaceProvider
-          workspace={{ ...workspace(role), postingSlots, weeklyThemes, approvalRequired }}
+          workspace={{
+            ...workspace(role),
+            postingSlots,
+            weeklyThemes,
+            approvalRequired,
+            whatsapp,
+          }}
         >
           <PlanWeekButton simulatedMode={simulatedMode} />
         </WorkspaceProvider>
@@ -463,6 +470,59 @@ describe('Plan my week for editors and with hashtag sets', () => {
     // "bakery" from the AI and "Bakery" from the set count once.
     expect(within(dialog).getByLabelText('Hashtags')).toHaveValue('#bakery #pune');
     await waitFor(() => expect(mock.count(`POST ${BASE}/hashtag-sets/s1/use`)).toBe(1));
+  });
+});
+
+describe('WhatsApp link in Plan my week', () => {
+  const whatsapp = { number: '+91 98290 12345', message: 'Hi!', label: 'Chat with us' };
+  const line = 'Chat with us: https://wa.me/919829012345?text=Hi!';
+
+  it('adds the saved WhatsApp line to each caption, but not to the picture request', async () => {
+    const user = userEvent.setup();
+    const mock = renderButton({ whatsapp });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    await user.selectOptions(await within(dialog).findByLabelText(/How many posts\?/), '1');
+    expect(
+      within(dialog).getByRole('checkbox', { name: /Add my WhatsApp link to each post/ }),
+    ).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: /Write 1 posts/ }));
+    const list = await within(dialog).findByRole('list', { name: 'Planned posts' });
+    expect(within(list).getByRole('textbox', { name: /Caption for/ })).toHaveValue(
+      `Caption 1\n\n${line}`,
+    );
+    await waitFor(() => expect(within(list).getAllByRole('img')).toHaveLength(1));
+    expect(bodies(mock, `POST ${BASE}/ai/assist/image`)[0].caption).toBe('Caption 1');
+    // The AI request never had it either.
+    expect(JSON.stringify(bodies(mock, `POST ${BASE}/ai/assist/week`))).not.toContain('wa.me');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Schedule 1 post' }));
+    await waitFor(() => expect(mock.count(`POST ${BASE}/content-packages`)).toBe(1));
+    expect(bodies(mock, `POST ${BASE}/content-packages`)[0].caption).toBe(`Caption 1\n\n${line}`);
+  });
+
+  it('leaves it out when unticked', async () => {
+    const user = userEvent.setup();
+    renderButton({ whatsapp });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    await user.selectOptions(await within(dialog).findByLabelText(/How many posts\?/), '1');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Create a picture/ }));
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: /Add my WhatsApp link to each post/ }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: /Write 1 posts/ }));
+    const list = await within(dialog).findByRole('list', { name: 'Planned posts' });
+    expect(within(list).getByRole('textbox', { name: /Caption for/ })).toHaveValue('Caption 1');
+  });
+
+  it('is not offered without a saved WhatsApp number', async () => {
+    const user = userEvent.setup();
+    renderButton({ whatsapp: { number: '', message: 'Hi', label: '' } });
+    await user.click(await screen.findByRole('button', { name: 'Plan my week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan my week with AI' });
+    await within(dialog).findByLabelText(/How many posts\?/);
+    expect(within(dialog).queryByRole('checkbox', { name: /WhatsApp/ })).toBeNull();
   });
 });
 

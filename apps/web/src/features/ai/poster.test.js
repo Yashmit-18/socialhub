@@ -263,6 +263,17 @@ describe('luxury look', () => {
     ).toEqual({ registration: 'RAJ/P/2026/5141', contact: '+91 95495 68999 | Manpura, Kota' });
     expect(posterDetails({ brandKit: {} })).toEqual({ registration: '', contact: '' });
     expect(posterDetails(undefined)).toEqual({ registration: '', contact: '' });
+    // No poster phone number: the WhatsApp number.
+    expect(
+      posterDetails({
+        propertyPoster: { phone: '' },
+        whatsapp: { number: '+91 98290 12345' },
+        brandKit: { location: 'Kota' },
+      }),
+    ).toEqual({ registration: '', contact: '+91 98290 12345 | Kota' });
+    expect(
+      posterDetails({ propertyPoster: { phone: '+91 1' }, whatsapp: { number: '+91 2' } }).contact,
+    ).toBe('+91 1');
   });
 
   it('remembers the chosen look per workspace', () => {

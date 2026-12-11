@@ -114,6 +114,22 @@ const workspaceSchema = new mongoose.Schema(
       ),
       default: undefined,
     },
+    /**
+     * "WhatsApp enquiry link" (whatsappSchema in @socialhub/shared): the number and the message
+     * already typed when a chat opens. Only added to a post's caption when someone presses
+     * "Add WhatsApp link" (or chooses it in Plan my week).
+     */
+    whatsapp: {
+      type: new mongoose.Schema(
+        {
+          number: { type: String, default: '' },
+          message: { type: String, default: '' },
+          label: { type: String, default: '' },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     /** What kind of post each weekday is for (Monday = 0); "Plan my week" follows it. */
     weeklyThemes: {
       type: [

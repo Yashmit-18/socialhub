@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { ASSIGNABLE_ROLES } from './roles.js';
+import { whatsappSchema } from './whatsapp.js';
 import {
   ACCOUNT_ACCESS_MODES,
   ACCOUNT_SORTS,
@@ -413,6 +414,8 @@ export const updateWorkspaceSchema = z
     weeklyThemes: weeklyThemesSchema.optional(),
     /** Saved details of the "Property poster" design. */
     propertyPoster: propertyPosterSchema.optional(),
+    /** The WhatsApp number and message for "Add WhatsApp link" in posts. */
+    whatsapp: whatsappSchema.optional(),
     latePostLimitMinutes: z
       .number()
       .int()
