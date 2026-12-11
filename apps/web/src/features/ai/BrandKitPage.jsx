@@ -59,7 +59,7 @@ const POSITION_LABELS = {
 /** Largest picture the cropper opens; the cropped logo is made small enough to store. */
 const LOGO_SOURCE_MAX_BYTES = 10 * 1024 * 1024;
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-const DEFAULT_COLOR = '#6366F1';
+const DEFAULT_COLOR = '#1F326F';
 
 /**
  * The colour code as text, editable by hand. A valid code is applied as it is typed; leaving

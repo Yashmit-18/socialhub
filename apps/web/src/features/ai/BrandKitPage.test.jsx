@@ -72,7 +72,7 @@ describe('brand kit', () => {
         location: '',
         hashtags: '',
         examplePosts: [],
-        colors: ['#6366F1'],
+        colors: ['#1F326F'],
         consistentLook: true,
         logo: '',
         logoPosition: 'bottom-right',

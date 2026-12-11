@@ -474,7 +474,9 @@ export function DesignPostButton({ items, media, onAddFiles, mediaMax, className
   if (!onAddFiles) return null;
   const kit = workspace.brandKit ?? {};
   const brand = (kit.colors ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
-  const colors = [...new Set([...brand, '#2263d7', '#111827', '#dc2626', '#059669', '#f59e0b'])];
+  // After the brand colours, premium defaults: sapphire navy, charcoal, burgundy, forest green
+  // and champagne gold.
+  const colors = [...new Set([...brand, '#1f326f', '#111827', '#7f1d1d', '#14532d', '#d4a85a'])];
   const photos = items.filter((item) => item.kind === MEDIA_KINDS.IMAGE && item.previewUrl);
   const full = items.length >= mediaMax;
 

@@ -225,7 +225,7 @@ export async function designBlob({
   details,
   footer,
   size = DESIGN_SIZES.square,
-  color = '#2263d7',
+  color = '#1f326f',
   photo = null,
   kit = null,
   stamp = false,

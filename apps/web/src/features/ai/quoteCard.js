@@ -53,8 +53,9 @@ const fontAt = (size, weight = 700) =>
 /** The quote picture as a JPEG Blob. `colors` are the brand colours (the first two are used). */
 export async function quoteCardBlob({ quote, reviewer, source, colors = [], kit = null }) {
   const size = QUOTE_CARD_SIZE;
-  const from = colors[0] || '#4f46e5';
-  const to = colors[1] || colors[0] || '#7c3aed';
+  // No brand colours: sapphire navy deepening to midnight.
+  const from = colors[0] || '#1f326f';
+  const to = colors[1] || colors[0] || '#0b162e';
   const ink = textColorFor(from);
   const canvas = document.createElement('canvas');
   canvas.width = size;

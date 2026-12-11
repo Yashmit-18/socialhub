@@ -23,8 +23,8 @@ export const posterStyleById = (id) => POSTER_STYLES.find((s) => s.id === id) ??
 
 export const EMPTY_POSTER = Object.freeze({ headline: '', subline: '', badge: '', cta: '' });
 
-/** Used when the brand kit has no colours: a warm, eye-catching amber. */
-export const POSTER_DEFAULT_COLOR = '#f59e0b';
+/** Used when the brand kit has no colours: champagne gold, warm and premium. */
+export const POSTER_DEFAULT_COLOR = '#d4a85a';
 
 export const posterName = (fileName = 'image') =>
   `${String(fileName).replace(/\.[^.]+$/, '') || 'image'}-poster.jpg`;
