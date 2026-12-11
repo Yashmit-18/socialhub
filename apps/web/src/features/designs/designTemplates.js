@@ -153,20 +153,24 @@ export function designLayout({ width, height, template, headline, details, foote
     h: badgeH,
   };
 
-  const head = fitText(headline, {
-    maxWidth,
-    maxLines: 3,
-    largest: Math.round(width * (template.emphasis ? 0.17 : 0.12)),
-    smallest: Math.round(width * 0.06),
-    measureAt: (s, px) => measureAt(s, px, 800),
-  });
-  const body = fitText(details, {
-    maxWidth,
-    maxLines: 3,
-    largest: Math.round(width * 0.05),
-    smallest: Math.round(width * 0.032),
-    measureAt: (s, px) => measureAt(s, px, 500),
-  });
+  const headSmallest = Math.round(width * 0.06);
+  const bodySmallest = Math.round(width * 0.032);
+  const fitHead = (largest) =>
+    fitText(headline, {
+      maxWidth,
+      maxLines: 3,
+      largest: Math.max(largest, headSmallest),
+      smallest: headSmallest,
+      measureAt: (s, px) => measureAt(s, px, 800),
+    });
+  const fitBody = (largest) =>
+    fitText(details, {
+      maxWidth,
+      maxLines: 3,
+      largest: Math.max(largest, bodySmallest),
+      smallest: bodySmallest,
+      measureAt: (s, px) => measureAt(s, px, 500),
+    });
   const foot = fitText(footer, {
     maxWidth,
     maxLines: 2,
@@ -174,8 +178,6 @@ export function designLayout({ width, height, template, headline, details, foote
     smallest: Math.round(width * 0.026),
     measureAt: (s, px) => measureAt(s, px, 600),
   });
-  const headLine = Math.round(head.fontSize * 1.12);
-  const bodyLine = Math.round(body.fontSize * 1.3);
   const footLine = Math.round(foot.fontSize * 1.35);
 
   const footTop = height - margin - foot.lines.length * footLine;
@@ -184,9 +186,29 @@ export function designLayout({ width, height, template, headline, details, foote
     : null;
   const areaTop = badge.y + badge.h + gap;
   const areaBottom = (rule ? rule.y : height - margin) - gap;
+  const room = areaBottom - areaTop;
+
+  const lineOf = (fit, factor) => Math.round(fit.fontSize * factor);
+  const blockHeight = (h, b) =>
+    h.lines.length * lineOf(h, 1.12) +
+    (b.lines.length ? Math.round(gap * 0.6) : 0) +
+    b.lines.length * lineOf(b, 1.3);
+  // Sized to the width first. When the headline and details are then taller than the room
+  // between the badge and the rule (a long headline at an offer's large size), the headline
+  // steps down until they fit, then the details: the text never runs into the rule or footer.
+  let head = fitHead(Math.round(width * (template.emphasis ? 0.17 : 0.12)));
+  let body = fitBody(Math.round(width * 0.05));
+  while (blockHeight(head, body) > room && head.fontSize > headSmallest) {
+    head = fitHead(head.fontSize - 2);
+  }
+  while (blockHeight(head, body) > room && body.fontSize > bodySmallest) {
+    body = fitBody(body.fontSize - 2);
+  }
+  const headLine = lineOf(head, 1.12);
+  const bodyLine = lineOf(body, 1.3);
   const between = body.lines.length ? Math.round(gap * 0.6) : 0;
-  const blockH = head.lines.length * headLine + between + body.lines.length * bodyLine;
-  const top = Math.round(areaTop + Math.max(0, (areaBottom - areaTop - blockH) / 2));
+  const blockH = blockHeight(head, body);
+  const top = Math.round(areaTop + Math.max(0, (room - blockH) / 2));
   return {
     margin,
     badge,

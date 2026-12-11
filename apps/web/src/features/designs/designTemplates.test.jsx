@@ -112,6 +112,40 @@ describe('design layout', () => {
     expect(portrait.headline.fontSize).toBeLessThanOrEqual(Math.round(1080 * 0.12));
   });
 
+  it('shrinks a long offer headline so the text never runs into the rule or the bottom line', () => {
+    // At an offer's large size this headline takes three lines, and with the details it was
+    // taller than the room above the rule: the details were drawn across the rule.
+    const { width, height } = DESIGN_SIZES.square;
+    const spot = designLayout({
+      width,
+      height,
+      template: templateById('offer'),
+      headline: 'Diwali offer: 10% off',
+      details: 'Book a site visit this week',
+      footer: 'Royal Prime · Kota',
+      measureAt,
+    });
+    const gap = Math.round(width * 0.04);
+    expect(spot.headline.fontSize).toBeLessThan(Math.round(width * 0.17));
+    expect(spot.headline.fontSize).toBeGreaterThanOrEqual(Math.round(width * 0.06));
+    expect(spot.headline.top).toBeGreaterThanOrEqual(spot.badge.y + spot.badge.h + gap);
+    const blockEnd = spot.details.top + spot.details.lines.length * spot.details.lineHeight;
+    expect(blockEnd).toBeLessThanOrEqual(spot.rule.y - gap);
+    expect(spot.details.lines).toEqual(['Book a site visit this week']);
+
+    // Short text keeps the full size: only text that would not fit is made smaller.
+    const short = designLayout({
+      width,
+      height,
+      template: templateById('offer'),
+      headline: '20% OFF',
+      details: 'This weekend',
+      footer: 'Royal Prime · Kota',
+      measureAt,
+    });
+    expect(short.headline.fontSize).toBe(Math.round(width * 0.17));
+  });
+
   it('shades colours and names files', () => {
     expect(shade('#ffffff', -0.5)).toBe('#808080');
     expect(shade('#000000', 0.5)).toBe('#808080');
