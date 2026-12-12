@@ -105,6 +105,8 @@ export const AI_EXECUTION_SOURCES = Object.freeze({
   REVIEW_POST: 'REVIEW_POST',
   /** Brand kit "Learn from these posts": brand kit suggestions from example posts. */
   BRAND_STYLE: 'BRAND_STYLE',
+  /** "Make a video with Google Flow": a video prompt the person pastes into Google Flow. */
+  VIDEO_PROMPT: 'VIDEO_PROMPT',
   STUDIO: 'STUDIO',
   WORKFLOW: 'WORKFLOW',
 });
@@ -422,6 +424,92 @@ export const aiTranslateSchema = z.strictObject({
     .max(L.ASSIST_TEXT_MAX, { error: `Use at most ${L.ASSIST_TEXT_MAX} characters` }),
   language: languageSchema,
 });
+
+/**
+ * "Make a video with Google Flow": the AI writes a prompt for Google's video model (Veo), which
+ * the person pastes into Google Flow themselves. SocialHub never contacts Flow.
+ */
+export const AI_VIDEO_PROMPT_LIMITS = Object.freeze({
+  IDEA_MAX: 500,
+  SPEECH_MAX: 150,
+  PROMPT_MAX: 2000,
+});
+
+/** Tall for Reels and Stories, wide for the feed and YouTube. */
+export const AI_VIDEO_SHAPES = Object.freeze(['9:16', '16:9']);
+
+/** What the video sounds like (Veo makes the sound with the picture). */
+export const AI_VIDEO_SOUNDS = Object.freeze(['ambient', 'music', 'voice', 'none']);
+
+/**
+ * POST /ai/assist/video-prompt: the person's idea → one detailed video prompt. Only the idea,
+ * the caption (as context), the Page name and the brand kit's text are sent.
+ */
+export const aiVideoPromptSchema = z
+  .strictObject({
+    idea: z
+      .string()
+      .trim()
+      .min(1, { error: 'Say what the video should show' })
+      .max(AI_VIDEO_PROMPT_LIMITS.IDEA_MAX, {
+        error: `Use at most ${AI_VIDEO_PROMPT_LIMITS.IDEA_MAX} characters`,
+      }),
+    caption: z.string().trim().max(L.ASSIST_TEXT_MAX).optional(),
+    pageName: assistLabel,
+    shape: z.enum(AI_VIDEO_SHAPES).default('9:16'),
+    sound: z.enum(AI_VIDEO_SOUNDS).default('ambient'),
+    /** With sound "voice": the words the voice says, exactly. */
+    speech: z
+      .string()
+      .trim()
+      .max(AI_VIDEO_PROMPT_LIMITS.SPEECH_MAX, {
+        error: `Use at most ${AI_VIDEO_PROMPT_LIMITS.SPEECH_MAX} characters`,
+      })
+      .optional(),
+    useBrandStyle: z.boolean().default(true),
+  })
+  .refine((body) => body.sound !== 'voice' || Boolean(body.speech), {
+    error: 'Write what the voice says',
+    path: ['speech'],
+  });
+
+const VIDEO_SHAPE_LINES = Object.freeze({
+  '9:16': 'Vertical 9:16 video for Reels: keep the main subject in the centre of the frame.',
+  '16:9': 'Wide 16:9 video.',
+});
+
+const VIDEO_SOUND_LINES = Object.freeze({
+  ambient: 'Audio: natural sounds of the scene only, no music and no speech.',
+  music: 'Audio: soft background music that fits the mood, no singing and no speech.',
+  none: 'Audio: quiet natural sound only, no music and no speech.',
+});
+
+/**
+ * The prompt for Google Flow: the scene (written by the AI, or by the browser without one),
+ * then fixed lines for the shape, the sound and "no text on screen", so these are always there
+ * whatever the scene says. One paragraph, ready to paste.
+ */
+export function composeVideoPrompt({ scene, shape = '9:16', sound = 'ambient', speech = '' }) {
+  const words = String(speech ?? '')
+    .replace(/["“”]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+  const audio =
+    sound === 'voice' && words
+      ? `Audio: a warm, clear voice-over says exactly: "${words}" No other speech, soft background sound.`
+      : (VIDEO_SOUND_LINES[sound] ?? VIDEO_SOUND_LINES.ambient);
+  const text = [
+    String(scene ?? '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    VIDEO_SHAPE_LINES[shape] ?? VIDEO_SHAPE_LINES['9:16'],
+    audio,
+    'No on-screen text, captions, subtitles, logos or watermarks.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return [...text].slice(0, AI_VIDEO_PROMPT_LIMITS.PROMPT_MAX).join('');
+}
 
 /** Where a customer's review came from (shown on the quote picture). */
 export const AI_REVIEW_SOURCES = Object.freeze({

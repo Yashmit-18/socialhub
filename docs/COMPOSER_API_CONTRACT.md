@@ -473,6 +473,35 @@ added to the post, where it uploads like any video.
 - **Not yet checked:** a real upload to Facebook or Instagram of a video made this way. It was
   only tested with simulated publishing.
 
+### 6.6 Video with Google Flow (added 2026-12-11)
+
+**Make a video with Google Flow** in the composer's media section is shown when uploads work.
+Google gives apps no free AI video, so SocialHub never makes the video itself and never
+contacts Flow. It writes the prompt, and the person makes the video on Google Flow
+(`https://flow.google.com/`) with their own Google account and its free daily credits.
+Code: `features/flow/`.
+
+- **1. Describe:** the idea starts from the caption's first sentence. The person picks the
+  shape (tall 9:16 for Reels, or wide 16:9), the sound (natural sounds, soft music, a
+  voice-over with exact words, or quiet) and whether to use the Brand kit's image style.
+- **2. The prompt:** with an AI writer, `POST /ai/assist/video-prompt` (`content:create`,
+  `aiVideoPromptSchema`: `{ idea, caption?, pageName?, shape, sound, speech?, useBrandStyle }`)
+  answers `{ prompt, provider, model, simulated }`.
+  - The AI writes only the scene. `composeVideoPrompt` (shared) then adds fixed lines for the
+    shape, the sound and "no on-screen text, captions, subtitles, logos or watermarks".
+  - Without a writer (or after an AI error), the browser writes the scene from a template
+    (`templateScene`) and uses the same `composeVideoPrompt`.
+  - Sent to the AI: the idea, the caption (context), the Page name and the Brand kit's text
+    (description, location, image style, words to avoid), which the privacy policy already
+    covers. The call is recorded as `VIDEO_PROMPT`.
+- **3. In Flow:** the person copies the prompt (editable), opens Flow in a new tab, generates and
+  downloads the MP4.
+- **4. Adding it:** the downloaded MP4 or MOV is picked in the dialog and uploads like any video.
+  By default it replaces the post's photos, because Facebook cannot post photos and a video
+  together.
+- **Not yet checked:** a real Flow video posted to Facebook. Flow's free credits and limits are
+  Google's and can change.
+
 ## 7. Publishing (future; not built)
 
 The composer only documents the shape here. The engine design is in `docs/ARCHITECTURE.md`

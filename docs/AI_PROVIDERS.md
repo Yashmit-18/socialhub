@@ -472,6 +472,24 @@ should be shown, the source, the Page name and the brand kit. It answers
   post** is enabled.
 - **Record:** the call is recorded as `REVIEW_POST`.
 
+### Video prompt for Google Flow (added 2026-12-11)
+
+`POST /ai/assist/video-prompt` takes `{ idea, caption?, pageName?, shape: 9:16|16:9,
+sound: ambient|music|voice|none, speech?, useBrandStyle }` (`ai:use` + `content:create`;
+`speech` is required for `voice`). It answers `{ prompt }`.
+
+- **What it sends:** the idea, the caption and Page name as context, and the brand kit's text
+  (description, location, image style, words to avoid).
+- **How the prompt is built:** the AI writes only the scene, in 60 to 140 words.
+  `composeVideoPrompt` then adds the shape, the sound and "no on-screen text", so these are
+  always there.
+- **What it does not do:** SocialHub never contacts Google Flow and never makes the video. The
+  person pastes the prompt into Flow, generates the video there with their own Google account,
+  and uploads the MP4 (COMPOSER_API_CONTRACT.md §6.6).
+- **Record:** the call is recorded as `VIDEO_PROMPT`.
+- **Why Flow:** the Gemini API has no free tier for Veo video. Cloudflare's video models are
+  third-party models, billed per second.
+
 **Claude and OpenAI answer formats:** Anthropic's structured outputs and OpenAI's strict mode
 need `additionalProperties: false` on every object. `strictJsonSchema` (`integrations/ai/http.js`)
 adds it to the schema those two adapters send. Gemini requests are unchanged.

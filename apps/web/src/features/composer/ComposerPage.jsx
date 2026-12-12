@@ -64,6 +64,7 @@ import { DesignPostButton } from '../designs/DesignPostButton.jsx';
 import { HashtagSets } from '../hashtagSets/HashtagSets.jsx';
 import { WhatsAppButton } from '../whatsapp/WhatsAppButton.jsx';
 import { VideoFromPhotosButton } from '../video/VideoFromPhotosButton.jsx';
+import { FlowVideoButton } from '../flow/FlowVideoButton.jsx';
 import { LinkTracking } from './components/text/LinkTracking.jsx';
 import { ComposerDefaultsBar } from './components/text/ComposerDefaultsBar.jsx';
 import { FirstCommentField } from './components/text/FirstCommentField.jsx';
@@ -823,6 +824,13 @@ function Composer() {
                   media={media}
                   onAddFiles={media.uploadAvailable ? addFiles : null}
                   caption={state.caption}
+                />
+                <FlowVideoButton
+                  items={state.media}
+                  media={media}
+                  onAddFiles={media.uploadAvailable ? addFiles : null}
+                  caption={state.caption}
+                  pageName={aiContext(accounts, state.selectedAccountIds).pageName}
                 />
                 <MediaDropzone
                   onFiles={addFiles}

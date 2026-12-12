@@ -7,6 +7,7 @@ import {
   aiPostIdeasSchema,
   aiWeekPlanSchema,
   aiTranslateSchema,
+  aiVideoPromptSchema,
   aiReviewPostSchema,
   aiBrandStyleSchema,
   aiExecutionQuerySchema,
@@ -92,6 +93,17 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
     validate({ body: aiTranslateSchema }),
     async (req, res) => {
       res.json(await assist.translateCaption(req.workspace, req.user, req.valid.body));
+    },
+  );
+
+  // "Make a video with Google Flow": a prompt the person copies into Flow themselves.
+  scoped.post(
+    '/ai/assist/video-prompt',
+    use,
+    requirePermission(PERMISSIONS.CONTENT_CREATE),
+    validate({ body: aiVideoPromptSchema }),
+    async (req, res) => {
+      res.json(await assist.writeVideoPrompt(req.workspace, req.user, req.valid.body));
     },
   );
 
