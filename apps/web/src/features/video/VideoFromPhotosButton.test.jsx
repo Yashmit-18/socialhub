@@ -7,17 +7,35 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceProvider } from '../../context/WorkspaceContext.jsx';
 import { workspace } from '../ai/fixtures.js';
+import { canMakeMusic, decodeSong, makeMusic, playMusic } from './music.js';
 import { pickVideoType, recordVideo } from './slideshow.js';
 import { VideoFromPhotosButton } from './VideoFromPhotosButton.jsx';
+
+const VIDEO_TYPE = 'video/mp4;codecs=avc1.640028';
+const SOUND_TYPE = 'video/mp4;codecs=avc1.640028,mp4a.40.2';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('./slideshow.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  pickVideoType: vi.fn(() => 'video/mp4;codecs=avc1.640028'),
+  pickVideoType: vi.fn((_, options) => (options?.sound ? SOUND_TYPE : VIDEO_TYPE)),
   preparePhoto: vi.fn(async () => ({ width: 1600, height: 1200 })),
   paintFrame: vi.fn(),
   recordVideo: vi.fn(async () => new Blob(['mp4'], { type: 'video/mp4' })),
 }));
+// jsdom has no Web Audio: the music is a stand-in object here.
+vi.mock('./music.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  canMakeMusic: vi.fn(() => true),
+  makeMusic: vi.fn(async ({ choice, song, startAt }) =>
+    choice === 'none' ? null : { sampleRate: 48_000, choice, song: song?.name, startAt },
+  ),
+  decodeSong: vi.fn(async (file) => ({ name: file.name, seconds: 200, buffer: {} })),
+  playMusic: vi.fn(),
+}));
+const stopMusic = vi.fn();
+beforeEach(() => {
+  vi.mocked(playMusic).mockImplementation(() => stopMusic);
+});
 
 const photo = (n) => ({
   id: `m${n}`,
@@ -105,8 +123,10 @@ describe('Video from photos', () => {
     // 3 photos × 2 s + the 3 s closing card.
     await user.click(within(dialog).getByRole('button', { name: 'Make the video (9 s)' }));
     expect(recordVideo).toHaveBeenCalledTimes(1);
-    const { scene, mimeType } = vi.mocked(recordVideo).mock.calls[0][0];
-    expect(mimeType).toBe('video/mp4;codecs=avc1.640028');
+    const { scene, mimeType, music } = vi.mocked(recordVideo).mock.calls[0][0];
+    // With the music it starts with, so the type carries sound.
+    expect(mimeType).toBe(SOUND_TYPE);
+    expect(music).toMatchObject({ choice: 'elegant' });
     expect(scene).toMatchObject({
       width: 1080,
       height: 1920,
@@ -181,6 +201,130 @@ describe('Video from photos', () => {
       expect(within(dialog).getByRole('button', { name: /Make the video/ })).toBeEnabled(),
     );
     expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it('plays its music in the preview and puts it in the video', async () => {
+    const user = userEvent.setup();
+    renderButton();
+    const dialog = await openDialog(user);
+    const choice = within(dialog).getByLabelText('Background music');
+    expect(choice).toHaveValue('elegant');
+    expect(
+      within(dialog).getByText(/Made by SocialHub for this video, so it is free to use/),
+    ).toBeVisible();
+
+    await user.selectOptions(choice, 'calm');
+    await user.click(within(dialog).getByRole('button', { name: 'Play the preview' }));
+    // 3 photos × 3 s + the 3 s closing card.
+    await waitFor(() =>
+      expect(playMusic).toHaveBeenCalledWith(expect.objectContaining({ choice: 'calm' })),
+    );
+    expect(makeMusic).toHaveBeenLastCalledWith(
+      expect.objectContaining({ choice: 'calm', seconds: 12 }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Stop the preview' }));
+    expect(stopMusic).toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Make the video (12 s)' }));
+    const { mimeType, music } = vi.mocked(recordVideo).mock.calls[0][0];
+    expect(mimeType).toBe(SOUND_TYPE);
+    expect(music).toMatchObject({ choice: 'calm' });
+    expect(await within(dialog).findByText(/MP4\. Music: Calm piano\./)).toBeVisible();
+  });
+
+  it('can be made without music', async () => {
+    const user = userEvent.setup();
+    renderButton();
+    const dialog = await openDialog(user);
+    await user.selectOptions(within(dialog).getByLabelText('Background music'), 'none');
+    expect(within(dialog).getByText('The video will have no sound.')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: /Make the video/ }));
+    const { mimeType, music } = vi.mocked(recordVideo).mock.calls[0][0];
+    expect(mimeType).toBe(VIDEO_TYPE);
+    expect(music).toBeNull();
+    expect(await within(dialog).findByText(/MP4\. No music\./)).toBeVisible();
+  });
+
+  it('can use a music file from the computer, from a chosen point', async () => {
+    const user = userEvent.setup();
+    renderButton();
+    const dialog = await openDialog(user);
+    await user.selectOptions(within(dialog).getByLabelText('Background music'), 'song');
+    expect(
+      within(dialog).getByText(/Use only music you own or have permission to use/),
+    ).toBeVisible();
+    // No file yet: no video.
+    expect(within(dialog).getByRole('button', { name: /Make the video/ })).toBeDisabled();
+
+    const file = new File(['mp3'], 'theme.mp3', { type: 'audio/mpeg' });
+    await user.upload(within(dialog).getByLabelText('Music file'), file);
+    expect(decodeSong).toHaveBeenCalledWith(file);
+    expect(await within(dialog).findByText('theme.mp3 (3:20)')).toBeVisible();
+    await user.selectOptions(within(dialog).getByLabelText('Start the song at'), '30');
+
+    await user.click(within(dialog).getByRole('button', { name: /Make the video/ }));
+    expect(makeMusic).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        choice: 'song',
+        seconds: 12,
+        startAt: 30,
+        song: expect.objectContaining({ name: 'theme.mp3' }),
+      }),
+    );
+    expect(vi.mocked(recordVideo).mock.calls[0][0].music).toMatchObject({
+      song: 'theme.mp3',
+      startAt: 30,
+    });
+    expect(await within(dialog).findByText(/Music: “theme\.mp3”\./)).toBeVisible();
+  });
+
+  it('says when a music file cannot be used', async () => {
+    const user = userEvent.setup();
+    vi.mocked(decodeSong).mockRejectedValueOnce(
+      new Error('This file could not be played. Try an MP3 or M4A file.'),
+    );
+    renderButton();
+    const dialog = await openDialog(user);
+    await user.selectOptions(within(dialog).getByLabelText('Background music'), 'song');
+    await user.upload(
+      within(dialog).getByLabelText('Music file'),
+      new File(['?'], 'broken.mp3', { type: 'audio/mpeg' }),
+    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'This file could not be played. Try an MP3 or M4A file.',
+    );
+    expect(within(dialog).getByRole('button', { name: /Make the video/ })).toBeDisabled();
+  });
+
+  it('says when the music could not be made, and makes no video', async () => {
+    const user = userEvent.setup();
+    renderButton();
+    const dialog = await openDialog(user);
+    await user.selectOptions(within(dialog).getByLabelText('Background music'), 'bright');
+    // The music is made ahead only after a pause: making the video asks for it first.
+    vi.mocked(makeMusic).mockRejectedValueOnce(
+      new Error('The music could not be made. Try again.'),
+    );
+    await user.click(within(dialog).getByRole('button', { name: /Make the video/ }));
+    const alerts = await within(dialog).findAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent('The music could not be made. Try again.');
+    expect(recordVideo).not.toHaveBeenCalled();
+  });
+
+  it('makes a silent video where this browser cannot record sound', async () => {
+    const user = userEvent.setup();
+    vi.mocked(canMakeMusic).mockReturnValueOnce(false);
+    renderButton();
+    const dialog = await openDialog(user);
+    const choice = within(dialog).getByLabelText('Background music');
+    expect(choice).toBeDisabled();
+    expect(choice).toHaveValue('none');
+    expect(within(dialog).getByText(/This browser cannot add sound to the video/)).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: /Make the video/ }));
+    const { mimeType, music } = vi.mocked(recordVideo).mock.calls[0][0];
+    expect(mimeType).toBe(VIDEO_TYPE);
+    expect(music).toBeNull();
   });
 
   it('says which browsers can make it when this one cannot record MP4', async () => {

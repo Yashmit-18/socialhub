@@ -37,6 +37,15 @@ export const MP4_TYPES = Object.freeze([
   'video/mp4;codecs=avc1',
   'video/mp4',
 ]);
+/** The same with AAC sound (what Facebook asks for), for a video with music. */
+export const MP4_TYPES_WITH_SOUND = Object.freeze([
+  'video/mp4;codecs=avc1.640028,mp4a.40.2',
+  'video/mp4;codecs=avc1.4d0028,mp4a.40.2',
+  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+  'video/mp4;codecs=avc1,mp4a.40.2',
+  'video/mp4',
+]);
+export const SOUND_BITRATE = 160_000;
 
 const browserSupports = (type) =>
   typeof MediaRecorder !== 'undefined' &&
@@ -44,10 +53,13 @@ const browserSupports = (type) =>
   typeof HTMLCanvasElement.prototype.captureStream === 'function' &&
   MediaRecorder.isTypeSupported(type);
 
-/** The MP4 type this browser can record, or null (then no video can be made here). */
-export function pickVideoType(isSupported = browserSupports) {
+/**
+ * The MP4 type this browser can record, or null (then no video can be made here). With
+ * `sound`, one that also carries sound, or null (then the video can have no music here).
+ */
+export function pickVideoType(isSupported = browserSupports, { sound = false } = {}) {
   return (
-    MP4_TYPES.find((type) => {
+    (sound ? MP4_TYPES_WITH_SOUND : MP4_TYPES).find((type) => {
       try {
         return isSupported(type);
       } catch {
@@ -540,17 +552,44 @@ export const videoBitrate = ({ width, height }) =>
 
 /**
  * Records `scene` to a video Blob, in real time (a 20-second video takes 20 seconds).
- * `onProgress(fraction)` follows along; aborting `signal` stops and throws an AbortError.
+ * `music` (a sound buffer, from music.js) plays under it from the first photo; `mimeType` must
+ * then carry sound. Nothing is heard while it records. `onProgress(fraction)` follows along;
+ * aborting `signal` stops and throws an AbortError.
  */
-export async function recordVideo({ scene, mimeType, onProgress, signal }) {
+export async function recordVideo({ scene, mimeType, music = null, onProgress, signal }) {
   const canvas = document.createElement('canvas');
   canvas.width = scene.width;
   canvas.height = scene.height;
   const ctx = canvas.getContext('2d');
-  const stream = canvas.captureStream(VIDEO_FPS);
+  const video = canvas.captureStream(VIDEO_FPS);
+  let sound = null;
+  if (music) {
+    // The music goes into the recording only, not to the speakers.
+    const audio = new AudioContext({ sampleRate: music.sampleRate });
+    // A browser may hold sound back until the person clicks; then resume() never settles.
+    await Promise.race([audio.resume(), new Promise((resolve) => setTimeout(resolve, 2000))]);
+    if (audio.state !== 'running') {
+      audio.close();
+      for (const track of video.getTracks()) track.stop();
+      throw new Error('The browser held the music back. Click “Make the video” again.');
+    }
+    sound = { audio, into: audio.createMediaStreamDestination() };
+    // Silence flows into the sound track from the very start. Without it Chrome waits for
+    // sound before it starts: the video opened with 3 frozen seconds and the music ran about
+    // 3 seconds ahead of the photos. With it, sound and picture line up within a frame.
+    const silence = audio.createConstantSource();
+    silence.offset.value = 0;
+    silence.connect(sound.into);
+    silence.start();
+  }
+  const stream = new MediaStream([
+    ...video.getVideoTracks(),
+    ...(sound ? sound.into.stream.getAudioTracks() : []),
+  ]);
   const recorder = new MediaRecorder(stream, {
     mimeType,
     videoBitsPerSecond: videoBitrate(scene),
+    ...(sound ? { audioBitsPerSecond: SOUND_BITRATE } : {}),
   });
   const chunks = [];
   recorder.ondataavailable = (event) => {
@@ -562,7 +601,8 @@ export async function recordVideo({ scene, mimeType, onProgress, signal }) {
   });
   const finish = () => {
     if (recorder.state !== 'inactive') recorder.stop();
-    for (const track of stream.getTracks()) track.stop();
+    for (const track of [...video.getTracks(), ...stream.getTracks()]) track.stop();
+    sound?.audio.close();
   };
   const duration = scene.plan.total;
   // The first frame is held until the recorder says it has started: starting the encoder can
@@ -574,6 +614,13 @@ export async function recordVideo({ scene, mimeType, onProgress, signal }) {
   drawFrame(ctx, scene, 0);
   recorder.start(1000);
   await started;
+  if (sound) {
+    // The music starts with the animation's clock, so it lines up with the photos.
+    const source = sound.audio.createBufferSource();
+    source.buffer = music;
+    source.connect(sound.into);
+    source.start();
+  }
   const startedAt = performance.now();
   try {
     await new Promise((resolve, reject) => {
