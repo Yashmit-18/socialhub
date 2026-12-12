@@ -4,6 +4,7 @@ import { PUBLISHING_LIMITS } from '@socialhub/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAccessToken } from '../../lib/api.js';
 import { apiError, jsonResponse, mockFetch } from '../../test/fetchMock.js';
@@ -732,5 +733,172 @@ describe('ComposerPublishDialog: Post as a Reel', () => {
     renderDialog({ mediaCount: 1 });
     await waitFor(() => expect(sendButton()).toBeEnabled());
     expect(screen.queryByText(/as a Reel on/)).toBeNull();
+  });
+});
+
+describe('ComposerPublishDialog: stories', () => {
+  const CREATE = `POST ${BASE}/publish-jobs`;
+  const DRAFT_ID = 'c00000000000000000000001';
+  const STORY_ID = 'c00000000000000000000002';
+  const created = () => jsonResponse(201, { publishJob: job(), created: true });
+  const bodies = (mock) =>
+    mock.calls.filter((c) => c.key === CREATE).map((c) => JSON.parse(c.init.body));
+  const photo = [{ id: 'm1', kind: 'IMAGE', fileName: 'villa.jpg', altText: '' }];
+  const copy = (patch) => ({
+    where: 'Facebook',
+    problems: [],
+    prepare: vi.fn().mockResolvedValue(STORY_ID),
+    markSent: vi.fn(),
+    ...patch,
+  });
+  const alsoBox = () => screen.findByRole('checkbox', { name: /Also share it as a story on/ });
+
+  it('a story post: names the accounts, and the title says story', async () => {
+    renderDialog({ mode: 'LIVE', story: true, media: photo, mediaCount: 1 });
+    const line = await screen.findByText(/goes out as a story on/);
+    expect(line).toHaveTextContent('The photo goes out as a story on Page 1, shown for 24 hours.');
+    expect(screen.getByRole('dialog', { name: 'Publish story' })).toBeInTheDocument();
+  });
+
+  it('a story post: previews no caption, because none is posted', async () => {
+    renderDialog({
+      story: true,
+      media: photo,
+      mediaCount: 1,
+      captions: [{ platform: 'FACEBOOK_PAGE', text: 'Golden hour at the villas' }],
+    });
+    const preview = await screen.findByRole('region', { name: 'What will be posted' });
+    expect(preview).toHaveTextContent('No caption.');
+    expect(screen.queryByText('Golden hour at the villas')).toBeNull();
+  });
+
+  it('a story of a draft already posted: says the accounts get it again as a story', async () => {
+    renderDialog({
+      story: true,
+      media: photo,
+      mediaCount: 1,
+      prepare: vi.fn().mockResolvedValue(DRAFT_ID),
+      routes: {
+        [CREATE]: () =>
+          apiError(409, 'CONFLICT', 'This post was already published to these accounts.', {
+            reason: 'ALREADY_PUBLISHED',
+          }),
+      },
+    });
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    await userEvent.click(sendButton());
+    expect(
+      await screen.findByText('If you publish again, these accounts get it again, as a story.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/the same post a second time/)).toBeNull();
+  });
+
+  it('a story post with an audience: says it is not used, instead of describing it', async () => {
+    renderDialog({
+      story: true,
+      media: photo,
+      mediaCount: 1,
+      audience: { mode: 'PREFER', countries: ['IN'], regions: [], cities: [] },
+    });
+    expect(
+      await screen.findByText(/audience location is not used for a story/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Facebook will show this more to people in/)).toBeNull();
+  });
+
+  it('"Also share it as a story": the post first, then its story, to the same accounts', async () => {
+    const storyCopy = copy();
+    const onCreated = vi.fn();
+    const mock = renderDialog({
+      prepare: vi.fn().mockResolvedValue(DRAFT_ID),
+      media: photo,
+      mediaCount: 1,
+      storyCopy,
+      onCreated,
+      routes: { [CREATE]: created },
+    });
+    const box = await alsoBox();
+    expect(screen.getByText('Also share it as a story on Facebook')).toBeInTheDocument();
+    await userEvent.click(box);
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    await userEvent.click(sendButton());
+    await waitFor(() => expect(mock.count(CREATE)).toBe(2));
+    const [post, story] = bodies(mock);
+    expect(post.contentPackageId).toBe(DRAFT_ID);
+    expect(story).toMatchObject({ contentPackageId: STORY_ID, socialAccountIds: [account(1).id] });
+    // Each has its own idempotency key.
+    expect(story.idempotencyKey).not.toBe(post.idempotencyKey);
+    await waitFor(() => expect(storyCopy.markSent).toHaveBeenCalled());
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith('The story is being simulated too.');
+  });
+
+  it('without the choice, only the post is created', async () => {
+    const storyCopy = copy();
+    const mock = renderDialog({
+      prepare: vi.fn().mockResolvedValue(DRAFT_ID),
+      media: photo,
+      mediaCount: 1,
+      storyCopy,
+      routes: { [CREATE]: created },
+    });
+    await alsoBox();
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    await userEvent.click(sendButton());
+    await waitFor(() => expect(mock.count(CREATE)).toBe(1));
+    expect(storyCopy.prepare).not.toHaveBeenCalled();
+  });
+
+  it('real publishing: the confirmation counts the post and its story', async () => {
+    renderDialog({ mode: 'LIVE', media: photo, mediaCount: 1, storyCopy: copy() });
+    await userEvent.click(await alsoBox());
+    expect(screen.getByText('This creates 2 REAL public posts.')).toBeInTheDocument();
+    expect(screen.getByText(/The post and its story are published on Page 1/)).toBeInTheDocument();
+  });
+
+  it('when the story is refused, the post stays and the person is told', async () => {
+    let calls = 0;
+    const onCreated = vi.fn();
+    renderDialog({
+      prepare: vi.fn().mockResolvedValue(DRAFT_ID),
+      media: photo,
+      mediaCount: 1,
+      storyCopy: copy(),
+      onCreated,
+      routes: {
+        [CREATE]: () => {
+          calls += 1;
+          return calls === 1
+            ? created()
+            : apiError(422, 'VALIDATION_ERROR', 'A story needs one photo or one video.');
+        },
+      },
+    });
+    await userEvent.click(await alsoBox());
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    await userEvent.click(sendButton());
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    expect(toast.error).toHaveBeenCalledWith(
+      'The post was created, but its story was not.',
+      expect.objectContaining({ description: expect.stringMatching(/publish the story/) }),
+    );
+  });
+
+  it('cannot be chosen when the file cannot be a story, and says why', async () => {
+    renderDialog({
+      media: photo,
+      mediaCount: 1,
+      storyCopy: copy({
+        problems: ['Instagram: The photo is PNG; An Instagram story takes JPEG photos.'],
+      }),
+    });
+    expect(await alsoBox()).toBeDisabled();
+    expect(screen.getByText(/An Instagram story takes JPEG photos/)).toBeInTheDocument();
+  });
+
+  it('is not offered for a post that is already a story', async () => {
+    renderDialog({ story: true, media: photo, mediaCount: 1, storyCopy: copy() });
+    await screen.findByText(/goes out as a story on/);
+    expect(screen.queryByRole('checkbox', { name: /Also share it as a story/ })).toBeNull();
   });
 });

@@ -50,6 +50,8 @@ const contentPackageSchema = new mongoose.Schema(
     audience: { type: audienceSubschema, default: null },
     /** Facebook Pages only: publish the one video as a Reel instead of a video post. */
     facebookReel: { type: Boolean, default: false },
+    /** Facebook Pages and Instagram: publish the one photo or video as a story (24 hours). */
+    story: { type: Boolean, default: false },
     /** Ordered; the first item is the cover. */
     media: {
       type: [

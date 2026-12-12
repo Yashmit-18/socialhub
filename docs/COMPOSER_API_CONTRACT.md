@@ -122,6 +122,8 @@ publishes.
   "firstComment": "Shop now: https://example.com", // string, may be ""
   "facebookReel": false, // boolean, default false: Facebook Pages get the one video as a Reel
   // (see PUBLISHING_API.md, "Facebook Reels"); Instagram is not affected
+  "story": false, // boolean, default false: the one photo or video goes out as a story (24 hours)
+  // on every target (see PUBLISHING_API.md, "Facebook and Instagram stories"); not with facebookReel
   "media": [
     // ordered; first item is the cover
     { "mediaId": "665f…", "altText": "Two models on a beach" }, // altText ≤ 1000 chars
@@ -150,7 +152,8 @@ Validation rules for the server:
   "status": "DRAFT",
   "version": 3,                       // increments on every successful update (optimistic concurrency)
   "caption": "…", "platformCaptions": { … }, "hashtags": [ … ], "hashtagPlacement": "CAPTION",
-  "keywords": [ … ], "firstComment": "…", "facebookReel": false, "targetAccountIds": [ … ],
+  "keywords": [ … ], "firstComment": "…", "facebookReel": false, "story": false,
+  "targetAccountIds": [ … ],
   "media": [
     { "mediaId": "665f…", "altText": "…", "media": { /* MediaAsset, §5.2 */ } }
   ],

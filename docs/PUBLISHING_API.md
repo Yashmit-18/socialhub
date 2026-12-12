@@ -642,9 +642,12 @@ reports them as a rejection with its own message.
 | Facebook, several images | `POST /{page-id}/photos` (`url`, `published=false`) per image, then `POST /{page-id}/feed` (`attached_media[n]`) → `id`                                                                                                                                                                                                                |
 | Facebook, video          | `POST /{page-id}/videos` (`file_url`, `description`) → video `id`, then `GET /{video-id}?fields=status,permalink_url` until processed                                                                                                                                                                                                  |
 | Facebook, Reel           | `POST /{page-id}/video_reels` (`upload_phase=start`) → `video_id`, `POST rupload.facebook.com/video-upload/{version}/{video-id}` (headers `Authorization: OAuth {token}`, `file_url`), `POST /{page-id}/video_reels` (`upload_phase=finish`, `video_id`, `video_state=PUBLISHED`, `description`), then the status check as for a video |
+| Facebook, photo story    | `POST /{page-id}/photos` (`url`, `published=false`) → `id`, then `POST /{page-id}/photo_stories` (`photo_id`) → `post_id`                                                                                                                                                                                                              |
+| Facebook, video story    | `POST /{page-id}/video_stories` (`upload_phase=start`) → `video_id`, the same rupload call as a Reel, `POST /{page-id}/video_stories` (`upload_phase=finish`, `video_id`) → `success`, `post_id`, then the status check as for a video                                                                                                 |
 | Instagram, image         | limit check, `POST /{ig-id}/media` (`image_url`, `caption`), wait for `status_code=FINISHED`, `POST /{ig-id}/media_publish` → `id`                                                                                                                                                                                                     |
 | Instagram, video         | as above with `video_url`, `media_type=REELS`, `share_to_feed=true` (a reel that also shows in the feed)                                                                                                                                                                                                                               |
 | Instagram, carousel      | one container per file (`is_carousel_item`, videos `media_type=VIDEO`), a `CAROUSEL` container with the caption, then `media_publish`                                                                                                                                                                                                  |
+| Instagram, story         | as an image or video with `media_type=STORIES` and no caption or alt text, then `media_publish`                                                                                                                                                                                                                                        |
 
 Every call uses the account's own token (Page token for Pages and for Instagram accounts
 reached through a Page; the Instagram token for Instagram Login), read from the encrypted
@@ -747,6 +750,43 @@ job (`content.facebookReel` in job answers) and changes only Facebook Page desti
 the owner's approval, is still to do; Meta may also require extra permissions or App Review for
 Reels.
 
+### Facebook and Instagram stories (added 2026-12-12)
+
+A draft may carry `story: true` ("Post as a story" in the composer). It is copied into the job
+(`content.story` in job answers) and every destination of the job (Facebook Pages and Instagram
+accounts) gets the one file as a story, shown for 24 hours:
+
+- **What can be a story.** Exactly one photo or one video (`422` otherwise: "A story needs one
+  photo or one video."), and not a Reel at the same time ("A post can be a Reel or a story, not
+  both."). For real publishing the file must also meet `STORY_RULES` in `packages/shared`, from
+  Meta's Page Stories and Instagram content publishing guides: Facebook takes JPEG, PNG, GIF, BMP
+  or TIFF photos up to 10 MB and MP4 or MOV videos that are 9:16 (2 % leeway), at least 540×960
+  and 3 to 60 seconds; Instagram takes JPEG photos up to 8 MB and MP4 or MOV videos up to 100 MB
+  and 3 to 60 seconds. Checked when the job is created and again before sending.
+- **Only the picture or video is sent.** Meta documents no caption, link, alt text or audience
+  for stories. A caption, hashtags or first comment get the warning `STORY_TEXT_NOT_SENT`, alt
+  text `ALT_TEXT_NOT_SENT` and an audience location `STORY_AUDIENCE_NOT_SENT`.
+- **How it is sent.** Uploading the unpublished photo, starting a video upload and handing over
+  the file publish nothing, so a failure there is retried or fails safely. `photo_stories` and
+  `finish` publish, so from there the usual "never sent twice automatically" rule applies: an
+  unclear answer, or one without `post_id` (photo) or `success` (video), is `OUTCOME_UNKNOWN`.
+  Once a video story's `finish` succeeds, `providerState = { videoId, story: true, postId }` is
+  saved and the story is reported published only when Facebook says the video is processed.
+- **What is recorded.** The story's post id (for a video story without one, the video id). No
+  link is recorded: Meta documents none for stories.
+- **What a story cannot do.** It cannot be changed or deleted from SocialHub (`409`, reason
+  `STORY`: it disappears by itself), shared in groups (`409`, reason `STORY`), or read for
+  post insights (the analytics sync skips it).
+- **"Also share it as a story."** For a post with one photo or one video, the publish dialog can
+  also make a story. It saves a copy of the draft with `story: true` and creates a second job
+  for it, with its own idempotency key, right after the post's job. The two are independent: the
+  post and its story each have their own status, retries and notifications.
+
+**Not verified against the real Graph API yet:** tested with a simulated Meta only
+(`apps/api/test/publishing.story.test.js`). Publishing one real story to the Page and to
+Instagram, with the owner's approval, is still to do. Meta's guides disagree on the longest
+Facebook video story (60 or 90 seconds); SocialHub uses 60.
+
 ### Late posts (added 2026-12-10)
 
 A scheduled post that would go out more than `Workspace.latePostLimitMinutes` after its planned
@@ -811,4 +851,4 @@ comment, name }` records an answer. A comment is required for changes.
   longer processing waits for the next attempt, which resumes with the saved id.
 - Instagram carousels are limited to 10 files although Meta now documents 20; raise
   `INSTAGRAM_CAROUSEL_MAX` once 20 is confirmed with a real account.
-- Facebook Reels, Stories, link previews and first comments are not published.
+- Link previews and first comments are not published.

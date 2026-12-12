@@ -12,6 +12,7 @@ import {
 } from './composerState.js';
 import { resolveApiLink } from '../../../lib/api.js';
 import { reelChosen } from './reel.js';
+import { storyChosen } from './story.js';
 import { HASHTAG_PLACEMENTS, TEXT_LIMITS, mergeUnique } from './text.js';
 
 /**
@@ -115,6 +116,7 @@ export function toLocalDraft(state) {
     firstComment: state.firstComment,
     audience: audienceInput(state.audience),
     facebookReel: state.facebookReel === true,
+    story: state.story === true,
     selectedAccountIds: [...state.selectedAccountIds],
     missingMedia: state.media.map((m) => ({
       fileName: m.fileName,
@@ -148,6 +150,7 @@ export function fromLocalDraft(data) {
       firstComment: text(data?.firstComment),
       audience: audienceOf(data?.audience),
       facebookReel: data?.facebookReel === true,
+      story: data?.story === true,
       selectedAccountIds: uniqueStrings(data?.selectedAccountIds),
     },
     missingMedia,
@@ -195,6 +198,8 @@ export function toContentPackageInput(state, { availableAccountIds = null } = {}
       audience: audienceInput(state.audience),
       // Only while every file is a video: a Reel is one video and nothing else.
       facebookReel: reelChosen(state),
+      // Only while there is one photo or video: a story is one file and nothing else.
+      story: storyChosen(state),
       media: uploaded.map((m) => ({ mediaId: m.upload.mediaId, altText: m.altText })),
       targetAccountIds: available
         ? state.selectedAccountIds.filter((id) => available.has(id))
@@ -274,6 +279,7 @@ export function fromContentPackage(contentPackage) {
     firstComment: text(contentPackage?.firstComment),
     audience: audienceOf(contentPackage?.audience),
     facebookReel: contentPackage?.facebookReel === true,
+    story: contentPackage?.story === true,
     media,
     selectedAccountIds: uniqueStrings(contentPackage?.targetAccountIds),
   };

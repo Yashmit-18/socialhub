@@ -31,6 +31,19 @@ import { PublishError, fromMetaError } from '../publishError.js';
  *                    POST /{page-id}/video_reels  upload_phase=finish, video_id,
  *                         video_state=PUBLISHED, description                 → { success: true }
  *                    GET  /{video-id}?fields=status,permalink_url   until processed
+ *   a photo story    POST /{page-id}/photos  url, published=false              → { id }
+ *                    POST /{page-id}/photo_stories  photo_id                  → { success, post_id }
+ *   a video story    POST /{page-id}/video_stories  upload_phase=start        → { video_id }
+ *                    POST rupload.facebook.com/video-upload/{version}/{video-id}
+ *                         headers Authorization: OAuth {token}, file_url     → { success: true }
+ *                    POST /{page-id}/video_stories  upload_phase=finish, video_id
+ *                                                                     → { success, post_id }
+ *                    GET  /{video-id}?fields=status   until processed
+ *
+ * A story follows Meta's Page Stories API guide (2026-12): it takes no text, link or audience,
+ * so none is sent (the processor warns). Uploading the unpublished photo, starting the video
+ * upload and handing over the file publish nothing; photo_stories and "finish" do. A story has
+ * no lasting link, so none is recorded.
  *
  * A Reel follows Meta's Reels Publishing API guide: starting the upload and handing over the
  * file publish nothing (a failure there is safe to retry); "finish" publishes it. Meta does not
@@ -120,6 +133,7 @@ export const facebookPageAdapter = Object.freeze({
     media,
     audience = null,
     facebookReel = false,
+    story = false,
     providerState,
     saveProviderState,
   }) {
@@ -141,7 +155,7 @@ export const facebookPageAdapter = Object.freeze({
     const withAlt = (item) => (item.altText ? { alt_text_custom: item.altText } : {});
     const located = audienceFields(audience);
 
-    // A video or Reel that an earlier attempt already handed to Facebook: only check it.
+    // A video, Reel or video story an earlier attempt already handed to Facebook: only check it.
     if (providerState?.videoId) {
       return confirmVideo({
         root,
@@ -149,8 +163,23 @@ export const facebookPageAdapter = Object.freeze({
         accessToken,
         appSecret,
         saveProviderState,
-        what: providerState.reel ? 'Reel' : 'video',
+        ...(providerState.story
+          ? { what: 'story', result: storyResult(providerState.postId, providerState.videoId) }
+          : { what: providerState.reel ? 'Reel' : 'video' }),
       });
+    }
+
+    if (story && media.length === 1) {
+      return media[0].kind === MEDIA_KINDS.VIDEO
+        ? publishVideoStory({
+            root,
+            video: media[0],
+            accessToken,
+            appSecret,
+            post,
+            saveProviderState,
+          })
+        : publishPhotoStory({ photo: media[0], post });
     }
 
     // After Meta returned the id: read the post back (GET, best effort) for its real link.
@@ -322,11 +351,105 @@ async function publishReel({
   return confirmVideo({ root, videoId, accessToken, appSecret, saveProviderState, what: 'Reel' });
 }
 
+/** What a published story reports: its post id (the video's id if Facebook gave none), no link. */
+function storyResult(postId, videoId) {
+  return () => ({ externalPostId: String(postId || videoId) });
+}
+
 /**
- * Waits (about a minute) for Facebook to finish processing an uploaded Page video or Reel
- * (`what` names it in messages). Reports it as published only when Facebook says so. Still
- * processing: a retry later checks again (the id is saved). Processing failed: not published.
- * Status unreadable: the outcome is unknown.
+ * Publishes one photo as a Page story: the photo is uploaded unpublished (invisible, so doing
+ * it again on a retry is harmless), then shown as a story, which Facebook answers with its id.
+ */
+async function publishPhotoStory({ photo, post }) {
+  const uploaded = await post('/photos', { url: photo.url, published: 'false' }, false);
+  const photoId = requireId(uploaded?.id, 'uploaded photo');
+  // From here the story may exist, so an unclear answer is never retried by itself.
+  const body = await post('/photo_stories', { photo_id: photoId }, true);
+  return { externalPostId: requireId(body?.post_id, 'story') };
+}
+
+/**
+ * Publishes one video as a Page story, like a Reel: an upload session, Facebook fetching the
+ * file from its public address, then "finish". The ids are saved as soon as Facebook accepted
+ * the story, so a later attempt only checks it; it is reported once Facebook has processed it.
+ */
+async function publishVideoStory({ root, video, accessToken, appSecret, post, saveProviderState }) {
+  // 1. A new upload session. Nothing exists on the Page yet.
+  const started = await post('/video_stories', { upload_phase: 'start' }, false);
+  const id = started?.video_id;
+  if (!(typeof id === 'string' || typeof id === 'number') || !String(id)) {
+    throw new PublishError(
+      E.PLATFORM_UNAVAILABLE,
+      'Facebook did not start the story upload. Nothing was published; SocialHub will try again shortly.',
+      { retryable: true },
+    );
+  }
+  const videoId = String(id);
+
+  // 2. Facebook fetches the file itself. Still nothing on the Page.
+  const version = root.slice(root.lastIndexOf('/') + 1);
+  let uploaded;
+  try {
+    uploaded = await metaRequest(
+      `${META_HOSTS.facebookUpload}/video-upload/${version}/${encodeURIComponent(videoId)}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `OAuth ${accessToken}`, file_url: video.url },
+      },
+    );
+  } catch (err) {
+    throw fromMetaError(err, { platformName: PLATFORM, committing: false });
+  }
+  if (uploaded?.success !== true) {
+    throw new PublishError(
+      E.PLATFORM_REJECTED,
+      'Facebook did not take the video for the story, so nothing was published. Check the file (a tall 9:16 MP4 of 3 to 60 seconds) and try again.',
+    );
+  }
+
+  // 3. Publish. From here the story may exist, so an unclear answer is never retried by itself.
+  const finished = await post(
+    '/video_stories',
+    { upload_phase: 'finish', video_id: videoId },
+    true,
+  );
+  if (finished?.success !== true) {
+    throw new PublishError(
+      E.OUTCOME_UNKNOWN,
+      `Facebook answered without confirming that the story (video id ${videoId}) was published. Check the Page before retrying.`,
+    );
+  }
+  const postId =
+    typeof finished.post_id === 'string' || typeof finished.post_id === 'number'
+      ? String(finished.post_id)
+      : null;
+  try {
+    await saveProviderState({ videoId, story: true, ...(postId ? { postId } : {}) });
+  } catch (cause) {
+    // Without the saved id a retry would publish the story again.
+    throw new PublishError(
+      E.OUTCOME_UNKNOWN,
+      `Facebook accepted the story (video id ${videoId}), but SocialHub could not record it. Check the Page before retrying.`,
+      { cause },
+    );
+  }
+  return confirmVideo({
+    root,
+    videoId,
+    accessToken,
+    appSecret,
+    saveProviderState,
+    what: 'story',
+    result: storyResult(postId, videoId),
+  });
+}
+
+/**
+ * Waits (about a minute) for Facebook to finish processing an uploaded Page video, Reel or
+ * video story (`what` names it in messages). Reports it as published only when Facebook says
+ * so, as `result(body)` (by default the video's id and link). Still processing: a retry later
+ * checks again (the id is saved). Processing failed: not published. Status unreadable: the
+ * outcome is unknown.
  */
 async function confirmVideo({
   root,
@@ -335,6 +458,10 @@ async function confirmVideo({
   appSecret,
   saveProviderState,
   what = 'video',
+  result = (body) => ({
+    externalPostId: videoId,
+    externalUrl: videoUrl(body.permalink_url, videoId),
+  }),
 }) {
   for (const pause of VIDEO_CHECKS_MS) {
     await sleep(pause);
@@ -363,9 +490,7 @@ async function confirmVideo({
         `Facebook accepted the ${what} (id ${videoId}) but did not report whether it finished processing. Check the Page before retrying.`,
       );
     }
-    if (state === 'ready') {
-      return { externalPostId: videoId, externalUrl: videoUrl(body.permalink_url, videoId) };
-    }
+    if (state === 'ready') return result(body);
     if (state === 'error') {
       // Nothing was published; a person's retry may upload it again.
       await saveProviderState(null).catch(() => {});

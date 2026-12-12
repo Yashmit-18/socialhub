@@ -186,6 +186,7 @@ describe('useLocalAutosave', () => {
       firstComment: 'Link in bio',
       audience: null,
       facebookReel: false,
+      story: false,
       selectedAccountIds: ['acc-fb-1'],
       missingMedia: [{ fileName: 'beach.jpg', kind: 'IMAGE', altText: 'People on a beach' }],
     });
@@ -562,6 +563,7 @@ describe('useServerDraft', () => {
         firstComment: '',
         audience: null,
         facebookReel: false,
+        story: false,
         media: [],
         targetAccountIds: [],
       });

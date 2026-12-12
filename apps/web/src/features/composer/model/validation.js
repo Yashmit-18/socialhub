@@ -4,6 +4,7 @@ import { accountBlocker } from './accounts.js';
 import { INSPECTION_STATUS, MEDIA_KINDS, captionForPlatform } from './composerState.js';
 import { aspectRatio, formatBytes, formatDuration, formatLabel } from './media.js';
 import { reelChosen, videoReelIssues } from './reel.js';
+import { storyChosen, storyFileProblems } from './story.js';
 import {
   HASHTAG_PLACEMENTS,
   composeCaption,
@@ -367,6 +368,25 @@ function mediaIssues(state, platform, rules, push) {
 }
 
 /**
+ * A story (the `story` choice) on one platform: its one file must meet the story rules, which
+ * replace the post rules (an Instagram story may be tall, for example). Its text is not posted.
+ */
+function storyIssues(state, platform, rules, push) {
+  const [item] = state.media;
+  storyFileProblems(item, platform).forEach((message, index) =>
+    push({
+      id: `${platform}:${item.id}:story:${index}`,
+      severity: SEVERITY.ERROR,
+      scope: 'media',
+      field: 'media',
+      platform,
+      mediaId: item.id,
+      message: `${item.fileName} (${rules.label} story): ${message}`,
+    }),
+  );
+}
+
+/**
  * Validates the composer for the selected accounts.
  * `accounts` is the normalized list of accounts available to the person (model/accounts.js).
  * Pass `{ accountsReady: false }` while that list is still loading, so selected ids are not
@@ -436,15 +456,36 @@ export function validateComposer(
     }
   }
 
+  const story = storyChosen(state);
   for (const platform of platforms) {
     const rules = rulesByPlatform[platform];
     if (!rules) continue;
+    if (story) {
+      storyIssues(state, platform, rules, push);
+      continue;
+    }
     textIssues(state, platform, rules, push);
     mediaIssues(state, platform, rules, push);
   }
+  const hasText =
+    state.caption.trim() ||
+    Object.values(state.platformCaptions ?? {}).some((text) => text?.trim()) ||
+    state.hashtags.length > 0 ||
+    state.firstComment.trim();
+  if (story && hasText) {
+    push({
+      id: 'story-text',
+      severity: SEVERITY.WARNING,
+      scope: 'global',
+      field: 'caption',
+      message:
+        'A story shows only the photo or video: the caption, hashtags and first comment are not posted.',
+    });
+  }
 
   const images = state.media.filter((m) => m.kind === MEDIA_KINDS.IMAGE);
-  const missingAlt = images.filter((m) => !m.altText.trim());
+  // A story sends no alt text (Instagram does not take it), so none is asked for.
+  const missingAlt = story ? [] : images.filter((m) => !m.altText.trim());
   if (missingAlt.length > 0) {
     push({
       id: 'alt-text',

@@ -296,6 +296,8 @@ export const AUTO_SHARE_REFUSALS = Object.freeze({
   SIMULATED: 'SIMULATED',
   /** The post went to no Facebook Page. */
   NO_FACEBOOK_PAGES: 'NO_FACEBOOK_PAGES',
+  /** A story is not a post that can be shared in groups (it disappears after 24 hours). */
+  STORY: 'STORY',
 });
 
 export const sharingTaskQuerySchema = z.strictObject({

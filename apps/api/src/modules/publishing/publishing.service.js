@@ -231,10 +231,12 @@ function destinationView(destination, job, canAct) {
 function postChanges(destination, job, canAct) {
   const real = job.mode === PUBLISHING_MODES.LIVE;
   const deleted = Boolean(destination.postDeletedAt);
+  // A story has no text to edit and disappears by itself after 24 hours.
   const changeable =
     canAct &&
     real &&
     !deleted &&
+    !job.content?.story &&
     destination.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE &&
     destination.state === D.PUBLISHED &&
     Boolean(destination.externalPostId);
@@ -278,6 +280,7 @@ function jobView(job, destinations, visibility, membership, workspace) {
       mediaCount: content.media.length,
       hasVideo: content.media.some((m) => m.kind === 'VIDEO'),
       facebookReel: Boolean(content.facebookReel),
+      story: Boolean(content.story),
     },
     counts: { ...emptyDestinationCounts(), ...(job.counts ?? {}) },
     destinationCount: job.destinationCount,
@@ -525,6 +528,7 @@ export async function createJob(
     firstComment: pkg.firstComment,
     audience: audienceOf(pkg.audience),
     facebookReel: Boolean(pkg.facebookReel),
+    story: Boolean(pkg.story),
     media,
   };
   if (media.some((m) => !m.kind)) {
@@ -540,7 +544,7 @@ export async function createJob(
   if (!fields.content && live && media.length) {
     const files = pkg.media.map((entry) => assetById.get(String(entry.media)));
     const issues = [...new Set(accounts.map((a) => a.platform))].flatMap((platform) =>
-      mediaIssues(files, platform, { facebookReel: content.facebookReel }),
+      mediaIssues(files, platform, { facebookReel: content.facebookReel, story: content.story }),
     );
     if (issues.length) fields.content = [...new Set(issues)].join(' ');
   }
@@ -849,6 +853,7 @@ export async function copyJobToDraft(workspace, membership, actor, jobId, contex
     firstComment: content.firstComment ?? '',
     audience: audienceOf(content.audience),
     facebookReel: Boolean(content.facebookReel),
+    story: Boolean(content.story),
     media,
     targetAccountIds,
   });
@@ -1159,6 +1164,12 @@ async function preparePostChange(workspace, membership, jobId, destinationId, in
     throw conflict('Only Facebook Page posts can be changed from SocialHub.', {
       reason: 'NOT_FACEBOOK',
     });
+  }
+  if (job.content?.story) {
+    throw conflict(
+      'A story cannot be changed or deleted from SocialHub. It disappears by itself after 24 hours.',
+      { reason: 'STORY' },
+    );
   }
   if (destination.postDeletedAt) {
     throw conflict('This post was already deleted from Facebook.', { reason: 'POST_DELETED' });

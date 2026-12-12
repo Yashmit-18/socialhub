@@ -101,6 +101,7 @@ describe('createInitialComposerState', () => {
       firstComment: '',
       audience: { mode: 'PREFER', countries: [], regions: [], cities: [] },
       facebookReel: false,
+      story: false,
       media: [],
       selectedAccountIds: [],
       appliedDefaults: null,

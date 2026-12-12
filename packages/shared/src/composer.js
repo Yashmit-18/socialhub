@@ -149,6 +149,11 @@ export const contentPackageInputSchema = z.strictObject({
    * Instagram is unaffected (its single videos are always reels).
    */
   facebookReel: z.boolean({ error: 'facebookReel must be true or false' }).default(false),
+  /**
+   * Facebook Pages and Instagram: publish the post's one photo or video as a story (shown for
+   * 24 hours) instead of a post. A story takes no text.
+   */
+  story: z.boolean({ error: 'story must be true or false' }).default(false),
 });
 
 /** PATCH body: a full save plus the version the editor last saw (optimistic concurrency). */

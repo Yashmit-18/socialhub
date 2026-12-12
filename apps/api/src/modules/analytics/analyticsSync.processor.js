@@ -171,7 +171,7 @@ async function syncOnce(run) {
     .lean();
   const jobs = destinations.length
     ? await PublishJob.find({ _id: { $in: destinations.map((d) => d.job) } })
-        .select('content.media.kind')
+        .select('content.media.kind content.story')
         .lean()
     : [];
   const hasVideo = new Map(
@@ -180,12 +180,16 @@ async function syncOnce(run) {
       (job.content?.media ?? []).some((m) => m.kind === 'VIDEO'),
     ]),
   );
-  const posts = destinations.map((d) => ({
-    _id: d._id,
-    platform: d.platform,
-    externalPostId: d.externalPostId,
-    hasVideo: hasVideo.get(String(d.job)) ?? false,
-  }));
+  // Stories are left out: they disappear after 24 hours and are not read as posts.
+  const stories = new Set(jobs.filter((job) => job.content?.story).map((job) => String(job._id)));
+  const posts = destinations
+    .filter((d) => !stories.has(String(d.job)))
+    .map((d) => ({
+      _id: d._id,
+      platform: d.platform,
+      externalPostId: d.externalPostId,
+      hasVideo: hasVideo.get(String(d.job)) ?? false,
+    }));
   const postResult = posts.length
     ? await adapter.fetchPostInsights({ account, connection, accessToken, posts })
     : { items: [], failed: 0 };

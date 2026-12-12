@@ -164,6 +164,10 @@ const WARNING_TEXT = {
     'The audience location was not used: only Facebook Pages support it.',
   [PUBLISH_WARNINGS.REEL_AUDIENCE_NOT_SENT]:
     'The audience location was not used: Facebook does not take one for Reels.',
+  [PUBLISH_WARNINGS.STORY_TEXT_NOT_SENT]:
+    'The caption was not posted: a story shows only the photo or video.',
+  [PUBLISH_WARNINGS.STORY_AUDIENCE_NOT_SENT]:
+    'The audience location was not used: Facebook does not take one for stories.',
   [PUBLISH_WARNINGS.CAPTION_NOT_ATTACHED]:
     'Instagram published the post but reported that the caption could not be attached.',
   [PUBLISH_WARNINGS.PLATFORM_PARTIAL]:
@@ -181,10 +185,14 @@ export function attemptOutcomeLabel(outcome, simulated = false) {
   return 'In progress';
 }
 
-/** "2 files, with video"; `facebookReel` (the post's "Post as a Reel" choice) names the Reel. */
-export function mediaCountText(count = 0, hasVideo = false, facebookReel = false) {
+/**
+ * "2 files, with video"; `facebookReel` (the post's "Post as a Reel" choice) names the Reel and
+ * `story` (its "Post as a story" choice) the story.
+ */
+export function mediaCountText(count = 0, hasVideo = false, facebookReel = false, story = false) {
   if (!count) return 'No media';
   const files = count === 1 ? '1 file' : `${count} files`;
+  if (story) return `${hasVideo ? '1 video' : '1 photo'}, as a story`;
   if (hasVideo && facebookReel) return `${files}, as a Facebook Reel`;
   return hasVideo ? `${files}, with video` : files;
 }

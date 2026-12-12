@@ -202,6 +202,10 @@ export const PUBLISH_WARNINGS = Object.freeze({
   AUDIENCE_NOT_SENT: 'AUDIENCE_NOT_SENT',
   /** The post went out as a Facebook Reel, which takes no audience location (not documented). */
   REEL_AUDIENCE_NOT_SENT: 'REEL_AUDIENCE_NOT_SENT',
+  /** The post went out as a story, which shows only the photo or video: the text was not sent. */
+  STORY_TEXT_NOT_SENT: 'STORY_TEXT_NOT_SENT',
+  /** The post went out as a story, which takes no audience location (not documented). */
+  STORY_AUDIENCE_NOT_SENT: 'STORY_AUDIENCE_NOT_SENT',
   /** Instagram published the post but reported that the caption could not be attached. */
   CAPTION_NOT_ATTACHED: 'CAPTION_NOT_ATTACHED',
   /** Instagram published the post but reported another part it could not apply. */
@@ -330,6 +334,41 @@ export const FACEBOOK_REEL_RULES = Object.freeze({
   minHeight: 960,
   minSec: 3,
   maxSec: 90,
+});
+
+/**
+ * A story (the draft's `story`): one photo or one video, shown for 24 hours. From Meta's Page
+ * Stories API and Instagram content publishing guides (2026-12, Graph API v27.0):
+ *  - Facebook Page: photos JPEG, PNG, GIF, BMP or TIFF up to 10 MB; videos 9:16, at least
+ *    540×960 (1080×1920 recommended), 3 to 60 seconds (the guide says 90 in one place and 60
+ *    in its limits; the lower one is used).
+ *  - Instagram: photos JPEG up to 8 MB; videos MP4 or MOV up to 100 MB, 3 to 60 seconds, any
+ *    shape (9:16 recommended).
+ * Neither documents text, a link or an audience for a story, so none is sent.
+ */
+export const STORY_RULES = Object.freeze({
+  [SOCIAL_PLATFORMS.FACEBOOK_PAGE]: Object.freeze({
+    name: 'A Facebook story',
+    imageTypes: Object.freeze(['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/tiff']),
+    imageMaxBytes: 10 * MB,
+    videoTypes: Object.freeze(['video/mp4', 'video/quicktime']),
+    videoAspectRatio: 9 / 16,
+    /** Leeway for sizes like 1080×1918 that encoders produce. */
+    videoAspectTolerance: 0.02,
+    videoMinWidth: 540,
+    videoMinHeight: 960,
+    videoMinSec: 3,
+    videoMaxSec: 60,
+  }),
+  [SOCIAL_PLATFORMS.INSTAGRAM_ACCOUNT]: Object.freeze({
+    name: 'An Instagram story',
+    imageTypes: Object.freeze(['image/jpeg']),
+    imageMaxBytes: 8 * MB,
+    videoTypes: Object.freeze(['video/mp4', 'video/quicktime']),
+    videoMaxBytes: 100 * MB,
+    videoMinSec: 3,
+    videoMaxSec: 60,
+  }),
 });
 
 const L = PUBLISHING_LIMITS;
@@ -472,11 +511,17 @@ export function composeCaption(content, platform) {
 /**
  * Why a post cannot be published to a platform, as plain sentences (empty = it can).
  * `content.media` is a list of `{ kind: 'IMAGE' | 'VIDEO' }`; `content.facebookReel` asks for
- * a Facebook Page Reel, which needs exactly one video and nothing else.
+ * a Facebook Page Reel, which needs exactly one video and nothing else; `content.story` asks
+ * for a story, which needs exactly one photo or video and takes no text (none is checked).
  */
 export function publishIssues(content, platform) {
   const issues = [];
   const media = content.media ?? [];
+  if (content.story) {
+    if (media.length !== 1) issues.push('A story needs one photo or one video.');
+    if (content.facebookReel) issues.push('A post can be a Reel or a story, not both.');
+    return issues;
+  }
   const caption = composeCaption(content, platform);
   const videos = media.filter((m) => m.kind === 'VIDEO').length;
   if (platform === SOCIAL_PLATFORMS.INSTAGRAM_ACCOUNT) {
@@ -545,15 +590,74 @@ const typeName = (mime) =>
 const megabytes = (bytes) => `${Math.round(bytes / MB)} MB`;
 
 /**
+ * Why one file cannot be a story on a platform (STORY_RULES), as plain sentences (empty = it
+ * can). `file` is `{ kind, mimeType, sizeBytes, width, height, durationSec }`; what is not known
+ * is not held against it (Meta checks).
+ */
+export function storyFileIssues(file, platform) {
+  const rules = STORY_RULES[platform];
+  if (!rules || !file) return [];
+  const { kind, mimeType, sizeBytes, width, height, durationSec } = file;
+  const issues = [];
+  if (kind === 'IMAGE') {
+    if (mimeType && !rules.imageTypes.includes(mimeType)) {
+      issues.push(
+        `The photo is ${typeName(mimeType)}; ${rules.name} takes ${rules.imageTypes.map(typeName).join(', ')} photos.`,
+      );
+    }
+    if (sizeBytes > rules.imageMaxBytes) {
+      issues.push(
+        `The photo is larger than ${megabytes(rules.imageMaxBytes)}, the most ${rules.name} takes.`,
+      );
+    }
+  } else if (kind === 'VIDEO') {
+    if (mimeType && !rules.videoTypes.includes(mimeType)) {
+      issues.push(`The video is ${typeName(mimeType)}; ${rules.name} takes MP4 and MOV videos.`);
+    }
+    if (rules.videoMaxBytes && sizeBytes > rules.videoMaxBytes) {
+      issues.push(
+        `The video is larger than ${megabytes(rules.videoMaxBytes)}, the most ${rules.name} takes.`,
+      );
+    }
+    if (rules.videoAspectRatio && width > 0 && height > 0) {
+      if (Math.abs(width / height - rules.videoAspectRatio) > rules.videoAspectTolerance) {
+        issues.push(
+          `The video is ${width}×${height}; ${rules.name} must be tall, 9:16 (like 1080×1920). In "Video from photos", choose Tall 9:16.`,
+        );
+      } else if (width < rules.videoMinWidth || height < rules.videoMinHeight) {
+        issues.push(
+          `The video is ${width}×${height}; ${rules.name} must be at least ${rules.videoMinWidth}×${rules.videoMinHeight}.`,
+        );
+      }
+    }
+    if (durationSec > 0 && durationSec < rules.videoMinSec) {
+      issues.push(
+        `The video is shorter than ${rules.videoMinSec} seconds, the minimum for a story.`,
+      );
+    }
+    if (durationSec > rules.videoMaxSec) {
+      issues.push(
+        `The video is longer than ${rules.videoMaxSec} seconds, the maximum for a story.`,
+      );
+    }
+  } else {
+    issues.push('A story needs a photo or a video.');
+  }
+  return issues;
+}
+
+/**
  * Why the files of a post cannot be sent to a platform for real, as plain sentences (empty =
  * they can). `media` entries are `{ kind, mimeType, sizeBytes, width, height, durationSec }`
  * (MediaAsset fields); a missing dimension or duration is not held against the file.
- * `facebookReel` adds the Reel rules for a Facebook Page (reelIssues).
+ * `facebookReel` adds the Reel rules for a Facebook Page (reelIssues); `story` checks the
+ * story rules instead (storyFileIssues).
  * Checked when a LIVE job is created and again just before it is sent.
  */
-export function mediaIssues(media, platform, { facebookReel = false } = {}) {
+export function mediaIssues(media, platform, { facebookReel = false, story = false } = {}) {
   const rules = PLATFORM_MEDIA_RULES[platform];
   if (!rules) return [];
+  if (story) return (media ?? []).flatMap((file) => storyFileIssues(file, platform));
   if (facebookReel && platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE) {
     const video = (media ?? []).find((file) => file.kind === 'VIDEO');
     const reel = video ? reelIssues(video) : [];

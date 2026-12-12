@@ -709,6 +709,11 @@ export async function createAutoShare(workspace, membership, actor, body, contex
       { reason: AUTO_SHARE_REFUSALS.SIMULATED },
     );
   }
+  if (job.content?.story) {
+    throw conflict('A story cannot be shared in groups. It disappears after 24 hours.', {
+      reason: AUTO_SHARE_REFUSALS.STORY,
+    });
+  }
   const pageCount = await PublishDestination.countDocuments({
     job: job._id,
     platform: SOCIAL_PLATFORMS.FACEBOOK_PAGE,

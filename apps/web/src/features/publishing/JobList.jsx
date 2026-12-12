@@ -112,6 +112,7 @@ function JobRow({ job, onOpen, onReschedule, timeZone, selected, onToggle }) {
               job.content?.mediaCount,
               job.content?.hasVideo,
               job.content?.facebookReel,
+              job.content?.story,
             )}
           </span>
           {/* No separator on phones, where it would dangle at the end of a wrapped line. */}

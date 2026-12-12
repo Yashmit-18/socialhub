@@ -584,6 +584,7 @@ async function prepare(destination, job) {
     // The files must still meet the platform's requirements (checked at creation too).
     const fileIssues = mediaIssues(media, destination.platform, {
       facebookReel: content.facebookReel,
+      story: content.story,
     });
     if (fileIssues.length) throw fail(E.CONTENT_NOT_PUBLISHABLE, fileIssues.join(' '));
     // Meta downloads media itself, so files on this computer or behind http cannot be sent.
@@ -608,13 +609,24 @@ async function prepare(destination, job) {
     warnings.push(PUBLISH_WARNINGS.HASHTAGS_NOT_SENT);
   }
   const audience = audienceOf(content.audience);
+  // A story (Facebook Pages and Instagram) shows only its photo or video: Meta documents no
+  // text, link or audience for one, so none is sent and the person is told what was left out.
+  const story = Boolean(content.story);
+  const caption = composeCaption(content, destination.platform);
+  if (story && caption) warnings.push(PUBLISH_WARNINGS.STORY_TEXT_NOT_SENT);
+  if (story && media.some((item) => item.altText))
+    warnings.push(PUBLISH_WARNINGS.ALT_TEXT_NOT_SENT);
   // A Reel is a Facebook Page choice only; Instagram publishes single videos as reels anyway.
   const facebookReel =
-    Boolean(content.facebookReel) && destination.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE;
+    !story &&
+    Boolean(content.facebookReel) &&
+    destination.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE;
   // Only Facebook Pages take an audience location; Instagram has no such option. Meta does not
   // document one for Reels, so a Reel is sent without it rather than with a guessed field.
   if (audience && destination.platform !== SOCIAL_PLATFORMS.FACEBOOK_PAGE) {
     warnings.push(PUBLISH_WARNINGS.AUDIENCE_NOT_SENT);
+  } else if (audience && story) {
+    warnings.push(PUBLISH_WARNINGS.STORY_AUDIENCE_NOT_SENT);
   } else if (audience && facebookReel) {
     warnings.push(PUBLISH_WARNINGS.REEL_AUDIENCE_NOT_SENT);
   }
@@ -627,10 +639,11 @@ async function prepare(destination, job) {
       accessToken,
       // Which attempt this is (1 = first), for adapters that behave differently on a retry.
       attempt: destination.attemptCount,
-      caption: composeCaption(content, destination.platform),
+      caption: story ? '' : caption,
       media,
-      audience: facebookReel ? null : audience,
+      audience: facebookReel || story ? null : audience,
       facebookReel,
+      story,
       providerState: destination.providerState ?? null,
       saveProviderState: async (state) => {
         await PublishDestination.updateOne(

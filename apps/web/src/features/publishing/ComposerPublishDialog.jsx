@@ -6,6 +6,7 @@ import {
   SOCIAL_PLATFORMS,
 } from '@socialhub/shared';
 import {
+  CircleDashed,
   CircleX,
   Clapperboard,
   Film,
@@ -88,6 +89,44 @@ function ImagePostsChoice({ count, perImage, disabled, onChange }) {
         )}
       </div>
     </fieldset>
+  );
+}
+
+/**
+ * "Also share it as a story": a story copy of the post, with its own job (composer/hooks/
+ * useStoryCopy.js). Shown disabled, with the reasons, when the file cannot be a story.
+ */
+function StoryCopyChoice({ where, video, problems, checked, disabled, onChange }) {
+  const blocked = problems.length > 0;
+  return (
+    <div className="rounded-xl border border-slate-200 px-3.5 py-3 text-sm dark:border-white/10">
+      <label className="flex items-start gap-2.5">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 accent-brand-600"
+          checked={checked && !blocked}
+          disabled={disabled || blocked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-900 dark:text-white">
+            <CircleDashed className="h-4 w-4 text-brand-500" aria-hidden="true" />
+            Also share it as a story on {where}
+          </span>
+          <span className="mt-0.5 block text-xs text-muted">
+            The {video ? 'video' : 'photo'} also goes out as a story, shown for 24 hours, without
+            the caption. It is a second post, with its own status in the posts list.
+          </span>
+        </span>
+      </label>
+      {blocked && (
+        <ul className="mt-2 space-y-1 pl-6 text-xs text-amber-800 dark:text-amber-200">
+          {problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -180,6 +219,8 @@ export function ComposerPublishDialog({
   hashtagsInFirstComment = false,
   audience = null,
   facebookReel = false,
+  story = false,
+  storyCopy = null,
   mediaCount = 0,
   media = [],
   captions = [],
@@ -228,6 +269,11 @@ export function ComposerPublishDialog({
   const pending = perImage ? videoPosts?.pendingFiles : videoPosts?.pending;
   const postsLeft = splitting && pending > 0 ? pending : postCount;
   const per = perImage ? 'image' : 'video';
+  // "Also share it as a story": offered for one photo or video that is not a story itself.
+  const offerStory = Boolean(storyCopy) && !story && !splitting;
+  const [alsoStoryChoice, setAlsoStory] = useState(false);
+  const alsoStory = offerStory && alsoStoryChoice && storyCopy.problems.length === 0;
+  const storyVideo = media[0]?.kind === MEDIA_KINDS.VIDEO;
   const [progress, setProgress] = useState(null); // { done, total } while creating them
   const [stopped, setStopped] = useState(null); // { created, total, label } after a refusal
   const [allSent, setAllSent] = useState(false); // every one was already sent from here
@@ -245,6 +291,7 @@ export function ComposerPublishDialog({
     media.map((item) => item.id),
     captions.map((caption) => [caption.platform, caption.text]),
     perImage,
+    alsoStory,
   ]);
   const [confirmation, setConfirmation] = useState({
     confirmed: false,
@@ -284,7 +331,8 @@ export function ComposerPublishDialog({
     (total, page) => total + (groupCounts.data?.[page.id] ?? 0),
     0,
   );
-  const offerGroups = live && groupCount > 0;
+  // A story cannot be shared in groups (it disappears after 24 hours).
+  const offerGroups = live && groupCount > 0 && !story;
   const [shareInGroups, setShareInGroups] = useState(true);
   const autoShare = useAutoShare(workspaceId);
   const resolved = when === 'schedule' ? resolveSchedule(schedule, new Date(now)) : null;
@@ -378,9 +426,44 @@ export function ComposerPublishDialog({
       if (created === false) toast.info(message.title);
       else toast.success(message.title, { description: message.description });
       setUpGroupSharing([publishJob]);
+      if (alsoStory) await sendStory(scheduledAt, republish);
       onCreated?.(publishJob);
     } catch {
       // Shown in the dialog from create.error.
+    }
+  };
+
+  /**
+   * The story copy, after its post was created: a job of its own for the same accounts and
+   * time. If it is refused the post stays as it is, and the person is told the story was not
+   * created.
+   */
+  const sendStory = async (scheduledAt, republish) => {
+    try {
+      const contentPackageId = await storyCopy.prepare();
+      const request = {
+        contentPackageId,
+        socialAccountIds: accounts.map((account) => account.id),
+        scheduledAt,
+        republish,
+      };
+      await create.mutateAsync({
+        ...request,
+        idempotencyKey: keyFor(request),
+        confirmRealPost: confirmedLive,
+      });
+      storyCopy.markSent();
+      toast.success(
+        simulated
+          ? 'The story is being simulated too.'
+          : scheduledAt
+            ? 'The story is scheduled too.'
+            : 'The story is on its way too.',
+      );
+    } catch (err) {
+      toast.error('The post was created, but its story was not.', {
+        description: `${errorMessages(err).join(' ') || 'Please try again.'} You can publish the story from the composer.`,
+      });
     }
   };
 
@@ -493,7 +576,7 @@ export function ComposerPublishDialog({
       onClose={step === 'idle' ? onClose : undefined}
       dismissible={step === 'idle'}
       size="lg"
-      title={simulated ? 'Publish (simulation)' : 'Publish post'}
+      title={simulated ? 'Publish (simulation)' : story ? 'Publish story' : 'Publish post'}
       description={`${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'} selected${
         splitting ? ` · ${postCount} posts, one per ${per}` : ''
       }`}
@@ -563,7 +646,8 @@ export function ComposerPublishDialog({
           />
         )}
 
-        <PostPreview media={media} captions={captions} />
+        {/* A story shows only its photo or video, so no caption is previewed for one. */}
+        <PostPreview media={media} captions={story ? [] : captions} />
 
         {canSplitImages && (
           <ImagePostsChoice
@@ -575,6 +659,20 @@ export function ComposerPublishDialog({
               create.reset();
               setAllSent(false);
               setStopped(null);
+            }}
+          />
+        )}
+
+        {offerStory && (
+          <StoryCopyChoice
+            where={storyCopy.where}
+            video={storyVideo}
+            problems={storyCopy.problems}
+            checked={alsoStoryChoice}
+            disabled={step !== 'idle'}
+            onChange={(next) => {
+              setAlsoStory(next);
+              create.reset();
             }}
           />
         )}
@@ -650,8 +748,9 @@ export function ComposerPublishDialog({
           <RealPostConfirmation
             accountNames={accounts.map((account) => account.name)}
             scheduled={when === 'schedule'}
-            postCount={splitting ? postsLeft : 1}
+            postCount={splitting ? postsLeft : alsoStory ? 2 : 1}
             {...(perImage ? { severalText: 'Each image is published as its own post' } : {})}
+            {...(alsoStory ? { severalText: 'The post and its story are published' } : {})}
             checked={confirmedLive}
             disabled={step !== 'idle'}
             onChange={(confirmed) => setConfirmation({ confirmed, workspaceId, mode, subject })}
@@ -670,7 +769,20 @@ export function ComposerPublishDialog({
           </p>
         )}
 
-        {audiencePlaces && facebookPages.length > 0 && reelPages.length === 0 && (
+        {story && (
+          <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 dark:bg-white/[0.04] dark:text-slate-200">
+            <CircleDashed className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
+            <span>
+              The {storyVideo ? 'video' : 'photo'} goes out as a story on{' '}
+              <span className="font-medium">
+                {accounts.map((account) => account.name).join(', ')}
+              </span>
+              , shown for 24 hours.
+            </span>
+          </p>
+        )}
+
+        {audiencePlaces && facebookPages.length > 0 && reelPages.length === 0 && !story && (
           <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 dark:bg-white/[0.04] dark:text-slate-200">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
             <span>
@@ -701,6 +813,9 @@ export function ComposerPublishDialog({
               ? [
                   'The audience location is not used for the Reel: Facebook does not take one for Reels.',
                 ]
+              : []),
+            ...(audiencePlaces && story
+              ? ['The audience location is not used for a story: Facebook does not take one.']
               : []),
             ...(hasFirstComment
               ? ['The first comment is saved with the draft but is not sent with the post yet.']
@@ -759,7 +874,9 @@ export function ComposerPublishDialog({
             )}
             {alreadyPublished && (
               <p className="mt-1">
-                If you publish again, these accounts will get the same post a second time.
+                {story
+                  ? 'If you publish again, these accounts get it again, as a story.'
+                  : 'If you publish again, these accounts will get the same post a second time.'}
               </p>
             )}
           </div>

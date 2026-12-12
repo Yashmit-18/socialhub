@@ -99,6 +99,8 @@ export function createInitialComposerState() {
     audience: emptyAudience(),
     /** Facebook Pages only: publish the post's one video as a Reel instead of a feed video. */
     facebookReel: false,
+    /** Facebook Pages and Instagram: publish the one photo or video as a story (model/story.js). */
+    story: false,
     media: [],
     selectedAccountIds: [],
     /**
@@ -140,6 +142,7 @@ export const COMPOSER_ACTIONS = Object.freeze({
   SET_FIRST_COMMENT: 'firstComment/set',
   SET_AUDIENCE: 'audience/set',
   SET_FACEBOOK_REEL: 'facebookReel/set',
+  SET_STORY: 'story/set',
   ADD_MEDIA: 'media/add',
   UPDATE_MEDIA: 'media/update',
   MEDIA_UPLOAD_PROGRESS: 'media/uploadProgress',
@@ -176,6 +179,7 @@ export const composerActions = Object.freeze({
   setAudience: (audience) => ({ type: A.SET_AUDIENCE, audience }),
   /** Post the video as a Facebook Reel (true) or as an ordinary Page video (false). */
   setFacebookReel: (value) => ({ type: A.SET_FACEBOOK_REEL, value }),
+  setStory: (value) => ({ type: A.SET_STORY, value }),
   addMedia: (items) => ({ type: A.ADD_MEDIA, items }),
   /** Merge `patch` into a media item. `patch.upload` is merged into `item.upload`. */
   updateMedia: (id, patch) => ({ type: A.UPDATE_MEDIA, id, patch }),
@@ -226,7 +230,8 @@ function sanitizeLoaded(next) {
       TEXT_LIMITS.KEYWORDS_MAX,
     ),
     selectedAccountIds: uniqueIds(next.selectedAccountIds),
-    facebookReel: next.facebookReel === true,
+    facebookReel: next.facebookReel === true && next.story !== true,
+    story: next.story === true,
     media,
   };
 }
@@ -309,9 +314,17 @@ export function composerReducer(state, action) {
       return sameAudience(audience, state.audience) ? state : bump(state, { audience });
     }
 
+    // A post is a Reel or a story, never both: choosing one clears the other.
     case A.SET_FACEBOOK_REEL: {
       const facebookReel = action.value === true;
-      return facebookReel === state.facebookReel ? state : bump(state, { facebookReel });
+      if (facebookReel === state.facebookReel) return state;
+      return bump(state, facebookReel ? { facebookReel, story: false } : { facebookReel });
+    }
+
+    case A.SET_STORY: {
+      const story = action.value === true;
+      if (story === state.story) return state;
+      return bump(state, story ? { story, facebookReel: false } : { story });
     }
 
     case A.ADD_MEDIA: {

@@ -259,6 +259,7 @@ describe('drafts', () => {
       firstComment: '',
       audience: null,
       facebookReel: false,
+      story: false,
       media: [],
       targetAccountIds: ['acc-fb-1'],
     });

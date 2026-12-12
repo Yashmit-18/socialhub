@@ -27,7 +27,13 @@ describe('contentPackageInputSchema', () => {
       targetAccountIds: [],
       audience: null,
       facebookReel: false,
+      story: false,
     });
+  });
+
+  it('takes a story choice, true or false only', () => {
+    expect(contentPackageInputSchema.parse({ story: true }).story).toBe(true);
+    expect(contentPackageInputSchema.safeParse({ story: 'yes' }).success).toBe(false);
   });
 
   it('takes a Facebook Reel choice, true or false only', () => {
@@ -47,6 +53,7 @@ describe('contentPackageInputSchema', () => {
       targetAccountIds: [id('b'), id('c')],
       audience: { mode: 'ONLY', countries: ['IN'], regions: [], cities: [] },
       facebookReel: true,
+      story: false,
     };
     expect(contentPackageInputSchema.parse(draft)).toEqual(draft);
   });

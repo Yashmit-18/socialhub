@@ -32,11 +32,19 @@ export const grant = (member, accounts, mode = 'SELECTED') =>
  * One publish job with one destination per entry:
  *   { account, state, attempts = 1, durationMs = 2000, completedAt, scheduledAt?, error?,
  *     postDeletedAt? }
- * `simulated` and `createdAt` apply to the whole job.
+ * `simulated`, `createdAt` and `story` apply to the whole job.
  */
 export async function makeJob(
   workspaceId,
-  { destinations, simulated = true, createdAt, caption = 'Fixture post', status, media = [] },
+  {
+    destinations,
+    simulated = true,
+    createdAt,
+    caption = 'Fixture post',
+    status,
+    media = [],
+    story = false,
+  },
 ) {
   const jobId = new mongoose.Types.ObjectId();
   const created = new Date(createdAt);
@@ -45,7 +53,14 @@ export async function makeJob(
     workspace: new mongoose.Types.ObjectId(workspaceId),
     contentPackage: new mongoose.Types.ObjectId(),
     contentVersion: 1,
-    content: { caption, platformCaptions: {}, hashtags: [], hashtagPlacement: 'CAPTION', media },
+    content: {
+      caption,
+      platformCaptions: {},
+      hashtags: [],
+      hashtagPlacement: 'CAPTION',
+      media,
+      ...(story ? { story: true } : {}),
+    },
     mode: simulated ? 'SIMULATED' : 'LIVE',
     status: status ?? 'PUBLISHED',
     counts: {},

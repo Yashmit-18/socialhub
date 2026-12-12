@@ -280,6 +280,79 @@ describe('Facebook Reel files', () => {
   });
 });
 
+describe('stories', () => {
+  const photo = { kind: 'IMAGE', mimeType: 'image/jpeg', sizeBytes: 2_000_000 };
+  const tall = {
+    kind: 'VIDEO',
+    mimeType: 'video/mp4',
+    sizeBytes: 20_000_000,
+    width: 1080,
+    height: 1920,
+    durationSec: 15,
+  };
+
+  it('a story is one photo or one video, and its text is not checked', () => {
+    const story = { caption: 'x'.repeat(3000), hashtags: [], story: true };
+    for (const platform of ['FACEBOOK_PAGE', 'INSTAGRAM_ACCOUNT']) {
+      expect(publishIssues({ ...story, media: [photo] }, platform)).toEqual([]);
+      expect(publishIssues({ ...story, media: [tall] }, platform)).toEqual([]);
+      for (const media of [[], [photo, photo], [photo, tall]]) {
+        expect(publishIssues({ ...story, media }, platform)).toEqual([
+          'A story needs one photo or one video.',
+        ]);
+      }
+    }
+    expect(publishIssues({ ...story, facebookReel: true, media: [tall] }, 'FACEBOOK_PAGE')).toEqual(
+      ['A post can be a Reel or a story, not both.'],
+    );
+  });
+
+  it('takes the files Meta documents for Facebook Page stories', async () => {
+    const { mediaIssues, storyFileIssues } = await import('../src/index.js');
+    const fb = (file) => storyFileIssues(file, 'FACEBOOK_PAGE');
+    expect(fb(photo)).toEqual([]);
+    expect(fb({ ...photo, mimeType: 'image/png' })).toEqual([]);
+    expect(fb({ ...photo, mimeType: 'image/webp' })[0]).toMatch(
+      /The photo is WEBP; A Facebook story takes JPEG, PNG/,
+    );
+    expect(fb({ ...photo, sizeBytes: 11 * 1024 * 1024 })[0]).toMatch(/larger than 10 MB/);
+    expect(fb(tall)).toEqual([]);
+    expect(fb({ ...tall, width: 1080, height: 1918 })).toEqual([]);
+    expect(fb({ ...tall, width: 1080, height: 1350 })[0]).toMatch(
+      /1080×1350; A Facebook story must be tall, 9:16.*choose Tall 9:16/,
+    );
+    expect(fb({ ...tall, width: 360, height: 640 })[0]).toMatch(/at least 540×960/);
+    expect(fb({ ...tall, durationSec: 2 })[0]).toMatch(/shorter than 3 seconds/);
+    expect(fb({ ...tall, durationSec: 61 })[0]).toMatch(/longer than 60 seconds/);
+    expect(fb({ ...tall, durationSec: 60 })).toEqual([]);
+    // What the browser has not read yet is not held against the file.
+    expect(fb({ kind: 'VIDEO' })).toEqual([]);
+    expect(mediaIssues([{ ...tall, durationSec: 75 }], 'FACEBOOK_PAGE', { story: true })).toEqual([
+      'The video is longer than 60 seconds, the maximum for a story.',
+    ]);
+    // A normal video post may be any shape and longer.
+    expect(mediaIssues([{ ...tall, durationSec: 75, height: 1080 }], 'FACEBOOK_PAGE')).toEqual([]);
+  });
+
+  it('takes the files Meta documents for Instagram stories, any shape', async () => {
+    const { mediaIssues, storyFileIssues } = await import('../src/index.js');
+    const ig = (file) => storyFileIssues(file, 'INSTAGRAM_ACCOUNT');
+    expect(ig(photo)).toEqual([]);
+    expect(ig({ ...photo, mimeType: 'image/png' })[0]).toMatch(/An Instagram story takes JPEG/);
+    expect(ig({ ...photo, sizeBytes: 9 * 1024 * 1024 })[0]).toMatch(/larger than 8 MB/);
+    expect(ig({ ...tall, width: 1080, height: 1080 })).toEqual([]);
+    expect(ig({ ...tall, sizeBytes: 101 * 1024 * 1024 })[0]).toMatch(/larger than 100 MB/);
+    expect(ig({ ...tall, durationSec: 61 })[0]).toMatch(/longer than 60 seconds/);
+    // A tall photo is fine in a story although an Instagram post refuses it.
+    const tallPhoto = { ...photo, width: 1080, height: 1920 };
+    expect(mediaIssues([tallPhoto], 'INSTAGRAM_ACCOUNT', { story: true })).toEqual([]);
+    expect(mediaIssues([tallPhoto], 'INSTAGRAM_ACCOUNT')).toHaveLength(1);
+    expect(storyFileIssues({ kind: 'AUDIO' }, 'INSTAGRAM_ACCOUNT')).toEqual([
+      'A story needs a photo or a video.',
+    ]);
+  });
+});
+
 describe('live publishing rules', () => {
   it('a workspace is live only when the server offers it and the workspace chose it', async () => {
     const { effectivePublishingMode: mode } = await import('../src/index.js');

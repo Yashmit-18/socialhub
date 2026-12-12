@@ -50,6 +50,7 @@ import { UnsavedChangesDialog } from './components/drafts/UnsavedChangesDialog.j
 import { MediaDropzone } from './components/media/MediaDropzone.jsx';
 import { MediaGrid } from './components/media/MediaGrid.jsx';
 import { ReelChoice } from './components/media/ReelChoice.jsx';
+import { StoryChoice } from './components/media/StoryChoice.jsx';
 import { MediaPreviewDialog } from './components/media/MediaPreviewDialog.jsx';
 import { PostScoreCard } from './components/preview/PostScoreCard.jsx';
 import { PublishingPreview } from './components/preview/PublishingPreview.jsx';
@@ -99,6 +100,8 @@ import {
 } from './model/composerState.js';
 import { validateComposer } from './model/validation.js';
 import { reelChosen } from './model/reel.js';
+import { canBeStory, storyChosen, storyProblems, storyWhere } from './model/story.js';
+import { useStoryCopy } from './hooks/useStoryCopy.js';
 import { CAPABILITY_MESSAGES } from './services/capabilities.js';
 
 /**
@@ -347,6 +350,8 @@ function Composer() {
   });
   // Several videos for a Facebook Page: one post per video (publishing/videoPosts.js).
   const videoPosts = useVideoPosts({ workspaceId: workspace.id, state, availableAccountIds });
+  // "Also share it as a story" in the Publish dialog: a story copy with its own job.
+  const storyCopy = useStoryCopy({ workspaceId: workspace.id, state, availableAccountIds });
   const presets = useAccountPresets({ workspaceId: workspace.id, userId: user.id });
   const captions = useCaptionTemplates(workspace.id);
   const myDefaults = useComposerDefaults({ workspaceId: workspace.id, userId: user.id });
@@ -802,7 +807,10 @@ function Composer() {
                 <p role="status" aria-live="polite" className="sr-only">
                   {mediaAnnouncement}
                 </p>
-                <ReelChoice state={state} dispatch={dispatch} accounts={validation.selected} />
+                {!storyChosen(state) && (
+                  <ReelChoice state={state} dispatch={dispatch} accounts={validation.selected} />
+                )}
+                <StoryChoice state={state} dispatch={dispatch} accounts={validation.selected} />
                 <AiImageButton
                   state={state}
                   dispatch={dispatch}
@@ -1014,6 +1022,18 @@ function Composer() {
           hasFirstComment={Boolean(state.firstComment.trim())}
           audience={state.audience}
           facebookReel={reelChosen(state)}
+          story={storyChosen(state)}
+          storyCopy={
+            canBeStory(state, validation.selected) && !storyChosen(state)
+              ? {
+                  ...storyCopy,
+                  where: storyWhere(validation.selected),
+                  problems: storyProblems(state, validation.selected).map(
+                    (problem) => `${problem.label}: ${problem.message}`,
+                  ),
+                }
+              : null
+          }
           hashtagsInFirstComment={
             state.hashtagPlacement === HASHTAG_PLACEMENTS.FIRST_COMMENT && state.hashtags.length > 0
           }

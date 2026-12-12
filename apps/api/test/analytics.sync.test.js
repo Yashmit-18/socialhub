@@ -851,6 +851,39 @@ describe('Meta insights adapter (simulated Meta; live mode only through the test
     expect(calls.some((u) => /\/[a-f0-9]{24}/.test(u.pathname))).toBe(false);
   });
 
+  it('never reads insights for a story, which disappears after 24 hours', async () => {
+    await SocialConnection.updateOne(
+      { _id: connection._id },
+      { $set: { grantedScopes: INSIGHT_SCOPES } },
+    );
+    const now = new Date().toISOString();
+    const post = await makeJob(ws, {
+      createdAt: now,
+      simulated: false,
+      destinations: [
+        { account: pageA, state: 'PUBLISHED', completedAt: now, externalPostId: '111_222' },
+      ],
+    });
+    await makeJob(ws, {
+      createdAt: now,
+      simulated: false,
+      story: true,
+      destinations: [
+        { account: pageA, state: 'PUBLISHED', completedAt: now, externalPostId: '333_444' },
+      ],
+    });
+    const calls = fakeMeta([
+      [(u) => u.pathname.endsWith(`/${pageA.externalId}/insights`), () => ({ body: { data: [] } })],
+      [(u) => u.pathname.endsWith('/111_222/insights'), () => ({ body: { data: [] } })],
+      [(u) => u.pathname.endsWith('/111_222'), () => ({ body: {} })],
+    ]);
+    await sync(team.owner.token, { accountIds: [String(pageA._id)] });
+    expect(await queue.deliver()).toEqual(['succeeded']);
+    expect(calls.some((u) => u.pathname.includes('333_444'))).toBe(false);
+    const posts = await PostInsight.find().lean();
+    expect(posts.map((p) => String(p.publishDestination))).toEqual([post.destinations[0].id]);
+  });
+
   it('waits after a rate limit and stops on an expired token', async () => {
     await SocialConnection.updateOne(
       { _id: connection._id },

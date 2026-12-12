@@ -529,6 +529,7 @@ export function JobDetailsModal({
                     job.content?.mediaCount,
                     job.content?.hasVideo,
                     job.content?.facebookReel,
+                    job.content?.story,
                   )}
                 </span>
               </div>

@@ -125,6 +125,7 @@ describe('toLocalDraft', () => {
       firstComment: 'Link in bio',
       audience: null,
       facebookReel: false,
+      story: false,
       selectedAccountIds: ['acc-fb-1', 'acc-ig-1'],
       missingMedia: [
         { fileName: 'm1.jpg', kind: MEDIA_KINDS.IMAGE, altText: 'Beach at sunset' },
@@ -225,6 +226,7 @@ describe('toContentPackageInput', () => {
       firstComment: 'Link in bio',
       audience: null,
       facebookReel: false,
+      story: false,
       media: [{ mediaId: 'med_1', altText: 'Beach at sunset' }],
       targetAccountIds: ['acc-fb-1', 'acc-ig-1'],
     });
@@ -383,6 +385,7 @@ describe('fromContentPackage', () => {
       firstComment: pkg.firstComment,
       audience: null,
       facebookReel: false,
+      story: false,
       media: pkg.media.map(({ mediaId, altText }) => ({ mediaId, altText })),
       targetAccountIds: pkg.targetAccountIds,
     });

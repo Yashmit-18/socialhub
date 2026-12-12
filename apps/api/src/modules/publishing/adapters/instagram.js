@@ -17,7 +17,9 @@ import { PublishError, fromMetaError } from '../publishError.js';
  *   0. GET  /{ig-id}/content_publishing_limit   refuse early when the 24-hour limit is used up
  *   1. POST /{ig-id}/media          create a container: image_url (JPEG); or video_url with
  *                                   media_type=REELS, share_to_feed=true; or one container per
- *                                   file (is_carousel_item) plus a CAROUSEL container
+ *                                   file (is_carousel_item) plus a CAROUSEL container; or, for
+ *                                   a story, image_url or video_url with media_type=STORIES
+ *                                   (Meta supports no caption or alt text there)
  *   2. GET  /{container}?fields=status_code   wait until Instagram has processed it
  *   3. POST /{ig-id}/media_publish  creation_id → { id } (the published media)
  *   4. GET  /{media-id}?fields=permalink       the link (best effort)
@@ -77,6 +79,7 @@ export const instagramAdapter = Object.freeze({
     accessToken,
     caption,
     media,
+    story = false,
     providerState,
     saveProviderState,
   }) {
@@ -102,7 +105,13 @@ export const instagramAdapter = Object.freeze({
     let containerId = providerState?.containerId;
     if (!containerId) {
       await assertQuotaLeft(call, user);
-      if (media.length === 1) {
+      if (story && media.length === 1) {
+        const [item] = media;
+        containerId = await container({
+          ...(item.kind === MEDIA_KINDS.VIDEO ? { video_url: item.url } : { image_url: item.url }),
+          media_type: 'STORIES',
+        });
+      } else if (media.length === 1) {
         const [item] = media;
         const form = { ...itemForm(item), caption };
         if (item.kind === MEDIA_KINDS.VIDEO) {

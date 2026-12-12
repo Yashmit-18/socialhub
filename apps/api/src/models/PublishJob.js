@@ -36,6 +36,8 @@ const contentSchema = new mongoose.Schema(
     audience: { type: audienceSubschema, default: null },
     /** Facebook Pages: the one video goes out as a Reel (Instagram is unaffected). */
     facebookReel: { type: Boolean, default: false },
+    /** The one photo or video goes out as a story (Facebook Pages and Instagram), without text. */
+    story: { type: Boolean, default: false },
     /** Ordered. `kind` is copied so platform rules can be checked without loading the files. */
     media: {
       type: [
