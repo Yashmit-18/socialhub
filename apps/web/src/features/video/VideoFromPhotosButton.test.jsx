@@ -1,14 +1,14 @@
 // "Make a video from photos" in the composer. jsdom has no canvas or MediaRecorder: decoding,
 // drawing and recording are mocked here (the real thing is checked in a real browser).
 import { MEDIA_KINDS } from '@socialhub/shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceProvider } from '../../context/WorkspaceContext.jsx';
 import { workspace } from '../ai/fixtures.js';
 import { canMakeMusic, decodeSong, makeMusic, playMusic } from './music.js';
-import { pickVideoType, recordVideo } from './slideshow.js';
+import { paintFrame, pickVideoType, recordVideo } from './slideshow.js';
 import { VideoFromPhotosButton } from './VideoFromPhotosButton.jsx';
 
 const VIDEO_TYPE = 'video/mp4;codecs=avc1.640028';
@@ -56,7 +56,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderButton({ items = [photo(1), photo(2), photo(3)], onAddFiles = vi.fn() } = {}) {
+function renderButton({
+  items = [photo(1), photo(2), photo(3)],
+  onAddFiles = vi.fn(),
+  saved = {},
+} = {}) {
   const media = {
     getFile: vi.fn(() => new Blob(['jpg'], { type: 'image/jpeg' })),
     removeMedia: vi.fn(),
@@ -65,6 +69,7 @@ function renderButton({ items = [photo(1), photo(2), photo(3)], onAddFiles = vi.
     ...workspace('EDITOR'),
     brandKit: { colors: ['#0b3d2e'] },
     propertyPoster: { phone: '+91 90000 00000', address: 'Manpura, Kota', cta: 'Book a visit' },
+    ...saved,
   };
   render(
     <WorkspaceProvider workspace={ws}>
@@ -113,9 +118,12 @@ describe('Video from photos', () => {
       'More than a home, a complete lifestyle',
     );
     expect(within(dialog).getByLabelText('Call to action (bottom)')).toHaveValue('Book a visit');
-    expect(within(dialog).getByLabelText('Phone and address (bottom)')).toHaveValue(
-      '+91 90000 00000 | Manpura, Kota',
-    );
+    expect(within(dialog).getByLabelText('Phone (bottom)')).toHaveValue('+91 90000 00000');
+    expect(within(dialog).getByLabelText('Address (bottom)')).toHaveValue('Manpura, Kota');
+    // Nothing to open with (no logo, no project name): no title card.
+    expect(
+      within(dialog).getByRole('checkbox', { name: /Start with a title card/ }),
+    ).not.toBeChecked();
     await user.type(within(dialog).getByLabelText('Label for photo 1'), 'Living room');
     await user.selectOptions(within(dialog).getByLabelText('Each photo shows for'), '2');
     await user.click(within(dialog).getByRole('radio', { name: 'Tall 9:16' }));
@@ -133,9 +141,10 @@ describe('Video from photos', () => {
       text: {
         headline: 'More than a home, a complete lifestyle',
         cta: 'Book a visit',
-        contact: '+91 90000 00000 | Manpura, Kota',
+        phone: '+91 90000 00000',
+        address: 'Manpura, Kota',
       },
-      plan: { count: 3, seconds: 2, total: 9 },
+      plan: { count: 3, seconds: 2, total: 9, titleCard: false },
     });
     expect(scene.photos.map((p) => p.label)).toEqual(['Living room', '', '']);
 
@@ -154,6 +163,103 @@ describe('Video from photos', () => {
       expect.objectContaining({ description: 'It replaces the photos it was made from.' }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens on a title card and ends with the saved WhatsApp and RERA numbers', async () => {
+    const user = userEvent.setup();
+    renderButton({
+      saved: {
+        propertyPoster: {
+          phone: '+91 90000 00000',
+          address: 'Arjunpura Road, Manpura',
+          projectName: 'Royal Prime Villa',
+          projectTagline: 'Premium villa township',
+          registration: 'RAJ/P/2024/1234',
+        },
+        whatsapp: { number: '+91 90000 00000' },
+      },
+    });
+    const dialog = await openDialog(user);
+    expect(within(dialog).getByRole('checkbox', { name: /Start with a title card/ })).toBeChecked();
+    expect(within(dialog).getByLabelText('Title')).toHaveValue('Royal Prime Villa');
+    expect(within(dialog).getByLabelText('Small line under it')).toHaveValue(
+      'Premium villa township',
+    );
+    expect(within(dialog).getByLabelText('WhatsApp number')).toHaveValue('+91 90000 00000');
+    expect(within(dialog).getByLabelText('RERA number (small, on the cards)')).toHaveValue(
+      'RAJ/P/2024/1234',
+    );
+    await user.clear(within(dialog).getByLabelText('Title'));
+    await user.type(within(dialog).getByLabelText('Title'), 'Royal Prime');
+
+    // 2.5 s title card + 3 photos × 3 s + the 3 s closing card.
+    await user.click(within(dialog).getByRole('button', { name: 'Make the video (15 s)' }));
+    const { scene } = vi.mocked(recordVideo).mock.calls[0][0];
+    expect(scene.plan).toMatchObject({ titleCard: true, photosStart: 2.5, total: 14.5 });
+    expect(scene.text).toMatchObject({
+      title: 'Royal Prime',
+      subtitle: 'Premium villa township',
+      whatsapp: '+91 90000 00000',
+      rera: 'RAJ/P/2024/1234',
+    });
+  });
+
+  it('shows the title card, the photos or the closing card in the still preview', async () => {
+    const user = userEvent.setup();
+    renderButton({ saved: { propertyPoster: { projectName: 'Royal Prime Villa' } } });
+    const dialog = await openDialog(user);
+    const lastTime = () => vi.mocked(paintFrame).mock.calls.at(-1)[2];
+    expect(lastTime()).toBe(2.5 + 1.5);
+    await user.click(within(dialog).getByRole('radio', { name: 'Title card' }));
+    expect(lastTime()).toBe(0);
+    await user.click(within(dialog).getByRole('radio', { name: 'Closing card' }));
+    expect(lastTime()).toBe(2.5 + 9 + 3);
+    // Typing in a card's field shows that card.
+    await user.type(within(dialog).getByLabelText('Small line under it'), 'Kota');
+    expect(within(dialog).getByRole('radio', { name: 'Title card' })).toBeChecked();
+    expect(lastTime()).toBe(0);
+  });
+
+  it('can leave the title card out, and says when it would be empty', async () => {
+    const user = userEvent.setup();
+    renderButton({ saved: { propertyPoster: { projectName: 'Royal Prime Villa' } } });
+    const dialog = await openDialog(user);
+    await user.clear(within(dialog).getByLabelText('Title'));
+    expect(within(dialog).getByText(/Add a title, a small line or your logo/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio', { name: 'Title card' })).toBeNull();
+    await user.click(within(dialog).getByRole('checkbox', { name: /Start with a title card/ }));
+    expect(within(dialog).queryByLabelText('Title')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Make the video (12 s)' }));
+    expect(vi.mocked(recordVideo).mock.calls[0][0].scene.plan).toMatchObject({
+      titleCard: false,
+      photosStart: 0,
+    });
+  });
+
+  it('says when the finished video came out shorter than planned', async () => {
+    const user = userEvent.setup();
+    renderButton();
+    const dialog = await openDialog(user);
+    const finished = async (seconds) => {
+      await user.click(within(dialog).getByRole('button', { name: /Make the video/ }));
+      const video = await within(dialog).findByLabelText('The finished video');
+      Object.defineProperty(video, 'duration', { value: seconds, configurable: true });
+      fireEvent.loadedMetadata(video);
+    };
+    // 3 photos × 3 s + the closing card = 12 s; held a moment at the start: fine.
+    await finished(12.6);
+    expect(await within(dialog).findByText(/^13 seconds/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/shorter than planned/)).toBeNull();
+    // The end was lost.
+    await user.click(within(dialog).getByRole('button', { name: 'Change it' }));
+    await finished(9.4);
+    const warning = await within(dialog).findByRole('alert');
+    expect(warning).toHaveTextContent('The video came out shorter than planned.');
+    expect(warning).toHaveTextContent(
+      /It is 9 of 12 seconds, so its end, with the closing card, may/,
+    );
+    // Still the person's choice to use it.
+    expect(within(dialog).getByRole('button', { name: 'Add the video to the post' })).toBeEnabled();
   });
 
   it('can leave a photo out and keep the photos in the post', async () => {

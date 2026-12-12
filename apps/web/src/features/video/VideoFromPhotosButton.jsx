@@ -9,7 +9,7 @@ import { Modal } from '../../components/ui/Modal.jsx';
 import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { cn } from '../../lib/utils.js';
-import { clipWords, posterDetails, posterTextFromCaption } from '../ai/poster.js';
+import { clipWords, posterTextFromCaption } from '../ai/poster.js';
 import { dataUrlToBlob, fetchImage } from '../ai/stamp.js';
 import {
   canMakeMusic,
@@ -25,12 +25,17 @@ import {
 } from './music.js';
 import {
   DEFAULT_SECONDS,
+  END_CARD_SECONDS,
+  hasTitleCard,
   makeScene,
   paintFrame,
   pickVideoType,
   preparePhoto,
+  PREVIEW_PARTS,
+  previewTime,
   recordVideo,
   SECONDS_PER_PHOTO,
+  TITLE_CARD_SECONDS,
   VIDEO_LIMITS,
   VIDEO_SHAPES,
   videoFileName,
@@ -44,6 +49,12 @@ const PREVIEW_WIDTH = 240;
 const megabytes = (bytes) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 /** How long the choices must stay still before the music is made ahead, in the background. */
 const MUSIC_AHEAD_MS = 700;
+/**
+ * A finished video this much shorter than planned lost its end: a busy computer can make the
+ * browser's recorder drop the last seconds. The person is told, so the closing card is not lost
+ * without notice.
+ */
+const SHORT_BY_SECONDS = 1;
 
 /** The line under the music choice. */
 function musicHint(choice, canAddSound) {
@@ -55,17 +66,29 @@ function musicHint(choice, canAddSound) {
   return mood ? `${mood.description} Made by SocialHub for this video, so it is free to use.` : '';
 }
 
-/** What the text starts as: the caption's first sentence, the saved poster details. */
+/**
+ * What the text starts as: the caption's first sentence, then the saved details: the Property
+ * poster (project name, tagline, phone, address, RERA number), the Brand kit's location and the
+ * WhatsApp number of "Add WhatsApp link".
+ */
 function startingText(workspace, caption) {
   const saved = workspace.propertyPoster ?? {};
   const fromPoster = [saved.headline, saved.headlineAccent].filter(Boolean).join(' ');
+  const whatsapp = workspace.whatsapp?.number ?? '';
+  const clip = (value, max) => clipWords(String(value ?? ''), max);
   return {
     headline:
       posterTextFromCaption(caption).headline ||
       clipWords(fromPoster, VIDEO_LIMITS.HEADLINE_MAX) ||
       '',
-    cta: clipWords(saved.cta ?? '', VIDEO_LIMITS.CTA_MAX),
-    contact: clipWords(posterDetails(workspace).contact, VIDEO_LIMITS.CONTACT_MAX),
+    cta: clip(saved.cta, VIDEO_LIMITS.CTA_MAX),
+    // Without a poster phone number, the WhatsApp number (as on the posters).
+    phone: clip(saved.phone || whatsapp, VIDEO_LIMITS.PHONE_MAX),
+    address: clip(saved.address || workspace.brandKit?.location, VIDEO_LIMITS.ADDRESS_MAX),
+    whatsapp: clip(whatsapp, VIDEO_LIMITS.WHATSAPP_MAX),
+    rera: clip(saved.registration, VIDEO_LIMITS.RERA_MAX),
+    title: clip(saved.projectName, VIDEO_LIMITS.TITLE_MAX),
+    subtitle: clip(saved.projectTagline || saved.tagline, VIDEO_LIMITS.SUBTITLE_MAX),
   };
 }
 
@@ -95,6 +118,12 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
   const [endCard, setEndCard] = useState(true);
   const [withLogo, setWithLogo] = useState(Boolean(kit.logo));
   const [text, setText] = useState(() => startingText(workspace, caption));
+  // On from the start when there is a logo or a project name to open with.
+  const [titleCard, setTitleCard] = useState(() =>
+    Boolean(kit.logo || workspace.propertyPoster?.projectName),
+  );
+  // What the still preview shows: the title card, the photos or the closing card.
+  const [look, setLook] = useState(PREVIEW_PARTS.PHOTOS);
   const [replace, setReplace] = useState(true);
   const [images, setImages] = useState({});
   const [logo, setLogo] = useState(null);
@@ -157,11 +186,25 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
             kit,
             seconds,
             endCard,
+            titleCard,
           })
         : null,
     // `chosen` follows `included`, `photos` and `images`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, shape, included, images, labels, withLogo, logo, text, kit, seconds, endCard],
+    [
+      ready,
+      shape,
+      included,
+      images,
+      labels,
+      withLogo,
+      logo,
+      text,
+      kit,
+      seconds,
+      endCard,
+      titleCard,
+    ],
   );
   const { width, height } = videoShapeById(shape);
   const total = scene?.plan.total ?? 0;
@@ -216,7 +259,7 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
     const canvas = canvasRef.current;
     if (!scene || !canvas || result) return undefined;
     if (!playing) {
-      paintFrame(canvas, scene, Math.min(1.5, scene.plan.total));
+      paintFrame(canvas, scene, previewTime(scene.plan, look));
       return undefined;
     }
     let frame = 0;
@@ -241,7 +284,7 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
       cancelAnimationFrame(frame);
       stopMusic?.();
     };
-  }, [scene, playing, result, loadMusic]);
+  }, [scene, playing, result, loadMusic, look]);
 
   async function chooseSong(file) {
     if (!file) return;
@@ -263,10 +306,19 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
     setError(null);
     if (result) setResult(null);
   };
-  const setPart = (patch) => {
+  /** Changes the text; `part` is what the preview then shows (where the change is seen). */
+  const setPart = (patch, part = null) => {
     changed();
     setText((current) => ({ ...current, ...patch }));
+    if (part) setLook(part);
   };
+  const cardShown = titleCard || endCard;
+  const emptyTitleCard = titleCard && !hasTitleCard(text, withLogo ? logo : null);
+  const lookOptions = [
+    ...(scene?.plan.titleCard ? [[PREVIEW_PARTS.TITLE, 'Title card']] : []),
+    [PREVIEW_PARTS.PHOTOS, 'Photos'],
+    ...(endCard ? [[PREVIEW_PARTS.END, 'Closing card']] : []),
+  ];
   const toggle = (id) => {
     changed();
     setIncluded((current) =>
@@ -301,6 +353,7 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
         blob,
         url: URL.createObjectURL(blob),
         seconds: Math.round(total),
+        planned: total,
         music: music ? musicName : null,
       });
     } catch (err) {
@@ -367,6 +420,14 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
               {error}
             </Callout>
           )}
+          {result?.short && (
+            <Callout tone="warning" role="alert" title="The video came out shorter than planned.">
+              It is {result.seconds} of {Math.round(result.planned)} seconds, so its end
+              {endCard ? ', with the closing card,' : ''} may be missing. This can happen when the
+              computer is busy. Click “Change it”, then “Make the video” again: a second try is
+              usually complete.
+            </Callout>
+          )}
 
           <fieldset disabled={recording}>
             <legend className="mb-1.5 text-sm font-medium text-slate-900 dark:text-white">
@@ -428,16 +489,23 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
                 maxLength={VIDEO_LIMITS.CTA_MAX}
                 placeholder="Book your site visit today"
                 value={text.cta}
-                onChange={(e) => setPart({ cta: e.target.value })}
+                onChange={(e) => setPart({ cta: e.target.value }, PREVIEW_PARTS.PHOTOS)}
               />
               <Input
-                label="Phone and address (bottom)"
-                maxLength={VIDEO_LIMITS.CONTACT_MAX}
-                placeholder="+91 98290 12345 | Talwandi, Kota"
-                value={text.contact}
-                onChange={(e) => setPart({ contact: e.target.value })}
+                label="Phone (bottom)"
+                maxLength={VIDEO_LIMITS.PHONE_MAX}
+                placeholder="+91 98290 12345"
+                value={text.phone}
+                onChange={(e) => setPart({ phone: e.target.value }, PREVIEW_PARTS.PHOTOS)}
               />
             </div>
+            <Input
+              label="Address (bottom)"
+              maxLength={VIDEO_LIMITS.ADDRESS_MAX}
+              placeholder="Talwandi, Kota"
+              value={text.address}
+              onChange={(e) => setPart({ address: e.target.value }, PREVIEW_PARTS.PHOTOS)}
+            />
             <SegmentedControl
               label="Shape"
               model="radio"
@@ -557,19 +625,84 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
                 </p>
               )}
             </div>
-            <div className="space-y-2 text-sm text-slate-700 dark:text-slate-200">
-              <label className="flex items-center gap-2">
+            <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={titleCard}
+                  onChange={(e) => {
+                    changed();
+                    setTitleCard(e.target.checked);
+                    setLook(e.target.checked ? PREVIEW_PARTS.TITLE : PREVIEW_PARTS.PHOTOS);
+                  }}
+                  className="h-4 w-4 rounded border-slate-300 text-brand-600"
+                />
+                Start with a title card ({TITLE_CARD_SECONDS} seconds)
+              </label>
+              {titleCard && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    label="Title"
+                    maxLength={VIDEO_LIMITS.TITLE_MAX}
+                    placeholder="Royal Prime Villa"
+                    value={text.title}
+                    onChange={(e) => setPart({ title: e.target.value }, PREVIEW_PARTS.TITLE)}
+                  />
+                  <Input
+                    label="Small line under it"
+                    maxLength={VIDEO_LIMITS.SUBTITLE_MAX}
+                    placeholder="Premium villa township"
+                    value={text.subtitle}
+                    onChange={(e) => setPart({ subtitle: e.target.value }, PREVIEW_PARTS.TITLE)}
+                  />
+                </div>
+              )}
+              {emptyTitleCard && (
+                <p className="text-xs text-muted">
+                  Add a title, a small line or your logo, or the video starts with the first photo.
+                </p>
+              )}
+            </div>
+            <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={endCard}
                   onChange={(e) => {
                     changed();
                     setEndCard(e.target.checked);
+                    setLook(e.target.checked ? PREVIEW_PARTS.END : PREVIEW_PARTS.PHOTOS);
                   }}
                   className="h-4 w-4 rounded border-slate-300 text-brand-600"
                 />
-                End with a closing card (3 seconds)
+                End with a closing card ({END_CARD_SECONDS} seconds)
               </label>
+              {endCard && (
+                <Input
+                  label="WhatsApp number"
+                  maxLength={VIDEO_LIMITS.WHATSAPP_MAX}
+                  placeholder="+91 98290 12345"
+                  hint="The closing card shows your logo, headline, call to action, phone, WhatsApp number and address. The same number as the phone shows once, as “Call or WhatsApp”."
+                  value={text.whatsapp}
+                  onChange={(e) => setPart({ whatsapp: e.target.value }, PREVIEW_PARTS.END)}
+                />
+              )}
+            </div>
+            {cardShown && (
+              <Input
+                label="RERA number (small, on the cards)"
+                maxLength={VIDEO_LIMITS.RERA_MAX}
+                placeholder="RAJ/P/2024/1234"
+                value={text.rera}
+                onChange={(e) =>
+                  setPart(
+                    { rera: e.target.value },
+                    endCard ? PREVIEW_PARTS.END : PREVIEW_PARTS.TITLE,
+                  )
+                }
+              />
+            )}
+            <div className="space-y-2 text-sm text-slate-700 dark:text-slate-200">
               {kit.logo && (
                 <label className="flex items-center gap-2">
                   <input
@@ -615,7 +748,13 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
                   const seconds = e.currentTarget.duration;
                   if (Number.isFinite(seconds)) {
                     setResult((current) =>
-                      current ? { ...current, seconds: Math.round(seconds) } : current,
+                      current
+                        ? {
+                            ...current,
+                            seconds: Math.round(seconds),
+                            short: seconds < current.planned - SHORT_BY_SECONDS,
+                          }
+                        : current,
                     );
                   }
                 }}
@@ -642,6 +781,18 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
             <p className="text-center text-xs text-muted" role="status">
               Getting the music ready…
             </p>
+          )}
+          {scene && !result && !recording && !playing && lookOptions.length > 1 && (
+            <div className="flex justify-center">
+              <SegmentedControl
+                label="Show in the preview"
+                model="radio"
+                size="sm"
+                options={lookOptions}
+                value={lookOptions.some(([value]) => value === look) ? look : PREVIEW_PARTS.PHOTOS}
+                onChange={setLook}
+              />
+            </div>
           )}
           {scene && !result && !recording && (
             <div className="flex justify-center">
