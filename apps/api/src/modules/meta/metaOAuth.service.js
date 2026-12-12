@@ -306,6 +306,9 @@ export function metaIntegrationStatus(cfg = currentConfig()) {
     facebook: {
       configured: Boolean(fb),
       ready: Boolean(fb) && !blocked('facebook'),
+      // Public (every Facebook Login dialog shows it): the website opens Facebook's own Share
+      // dialog with it. The app secret is never sent.
+      appId: fb?.appId ?? null,
       missing: missing.facebook,
       scopes: fb?.loginConfigId ? null : (fb?.scopes ?? null),
       usesLoginConfiguration: Boolean(fb?.loginConfigId),

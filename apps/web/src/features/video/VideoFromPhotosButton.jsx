@@ -92,7 +92,22 @@ function startingText(workspace, caption) {
   };
 }
 
-function VideoDialog({ photos, media, caption, onDone, onClose }) {
+/**
+ * The video editor. "Make an AI video" opens it too, with its AI pictures (`inPost` false: they
+ * are not in the post, so there is nothing to replace) and the AI's labels and text filled in.
+ */
+export function VideoDialog({
+  photos,
+  media,
+  caption,
+  onDone,
+  onClose,
+  initialLabels,
+  initialText,
+  inPost = true,
+  title = 'Video from your photos',
+  description = 'Your photos become a short video with a slow zoom, music, your headline and your contact details. It is made here in your browser.',
+}) {
   const { workspace } = useWorkspace();
   const kit = useMemo(() => workspace.brandKit ?? {}, [workspace.brandKit]);
   const mimeType = useMemo(() => pickVideoType(), []);
@@ -112,12 +127,15 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
   const [included, setIncluded] = useState(() =>
     photos.slice(0, VIDEO_LIMITS.PHOTOS_MAX).map((p) => p.id),
   );
-  const [labels, setLabels] = useState({});
+  const [labels, setLabels] = useState(() => ({ ...initialLabels }));
   const [shape, setShape] = useState(VIDEO_SHAPES[0].id);
   const [seconds, setSeconds] = useState(DEFAULT_SECONDS);
   const [endCard, setEndCard] = useState(true);
   const [withLogo, setWithLogo] = useState(Boolean(kit.logo));
-  const [text, setText] = useState(() => startingText(workspace, caption));
+  const [text, setText] = useState(() => ({
+    ...startingText(workspace, caption),
+    ...Object.fromEntries(Object.entries(initialText ?? {}).filter(([, value]) => value)),
+  }));
   // On from the start when there is a logo or a project name to open with.
   const [titleCard, setTitleCard] = useState(() =>
     Boolean(kit.logo || workspace.propertyPoster?.projectName),
@@ -368,7 +386,7 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
 
   const add = () => {
     const file = new File([result.blob], videoFileName(), { type: 'video/mp4' });
-    onDone(file, replace ? chosen.map((p) => p.id) : []);
+    onDone(file, inPost && replace ? chosen.map((p) => p.id) : []);
   };
 
   const footer = recording ? (
@@ -402,8 +420,8 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
       onClose={recording ? undefined : onClose}
       dismissible={!recording}
       size="xl"
-      title="Video from your photos"
-      description="Your photos become a short video with a slow zoom, music, your headline and your contact details. It is made here in your browser."
+      title={title}
+      description={description}
       footer={footer}
     >
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
@@ -717,18 +735,22 @@ function VideoDialog({ photos, media, caption, onDone, onClose }) {
                   Show my logo
                 </label>
               )}
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={replace}
-                  onChange={(e) => setReplace(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-brand-600"
-                />
-                Replace these photos with the video in this post
-              </label>
-              <p className="pl-6 text-xs text-muted">
-                Facebook cannot post photos and a video together.
-              </p>
+              {inPost && (
+                <>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={replace}
+                      onChange={(e) => setReplace(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-brand-600"
+                    />
+                    Replace these photos with the video in this post
+                  </label>
+                  <p className="pl-6 text-xs text-muted">
+                    Facebook cannot post photos and a video together.
+                  </p>
+                </>
+              )}
             </div>
           </fieldset>
         </div>

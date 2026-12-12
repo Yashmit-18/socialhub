@@ -198,6 +198,32 @@ describe('Share run', () => {
     expect(toast.error).not.toHaveBeenCalled();
   }, 30_000);
 
+  it('opens Facebook’s Share dialog for the Page post, copies the words, then offers Shared', async () => {
+    setup({
+      'GET /integrations/meta': () =>
+        jsonResponse(200, { facebook: { configured: true, appId: '2416406022494868' } }),
+    });
+    const ue = userEvent.setup();
+    renderApp('/w/acme/groups');
+    await ue.click(await screen.findByRole('button', { name: /Start share run/ }));
+    const run = await screen.findByRole('dialog', { name: 'Share run' });
+    expect(await within(run).findByText('Group 1 of 3')).toBeInTheDocument();
+    expect(within(run).queryByRole('button', { name: /Shared, next/ })).not.toBeInTheDocument();
+
+    const dialogUrl =
+      'https://www.facebook.com/dialog/share?app_id=2416406022494868&display=page&href=https%3A%2F%2Fwww.facebook.com%2Facme%2Fposts%2F1';
+    await waitFor(async () => {
+      await ue.click(within(run).getByRole('button', { name: /Share on Facebook/ }));
+      expect(window.open).toHaveBeenLastCalledWith(dialogUrl, '_blank', 'noopener,noreferrer');
+    });
+    // Only the words: Facebook's window already shows the post itself.
+    expect(await navigator.clipboard.readText()).toBe('Our autumn menu is here');
+    expect(toast.success).toHaveBeenCalledWith(
+      'Text copied. In Facebook, choose “Share to a group”, pick London Bakers, paste the text and post.',
+    );
+    expect(within(run).getByRole('button', { name: /Shared, next/ })).toBeInTheDocument();
+  }, 30_000);
+
   it('opens every group at once and marks the ticked ones shared in one go', async () => {
     const routes = Object.fromEntries(
       [0, 1, 2].map((i) => [

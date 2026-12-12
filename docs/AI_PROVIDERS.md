@@ -87,6 +87,23 @@ Two features that write text. Each runs only when a member presses its button.
 default model, tried in this order: Gemini, Anthropic, OpenAI. Without one, the answer is
 `409 NO_PROVIDER_READY`.
 
+**Gemini thinking (added 2026-12-12):** Gemini 3 models (ids starting `gemini-3`) are sent
+`generationConfig.thinkingConfig.thinkingLevel: "low"`. Without it they thought at their own
+default level, and real caption calls took 10 to 60 s (about 1,500 thought tokens), so the 60 s
+limit cut most of them off. With `low` the same caption took about 2 s with no thought tokens
+(gemini-3.5-flash, answered by gemini-3.6-flash, and gemini-3.6-flash itself; gemini-3.5-flash-lite
+took about 1.5 s on its default). Older models are not sent the field, and if a model refuses it
+(HTTP 400 naming thinking), the call is made once more without it.
+
+**Busy Gemini models (added 2026-12-12):** when a Gemini 3 model answers HTTP 503 (overloaded,
+"high demand"), the same request goes at once to the other free Gemini 3 models, in this order:
+gemini-3.6-flash, gemini-3.1-flash-lite, gemini-3.5-flash-lite (`GEMINI_FALLBACK_MODELS` in
+`gemini.js`). The first answer is used, and the usage record names the model that really
+answered. If every one is busy, the chosen model's own overload is reported and the usual retries
+apply. Older or custom models are never swapped. On 2026-12-12 gemini-3.5-flash-lite was busy for
+a while with the same key that got gemini-3.1-flash-lite answers in about 2 s, so the Royal Prime
+workspace was switched to gemini-3.1-flash-lite.
+
 **What is sent:** only the text named below. The answer is never published or shared
 automatically. The person reads it and decides what to use. Each call is recorded like a
 connection test, with numbers only, never the text. The source is `CAPTION_ASSIST` or
@@ -232,7 +249,8 @@ light, colours and mood, angle and framing, and style. Free with a Gemini free-t
 - **Not used:** when `enhance: false` is sent, when no writer is ready, when the writer fails,
   or when it answers with fewer than 30 characters. The image is then made from the person's
   own words and `enhancedDescription` is `null`. The image is never refused because of this
-  step.
+  step. Since 2026-12-12 the step gets at most 25 s (or the AI deadline, if shorter), so a slow
+  writer no longer holds the picture back for the full minute.
 - **Order:** the step runs after every check that could refuse the image (daily limit, storage,
   shape, Gemini key), so no AI call is spent on a refused image.
 - **Plan my week** sends `enhance: false`: its picture descriptions are already detailed.

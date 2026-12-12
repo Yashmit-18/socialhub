@@ -252,9 +252,12 @@ describe('Meta configuration checks', () => {
     expect(metaIntegrationStatus(cfg).facebook).toMatchObject({
       configured: true,
       ready: true,
+      appId: '123',
       usesLoginConfiguration: true,
       scopes: null,
     });
+    // The app id is public (the Share dialog needs it); the secret never leaves the server.
+    expect(JSON.stringify(metaIntegrationStatus(cfg))).not.toContain('s'.repeat(32));
   });
 
   it('flags a callback host the binding cookie cannot reach as a blocking error', () => {

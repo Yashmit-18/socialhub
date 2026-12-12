@@ -55,7 +55,8 @@
  * | UNKNOWN         | everything else                                                         |
  *
  * Not sent, because some model rejects or ignores each of them: temperature, topP, topK,
- * candidateCount, thinkingConfig, safetySettings, cachedContent.
+ * candidateCount, safetySettings, cachedContent. thinkingConfig is sent to Gemini 3 models
+ * only (see LOW_THINKING below).
  */
 import { AI_ERROR_KINDS, AI_FINISH_REASONS, AI_LIMITS, AI_PROVIDERS } from '@socialhub/shared';
 import { AiProviderError } from './aiError.js';
@@ -222,6 +223,38 @@ const structuredOutput = (schema) => ({
 });
 
 /**
+ * Gemini 3 models think at a medium or high level unless told otherwise. On 2026-12-12 that
+ * made one caption take 10 to 60 s (about 1,500 thought tokens) and SocialHub's 60 s limit cut
+ * most of them off, while `thinkingConfig.thinkingLevel: 'low'` answered the same caption in
+ * about 2 s with no thought tokens (real generateContent calls to gemini-3.5-flash, which
+ * Google answered with gemini-3.6-flash, and to gemini-3.6-flash). Every Gemini 3 model in
+ * Google's thinking table accepts 'low' (aistudio.google.com/docs/thinking, read 2026-12-12);
+ * older models are not sent it. Should a model still refuse the field, the call is made once
+ * more without it.
+ */
+const LOW_THINKING_MODEL = /^gemini-3(?:[.-]|$)/;
+const LOW_THINKING = Object.freeze({ thinkingLevel: 'low' });
+
+/**
+ * Free models asked, in this order, when the chosen model is overloaded (HTTP 503). On
+ * 2026-12-12 gemini-3.5-flash-lite (and its "-latest" alias) answered 503 "high demand" for
+ * a while, while gemini-3.6-flash with low thinking (about 2.7 s) and gemini-3.1-flash-lite
+ * (about 2.2 s) answered at once, all with the same free key. Only a Gemini 3 model is swapped
+ * this way. The model that really answered is what the call reports (`modelVersion`), so the
+ * usage record shows it.
+ */
+export const GEMINI_FALLBACK_MODELS = Object.freeze([
+  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
+]);
+
+/** Google refused the request because of the thinking setting (HTTP 400 naming it). */
+const thinkingRefused = (res) =>
+  res.status === 400 &&
+  /thinking/i.test(typeof res.body?.error?.message === 'string' ? res.body.error.message : '');
+
+/**
  * Image creation goes through Google's Interactions API (ai.google.dev, image-generation and
  * api-reference/interactions-api, read 2026-12-04): POST /v1beta/interactions with the image
  * model, the text input and an image response format. The answer carries the image as base64
@@ -302,22 +335,42 @@ export const geminiAdapter = Object.freeze({
         secrets: [apiKey],
       });
     }
-    const json = {
-      ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        maxOutputTokens: aiOutputCap(PROVIDER, maxOutputTokens),
-        ...(jsonSchema ? structuredOutput(jsonSchema) : {}),
-      },
+    const generationConfig = {
+      maxOutputTokens: aiOutputCap(PROVIDER, maxOutputTokens),
+      ...(jsonSchema ? structuredOutput(jsonSchema) : {}),
     };
-    const res = await aiHttp({
-      provider: PROVIDER,
-      method: 'POST',
-      path: `${MODELS_PATH}/${id}:${GENERATE_METHOD}`,
-      headers,
-      json,
-      signal,
-    });
+    const send = (modelId, config) =>
+      aiHttp({
+        provider: PROVIDER,
+        method: 'POST',
+        path: `${MODELS_PATH}/${modelId}:${GENERATE_METHOD}`,
+        headers,
+        json: {
+          ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: config,
+        },
+        signal,
+      });
+    const ask = async (modelId) => {
+      const lowThinking = LOW_THINKING_MODEL.test(modelId);
+      const answer = await send(
+        modelId,
+        lowThinking ? { ...generationConfig, thinkingConfig: LOW_THINKING } : generationConfig,
+      );
+      return !answer.ok && lowThinking && thinkingRefused(answer)
+        ? send(modelId, generationConfig)
+        : answer;
+    };
+    let res = await ask(id);
+    // A Gemini 3 model that is overloaded: the other free Gemini 3 models, at once. An older or
+    // custom model is not swapped for another; the usual retries handle it.
+    for (const other of LOW_THINKING_MODEL.test(id) ? GEMINI_FALLBACK_MODELS : []) {
+      if (res.ok || res.status !== 503) break;
+      if (other === id) continue;
+      const answer = await ask(other);
+      if (answer.ok) res = answer;
+    }
     if (!res.ok) throw failure(res, { apiKey, model, generating: true });
     return resultFrom(res, { apiKey, model, jsonSchema });
   },

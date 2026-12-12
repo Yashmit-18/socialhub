@@ -36,6 +36,8 @@ import { useSharingTasks, useUpdateTask, useWriteGroupVersion } from './api.js';
 import { useAiStatus } from '../ai/useAi.js';
 import { readyProvider } from '../ai/labels.js';
 import { taskText } from './helpers.js';
+import { FacebookShareButton } from './FacebookShareButton.jsx';
+import { shareTarget } from './facebookShare.js';
 
 const ShareRun = lazy(() => import('./ShareRun.jsx').then((m) => ({ default: m.ShareRun })));
 
@@ -354,6 +356,12 @@ function TaskCard({ task, me, canComplete, canManage }) {
                 · its link is included when you copy the text
               </p>
             )}
+            {shareTarget(task) && (
+              <p className="mt-1.5 text-xs text-muted">
+                Or press <span className="font-medium">Share on Facebook</span>: in Facebook’s
+                window choose “Share to a group”, pick {group?.name ?? 'the group'} and post.
+              </p>
+            )}
           </div>
         )}
 
@@ -372,6 +380,7 @@ function TaskCard({ task, me, canComplete, canManage }) {
                 View post
               </ExternalAnchor>
             )}
+            {task.status === OPEN && <FacebookShareButton task={task} className={PHONE_PAIR} />}
             {task.status === OPEN && (
               <Button
                 variant="secondary"

@@ -8,7 +8,7 @@ import {
   sanitizeAiText,
 } from '../src/integrations/ai/aiError.js';
 import { anthropicAdapter } from '../src/integrations/ai/anthropic.js';
-import { geminiAdapter } from '../src/integrations/ai/gemini.js';
+import { GEMINI_FALLBACK_MODELS, geminiAdapter } from '../src/integrations/ai/gemini.js';
 import { AI_HOSTS, setAiTransportForTests } from '../src/integrations/ai/http.js';
 import { setAiSettingsForTests } from '../src/integrations/ai/settings.js';
 import * as registry from '../src/integrations/ai/index.js';
@@ -1901,6 +1901,147 @@ describe('provider-specific behaviour', () => {
     });
     expect(await geminiAdapter.listModels({ apiKey: AI_TEST_KEYS.GEMINI })).toHaveLength(10);
     expect(pages).toBe(10);
+  });
+
+  it('Gemini 3 models are asked to think at the low level; older models are not', async () => {
+    const thinkingOf = async (model) => {
+      fake.onGenerate('GEMINI', { text: 'OK' });
+      await geminiAdapter.generate({
+        apiKey: AI_TEST_KEYS.GEMINI,
+        model,
+        prompt: PROMPT,
+        maxOutputTokens: 64,
+      });
+      return fake.generateCalls('GEMINI').at(-1).json.generationConfig.thinkingConfig;
+    };
+    for (const model of ['gemini-3.6-flash', 'models/gemini-3.5-flash', 'gemini-3.1-pro-preview']) {
+      expect(await thinkingOf(model)).toEqual({ thinkingLevel: 'low' });
+    }
+    for (const model of ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-30-test', MODEL]) {
+      expect(await thinkingOf(model)).toBeUndefined();
+    }
+  });
+
+  it('Gemini asks the other free models at once when the chosen one is overloaded', async () => {
+    const busy = 'gemini-3.5-flash-lite';
+    fake.onGenerate('GEMINI', (call) =>
+      call.path.includes(`/${busy}:`) || call.path.includes('/gemini-3.6-flash:')
+        ? {
+            status: 503,
+            json: geminiBody(
+              503,
+              'UNAVAILABLE',
+              'This model is currently experiencing high demand.',
+            ),
+          }
+        : { text: 'From the next free model' },
+    );
+    const result = await geminiAdapter.generate({
+      apiKey: AI_TEST_KEYS.GEMINI,
+      model: busy,
+      prompt: PROMPT,
+      maxOutputTokens: 64,
+    });
+    expect(result.text).toBe('From the next free model');
+    expect(result.model).toBe('gemini-3.1-flash-lite');
+    const calls = fake.generateCalls('GEMINI');
+    expect(calls.map((call) => call.path.split('/').at(-1))).toEqual([
+      `${busy}:generateContent`,
+      'gemini-3.6-flash:generateContent',
+      'gemini-3.1-flash-lite:generateContent',
+    ]);
+    // Every Gemini 3 model is still asked to think at the low level.
+    for (const call of calls) {
+      expect(call.json.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    }
+    expect(GEMINI_FALLBACK_MODELS).not.toContain(MODEL);
+
+    // When every model is overloaded, the chosen model's own overload is reported.
+    fake.failWith('GEMINI', K.OVERLOADED);
+    const before = fake.generateCalls('GEMINI').length;
+    const error = await caught(
+      geminiAdapter.generate({
+        apiKey: AI_TEST_KEYS.GEMINI,
+        model: 'gemini-3.6-flash',
+        prompt: PROMPT,
+        maxOutputTokens: 64,
+      }),
+    );
+    expect(error).toMatchObject({ kind: K.OVERLOADED });
+    const tried = fake
+      .generateCalls('GEMINI')
+      .slice(before)
+      .map((call) => call.path.split('/').at(-1).split(':')[0]);
+    expect(tried).toEqual(['gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']);
+  });
+
+  it('Gemini does not try other models for a failure that is not an overload', async () => {
+    fake.failWith('GEMINI', K.RATE_LIMITED, { times: 1 });
+    const error = await caught(
+      geminiAdapter.generate({
+        apiKey: AI_TEST_KEYS.GEMINI,
+        model: 'gemini-3.5-flash-lite',
+        prompt: PROMPT,
+        maxOutputTokens: 64,
+      }),
+    );
+    expect(error).toMatchObject({ kind: K.RATE_LIMITED });
+    expect(fake.generateCalls('GEMINI')).toHaveLength(1);
+
+    // Nor for an overloaded model that is not a Gemini 3 model.
+    fake.failWith('GEMINI', K.OVERLOADED);
+    const busy = await caught(
+      geminiAdapter.generate({
+        apiKey: AI_TEST_KEYS.GEMINI,
+        model: 'gemini-2.0-flash',
+        prompt: PROMPT,
+        maxOutputTokens: 64,
+      }),
+    );
+    expect(busy).toMatchObject({ kind: K.OVERLOADED });
+    expect(fake.generateCalls('GEMINI')).toHaveLength(2);
+  });
+
+  it('Gemini asks once more without the thinking setting when the model refuses it', async () => {
+    fake.onGenerate('GEMINI', (call) =>
+      call.json.generationConfig.thinkingConfig
+        ? {
+            status: 400,
+            json: geminiBody(
+              400,
+              'INVALID_ARGUMENT',
+              'Thinking level is not supported for this model.',
+            ),
+          }
+        : { text: 'Without thinking' },
+    );
+    const result = await geminiAdapter.generate({
+      apiKey: AI_TEST_KEYS.GEMINI,
+      model: 'gemini-3-test',
+      prompt: PROMPT,
+      maxOutputTokens: 64,
+    });
+    expect(result.text).toBe('Without thinking');
+    const [first, second] = fake.generateCalls('GEMINI').map((call) => call.json.generationConfig);
+    expect(first.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    expect(second).toEqual({ maxOutputTokens: 64 });
+
+    // Any other bad request is reported at once, without a second call.
+    const before = fake.generateCalls('GEMINI').length;
+    fake.onGenerate('GEMINI', {
+      status: 400,
+      json: geminiBody(400, 'INVALID_ARGUMENT', 'Request contains an invalid argument.'),
+    });
+    const error = await caught(
+      geminiAdapter.generate({
+        apiKey: AI_TEST_KEYS.GEMINI,
+        model: 'gemini-3-test',
+        prompt: PROMPT,
+        maxOutputTokens: 64,
+      }),
+    );
+    expect(error).toMatchObject({ kind: K.INVALID_REQUEST });
+    expect(fake.generateCalls('GEMINI').length - before).toBe(1);
   });
 
   it('Gemini tells an invalid key, used-up credit and a blocked answer from a bad request', async () => {

@@ -107,6 +107,7 @@ export const AI_EXECUTION_SOURCES = Object.freeze({
   BRAND_STYLE: 'BRAND_STYLE',
   /** "Make a video with Google Flow": a video prompt the person pastes into Google Flow. */
   VIDEO_PROMPT: 'VIDEO_PROMPT',
+  VIDEO_SCENES: 'VIDEO_SCENES',
   STUDIO: 'STUDIO',
   WORKFLOW: 'WORKFLOW',
 });
@@ -509,6 +510,84 @@ export function composeVideoPrompt({ scene, shape = '9:16', sound = 'ambient', s
     .filter(Boolean)
     .join(' ');
   return [...text].slice(0, AI_VIDEO_PROMPT_LIMITS.PROMPT_MAX).join('');
+}
+
+/**
+ * "Make an AI video" (added 2026-12-12): the AI plans the scenes of a short video, each scene
+ * gets a free AI picture, and the browser animates the pictures into an MP4 (camera moves,
+ * text, logo, music). No paid video model is used.
+ */
+export const AI_VIDEO_SCENE_LIMITS = Object.freeze({
+  SCENES_MIN: 3,
+  SCENES_MAX: 6,
+  SCENES_DEFAULT: 4,
+  PICTURE_MAX: 700,
+  LABEL_MAX: 30,
+  HEADLINE_MAX: 50,
+  CTA_MAX: 32,
+});
+
+/** POST /ai/assist/video-scenes: the idea → the scenes (picture descriptions and labels). */
+export const aiVideoScenesSchema = z.strictObject({
+  idea: z
+    .string()
+    .trim()
+    .min(3, { error: 'Say what the video should show' })
+    .max(AI_VIDEO_PROMPT_LIMITS.IDEA_MAX, {
+      error: `Use at most ${AI_VIDEO_PROMPT_LIMITS.IDEA_MAX} characters`,
+    }),
+  caption: z.string().trim().max(L.ASSIST_TEXT_MAX).optional(),
+  pageName: assistLabel,
+  scenes: z
+    .number()
+    .int()
+    .min(AI_VIDEO_SCENE_LIMITS.SCENES_MIN)
+    .max(AI_VIDEO_SCENE_LIMITS.SCENES_MAX)
+    .default(AI_VIDEO_SCENE_LIMITS.SCENES_DEFAULT),
+  useBrandStyle: z.boolean().default(true),
+});
+
+const oneLine = (value, max) => {
+  const text = String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if ([...text].length <= max) return text;
+  const words = [];
+  for (const word of text.split(' ')) {
+    if ([...[...words, word].join(' ')].length > max) break;
+    words.push(word);
+  }
+  return words.length ? words.join(' ') : [...text].slice(0, max).join('');
+};
+
+/**
+ * The scenes an AI answered, cleaned: at most `count` scenes with a usable picture description
+ * (labels without emojis, hashtags or line breaks, cut at a word), plus the headline and the
+ * call to action. Scenes without a picture are dropped; null when none is left.
+ */
+export function cleanVideoScenes(raw, count = AI_VIDEO_SCENE_LIMITS.SCENES_DEFAULT) {
+  const L2 = AI_VIDEO_SCENE_LIMITS;
+  const plain = (value, max) =>
+    oneLine(
+      String(value ?? '')
+        .replace(/#\S+/g, ' ')
+        .replace(/\p{Extended_Pictographic}/gu, ' ')
+        .replace(/^["“'‘]+|["”'’]+$/g, ''),
+      max,
+    );
+  const scenes = (Array.isArray(raw?.scenes) ? raw.scenes : [])
+    .map((scene) => ({
+      picture: oneLine(scene?.picture, L2.PICTURE_MAX),
+      label: plain(scene?.label, L2.LABEL_MAX),
+    }))
+    .filter((scene) => [...scene.picture].length >= 10)
+    .slice(0, Math.min(Math.max(count, 1), L2.SCENES_MAX));
+  if (!scenes.length) return null;
+  return {
+    headline: plain(raw?.headline, L2.HEADLINE_MAX),
+    cta: plain(raw?.cta, L2.CTA_MAX),
+    scenes,
+  };
 }
 
 /** Where a customer's review came from (shown on the quote picture). */

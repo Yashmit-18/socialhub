@@ -8,6 +8,7 @@ import {
   aiWeekPlanSchema,
   aiTranslateSchema,
   aiVideoPromptSchema,
+  aiVideoScenesSchema,
   aiReviewPostSchema,
   aiBrandStyleSchema,
   aiExecutionQuerySchema,
@@ -106,6 +107,17 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
     validate({ body: aiVideoPromptSchema }),
     async (req, res) => {
       res.json(await assist.writeVideoPrompt(req.workspace, req.user, req.valid.body));
+    },
+  );
+
+  // "Make an AI video": the scenes; the browser makes a free AI picture of each and the MP4.
+  scoped.post(
+    '/ai/assist/video-scenes',
+    use,
+    requirePermission(PERMISSIONS.CONTENT_CREATE),
+    validate({ body: aiVideoScenesSchema }),
+    async (req, res) => {
+      res.json(await assist.writeVideoScenes(req.workspace, req.user, req.valid.body));
     },
   );
 

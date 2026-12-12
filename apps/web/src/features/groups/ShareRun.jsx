@@ -36,6 +36,7 @@ import {
   taskMessage,
 } from './shareRun.js';
 import { OpenAllGroups } from './OpenAllGroups.jsx';
+import { FacebookShareButton } from './FacebookShareButton.jsx';
 import { ExternalAnchor } from './TasksPage.jsx';
 
 const { OPEN, DONE, SKIPPED } = SHARING_TASK_STATUS;
@@ -498,6 +499,10 @@ export function ShareRun({ me, canManage, onClose }) {
               <SkipForward className="h-3.5 w-3.5" aria-hidden="true" /> Skip
               <Kbd>K</Kbd>
             </Button>
+            <FacebookShareButton
+              task={current}
+              onOpened={() => setOpened((prev) => ({ ...prev, [current.id]: true }))}
+            />
             {opened[current.id] ? (
               <>
                 <Button variant="secondary" size="sm" onClick={copyAndOpen}>
