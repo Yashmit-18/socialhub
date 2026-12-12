@@ -794,7 +794,15 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
                   onChange={setMakeImages}
                   disabled={write.isPending}
                   title="Create a picture for each post"
-                  hint={images.free ? 'Free, square pictures.' : 'Billed by Google per picture.'}
+                  hint={
+                    images.free
+                      ? 'Free, square pictures.'
+                      : images.provider === 'OPENAI'
+                        ? `ChatGPT pictures, billed by OpenAI per picture${
+                            images.designs ? ', in the look of your picture designs' : ''
+                          }.`
+                        : 'Billed by Google per picture.'
+                  }
                 />
               )}
               {imagesReady && makeImages && hasBrandStyle && (
@@ -865,9 +873,13 @@ export function PlanWeekDialog({ simulatedMode, onClose }) {
             time of each post{hasThemes ? ' with its theme' : ''}
             {avoidRecent ? ' and the first lines of your last 10 posts' : ''}.
             {imagesReady && makeImages
-              ? ` Each picture description goes to ${
-                  images.provider === 'CLOUDFLARE' ? 'Cloudflare' : 'Google'
-                }.`
+              ? images.provider === 'OPENAI'
+                ? ` Each picture description${
+                    images.designs ? ' and your picture designs go' : ' goes'
+                  } to OpenAI.`
+                : ` Each picture description goes to ${
+                    images.provider === 'CLOUDFLARE' ? 'Cloudflare' : 'Google'
+                  }.`
               : ''}{' '}
             Nothing is posted until you confirm.
           </p>

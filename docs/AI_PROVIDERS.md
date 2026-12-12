@@ -435,6 +435,78 @@ draws them, because image models often misspell the words they write themselves.
   decides where the picture keeps room for the text.
 - **Headline limit:** 50 characters (raised from 40 for two-line luxury headlines).
 
+### ChatGPT pictures and picture designs (added 2026-12-12)
+
+A workspace can have its AI pictures made by **OpenAI's GPT Image** with its own OpenAI key,
+instead of the server's own service (free Cloudflare FLUX, or Gemini). It can also give up to
+four **picture designs**: pictures from the media library whose look every new picture follows.
+Both are set on the Brand kit page, in the **Picture designs** card.
+
+**Settings (`Workspace.pictureDesigns`):** `maker` (`SERVER` or `OPENAI`, default `SERVER`),
+`quality` (`low`, `medium` or `high`, default `medium`), `designs` (up to 4 media ids, in order)
+and `note` ("what to copy from your designs", up to 300 characters). They are kept apart from
+`brandKit`, which the workspace form saves as a whole.
+
+| Method | Path                  | Permission         | Notes                                                                                        |
+| ------ | --------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
+| GET    | `/ai/picture-designs` | `ai:use`           | `{ pictureDesigns: { maker, quality, note, designs: [media], openaiReady, serverService } }` |
+| PUT    | `/ai/picture-designs` | `workspace:update` | `{ maker, quality, designs: [mediaId], note }` → the same answer                             |
+
+- **Choosing ChatGPT pictures** needs an OpenAI key that is saved and switched on (otherwise
+  `409` with `reason: NO_IMAGE_PROVIDER`). If the key is later switched off or removed, creating
+  a picture answers the same `409` with a message that says so.
+- **Design pictures** must be JPEG or PNG pictures of this workspace's library, ready and at most
+  10 MB. On saving, they are marked as kept, so the media clean-up never removes them. They cannot
+  be deleted while they are designs (`409`), and the clean-up skips them even when someone stops
+  keeping them. The website makes uploaded designs smaller first (at most 1536 px, JPEG).
+- A save is recorded as a workspace change (`workspace.updated`, `pictureDesigns` before and
+  after, media ids only).
+
+**Creating a picture** (`POST /ai/assist/image`, unchanged otherwise):
+
+- With `maker: OPENAI`, the picture is made with the workspace's OpenAI key and the server's
+  `AI_OPENAI_IMAGE_MODEL` (default `gpt-image-2.6-sunburst`; `gpt-image-2.6-flare` is OpenAI's
+  faster model at the same token prices). Every shape is offered.
+- `followDesigns` (default `true`) sends the design pictures along. They go to OpenAI's edit
+  endpoint as reference pictures, with fixed instructions: make a new picture in the same design
+  style, and copy no words, numbers, phone numbers, prices, addresses or logos from them. The note
+  is added in the owner's words. Without designs (or with `followDesigns: false`) the plain
+  generation endpoint is used.
+- When the AI writer writes the description out first, it is told that the style comes from the
+  design pictures, so it describes the subject and the scene only. The writer never sees the
+  pictures.
+- The answer adds `designsUsed` (how many designs went along). `GET /ai/status` → `images` says
+  `provider: OPENAI`, `free: false`, all four shapes, `designs` and `quality`.
+
+**The OpenAI request** (`integrations/ai/openai.js`, read in OpenAI's image guide, references,
+models, deprecations and pricing pages on 2026-12-12): JSON to `/v1/images/generations` or
+`/v1/images/edits` (`images: [{ image_url: <data URL> }]`) with `model`, `prompt`, `n: 1`,
+`size`, `quality`, `output_format: jpeg` and `output_compression: 90`. The exact size is asked
+first (1024x1024, 1024x1280, 1536x864, 864x1536); if the model refuses the size, the standard size
+(1024x1536 or 1536x1024) is asked once more. `response_format` and `input_fidelity` are not sent:
+OpenAI refuses or ignores them for these models. The picture comes back as `data[0].b64_json`.
+`moderation_blocked` is read as `CONTENT_BLOCKED`.
+
+**Time, cost and limits:**
+
+- One picture may take `AI_IMAGE_TIMEOUT_MS` (default 180 s, retries included). Pictures that
+  follow designs often take over a minute.
+- OpenAI bills the key's owner. The cost estimate uses OpenAI's list prices for the
+  `gpt-image-2.6-*`, `gpt-image-2.5-*` and `gpt-image-2` models: $30 per million output tokens,
+  and all input at $8 per million (the image-input price; text input is $5), so the estimate can
+  be a little high, never low. Each design picture adds input tokens to every picture.
+- The daily limit `AI_IMAGES_PER_DAY` counts these pictures too.
+- OpenAI says an organization "may need" to complete its API Organization Verification before
+  it can use GPT Image models.
+
+**Not checked against the real API yet.** Everything above is covered by tests against the
+simulated provider and a test-only stand-in for OpenAI's API. Neither the model ids, the exact
+sizes for the 2.6 models nor a real picture have been tried with a real key.
+
+**Privacy:** the privacy policy says that, with ChatGPT pictures, the image description (with the
+caption and Page name as context) and the design pictures go to OpenAI, only when someone presses
+a button that creates a picture. The operator approved that sentence on 2026-12-12.
+
 ### Ready-made designs (added 2026-12-10, no AI)
 
 **Design a picture**, in the composer's photos section, makes a picture from a ready-made

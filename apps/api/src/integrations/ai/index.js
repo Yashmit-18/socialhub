@@ -117,13 +117,21 @@ export async function aiGenerate({
   return { result: value, attempts, simulated: adapter.simulated };
 }
 
+/** The most reference pictures one image request may carry (OpenAI takes 16). */
+const IMAGE_REFERENCES_MAX = 16;
+
+const isReference = (r) =>
+  Buffer.isBuffer(r?.bytes) && r.bytes.length > 0 && /^image\/(jpeg|png|webp)$/.test(r.mimeType);
+
 /**
- * One image in the server's AI mode (only Google Gemini creates images in SocialHub).
+ * One image in the server's AI mode (Google Gemini and OpenAI create images in SocialHub).
+ * `references` (`{ bytes, mimeType }` pictures, OpenAI only) guide the look of the new image;
+ * `quality` is OpenAI's low, medium or high.
  *
  *   → { result: { bytes, mimeType, usage, finishReason, model, requestId }, attempts, simulated }
  *
- * Throws like aiGenerate; a provider without image creation is refused before anything is
- * sent (`preflight: true`).
+ * Throws like aiGenerate; a provider without image creation, or one that cannot take reference
+ * pictures when some are given, is refused before anything is sent (`preflight: true`).
  */
 export async function aiGenerateImage({
   provider,
@@ -131,6 +139,8 @@ export async function aiGenerateImage({
   model,
   prompt,
   aspectRatio,
+  references = [],
+  quality,
   timeoutMs,
 } = {}) {
   const adapter = adapterOrThrow(provider);
@@ -142,12 +152,23 @@ export async function aiGenerateImage({
     throw refused(provider, 'the model id is missing or not valid');
   }
   if (typeof prompt !== 'string' || !prompt.trim()) throw refused(provider, 'the prompt is empty');
+  if (!Array.isArray(references) || references.length > IMAGE_REFERENCES_MAX) {
+    throw refused(provider, `at most ${IMAGE_REFERENCES_MAX} reference pictures can be sent`);
+  }
+  if (!references.every(isReference)) {
+    throw refused(provider, 'a reference picture is not a JPEG, PNG or WebP picture');
+  }
+  if (references.length > 0 && provider !== AI_PROVIDERS.OPENAI) {
+    throw refused(provider, 'only OpenAI takes reference pictures in SocialHub');
+  }
   const request = {
     provider,
     apiKey: adapter.simulated ? undefined : apiKey,
     model,
     prompt,
     aspectRatio,
+    references,
+    ...(quality ? { quality } : {}),
   };
   const { value, attempts } = await withAiRetries(
     (attempt, signal) => adapter.generateImage({ ...request, signal, attempt }),

@@ -27,6 +27,13 @@ import { PosterEditor } from './PosterEditor.jsx';
 import { canStamp, stampedFile } from './stamp.js';
 import { useAiStatus } from './useAi.js';
 
+/** Who makes the pictures, in words (GET /ai/status → images.provider). */
+const SERVICE_NAMES = {
+  CLOUDFLARE: 'Cloudflare Workers AI',
+  GEMINI: 'Google Gemini',
+  OPENAI: 'ChatGPT (OpenAI)',
+};
+
 const SHAPES = {
   '1:1': { label: 'Square', hint: 'Facebook and Instagram feed' },
   '4:5': { label: 'Portrait', hint: 'Takes the most space in the feed' },
@@ -78,7 +85,9 @@ function ShapePicker({ ratios, value, onChange, disabled }) {
 /**
  * "Create image with AI" in the composer's photos section: the person describes a picture and
  * picks its shape; the server's image service creates one image (Cloudflare Workers AI, free and
- * square only, or the workspace's Google Gemini key, billed by Google), which SocialHub keeps as
+ * square only, the workspace's Google Gemini key, billed by Google, or, when the workspace chose
+ * ChatGPT pictures on the Brand kit page, its OpenAI key, following its picture designs), which
+ * SocialHub keeps as
  * one of their files. It is shown first and only goes into the post when they choose "Add to
  * post". Nothing is created without a click.
  *
@@ -95,6 +104,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
   const [useBrand, setUseBrand] = useState(true);
   const [improve, setImprove] = useState(true);
   const [stamp, setStamp] = useState(true);
+  const [followDesigns, setFollowDesigns] = useState(true);
   const [poster, setPoster] = useState(true);
   const [posterText, setPosterText] = useState(EMPTY_POSTER);
   // The look last chosen in this workspace, and the luxury look's registration and contact line.
@@ -115,7 +125,11 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
   if (!images) return null;
   const ready = images.available;
   const ratios = images.aspectRatios?.length ? images.aspectRatios : ['1:1'];
-  const service = images.provider === 'CLOUDFLARE' ? 'Cloudflare Workers AI' : 'Google Gemini';
+  const service = SERVICE_NAMES[images.provider] ?? 'Google Gemini';
+  // ChatGPT pictures (chosen on the Brand kit page) can follow the brand's picture designs.
+  const chatGpt = images.provider === 'OPENAI';
+  const designCount = chatGpt ? (images.designs ?? 0) : 0;
+  const withDesigns = designCount > 0 && followDesigns;
   // The workspace's AI writer can write the short idea out in detail first (better pictures).
   const writer = readyProvider(status.data);
   const writerName = writer ? AI_PROVIDER_LABELS[writer.provider] : null;
@@ -145,6 +159,7 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
         enhance: improving,
         // The look decides where the picture keeps calm space for the text.
         ...(withPoster ? { poster: true, posterStyle } : {}),
+        ...(chatGpt ? { followDesigns: withDesigns } : {}),
       },
       {
         // The AI writer's text for the picture; without one, the caption's first sentence
@@ -213,7 +228,9 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
       {!ready && (
         <span className="text-xs text-muted">
           {can(PERMISSIONS.AI_PROVIDERS_MANAGE)
-            ? 'Needs a Google Gemini key in Settings › AI providers.'
+            ? chatGpt
+              ? 'ChatGPT pictures need your OpenAI key switched on in Settings › AI providers.'
+              : 'Needs a Google Gemini key in Settings › AI providers.'
             : 'An owner or admin can switch this on in Settings › AI providers.'}
         </span>
       )}
@@ -258,7 +275,9 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                   onClick={ask}
                 >
                   <Wand2 className="h-4 w-4" aria-hidden="true" />
-                  {create.isPending ? 'Creating… (up to a minute)' : 'Create image'}
+                  {create.isPending
+                    ? `Creating… (up to ${chatGpt ? 'two minutes' : 'a minute'})`
+                    : 'Create image'}
                 </Button>
               </>
             )
@@ -324,6 +343,31 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
               <p className="text-xs text-muted">
                 Tip: set a signature style and background on the Brand kit page, so all your images
                 look alike.
+              </p>
+            )}
+            {designCount > 0 && (
+              <label className="flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50/60 p-3 text-sm dark:border-brand-400/20 dark:bg-brand-500/10">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-brand-600"
+                  checked={followDesigns}
+                  disabled={create.isPending}
+                  onChange={(e) => setFollowDesigns(e.target.checked)}
+                />
+                <span>
+                  <span className="font-medium text-slate-900 dark:text-white">
+                    Follow my picture designs ({designCount})
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    ChatGPT makes the picture in the look of the designs on your Brand kit page.
+                  </span>
+                </span>
+              </label>
+            )}
+            {chatGpt && designCount === 0 && (
+              <p className="text-xs text-muted">
+                Tip: add pictures you like under Picture designs on the Brand kit page, and ChatGPT
+                makes every picture in their look.
               </p>
             )}
             {onAddFiles && (
@@ -394,10 +438,13 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
               {improving && writerName !== service ? `${writerName} and ${service}` : service}: your
               description
               {state.caption.trim() ? ', your caption (as context)' : ''}
+              {withDesigns ? `, your ${designCount} picture designs` : ''}
               {pageName ? ` and the Page name (${pageName})` : ''}.{' '}
               {images.free
                 ? 'Free, square images.'
-                : 'Each image costs about ₹3 on your Google bill.'}{' '}
+                : chatGpt
+                  ? 'OpenAI bills your account for each picture.'
+                  : 'Each image costs about ₹3 on your Google bill.'}{' '}
               Facebook may label AI images as “AI info”.
             </p>
             {create.error && <FormError message={create.error.message} />}
@@ -452,6 +499,10 @@ export function AiImageButton({ state, dispatch, pageName, mediaMax, onAddFiles,
                   {result.media.width} × {result.media.height}
                   {CLOUDFLARE_MODELS[result.model]
                     ? ` · Made with ${CLOUDFLARE_MODELS[result.model]}`
+                    : ''}
+                  {result.provider === 'OPENAI' ? ' · Made with ChatGPT' : ''}
+                  {result.designsUsed > 0
+                    ? ` · Follows ${result.designsUsed} ${result.designsUsed === 1 ? 'design' : 'designs'}`
                     : ''}
                   {Number.isFinite(result.remainingToday)
                     ? ` · ${result.remainingToday} more AI images allowed today`

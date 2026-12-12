@@ -15,6 +15,7 @@ import {
   aiProviderFromSlug,
   aiProviderParamsSchema,
   aiUsageQuerySchema,
+  aiPictureDesignsSchema,
   removeAiProviderKeySchema,
   saveAiProviderKeySchema,
   testAiProviderSchema,
@@ -25,6 +26,7 @@ import { validate } from '../../middleware/validate.js';
 import { requirePermission } from '../../middleware/workspaceAccess.js';
 import * as ai from './ai.service.js';
 import * as assist from './assist.service.js';
+import * as pictureDesigns from './pictureDesigns.service.js';
 
 const taskParams = z.object({ taskId: objectIdSchema });
 
@@ -143,6 +145,30 @@ export function mountAiRoutes(scoped, { sensitiveLimiter = passThrough } = {}) {
           req.membership,
           req.user,
           req.valid.params.taskId,
+        ),
+      );
+    },
+  );
+
+  // Brand kit › Picture designs: who makes the AI pictures and the pictures they follow. Members
+  // who may use AI read it (the image dialog says what goes along); owners and admins change it.
+  scoped.get('/ai/picture-designs', use, async (req, res) => {
+    const view = await pictureDesigns.getPictureDesigns(req.workspace);
+    // What "the server's own picture service" is here: 'CLOUDFLARE' (free), 'GEMINI' or null.
+    res.json({ pictureDesigns: { ...view.pictureDesigns, serverService: assist.imageService() } });
+  });
+
+  scoped.put(
+    '/ai/picture-designs',
+    requirePermission(PERMISSIONS.WORKSPACE_UPDATE),
+    validate({ body: aiPictureDesignsSchema }),
+    async (req, res) => {
+      res.json(
+        await pictureDesigns.updatePictureDesigns(
+          req.workspace,
+          req.user,
+          req.valid.body,
+          clientContext(req),
         ),
       );
     },

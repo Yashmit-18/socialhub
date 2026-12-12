@@ -181,7 +181,7 @@ export const AI_CONFLICT_REASONS = Object.freeze({
   TASK_NOT_OPEN: 'TASK_NOT_OPEN',
   /** The workspace created as many images today as this server allows (AI_IMAGES_PER_DAY). */
   DAILY_IMAGE_LIMIT: 'DAILY_IMAGE_LIMIT',
-  /** Creating images needs a Google Gemini key (no other provider creates images here). */
+  /** Creating images needs a key that is switched on (Gemini, or OpenAI for ChatGPT pictures). */
   NO_IMAGE_PROVIDER: 'NO_IMAGE_PROVIDER',
 });
 
@@ -603,6 +603,60 @@ export const aiImageSchema = z.strictObject({
    * others at the bottom.
    */
   posterStyle: z.enum(AI_POSTER_STYLES).default('bold'),
+  /**
+   * With ChatGPT pictures (AI_PICTURE_MAKERS.OPENAI): send the workspace's picture designs
+   * (Brand kit › Picture designs) along, so the new picture follows their look. Default on;
+   * ignored by the other image services, which cannot take reference pictures.
+   */
+  followDesigns: z.boolean().default(true),
+});
+
+/**
+ * Who makes a workspace's AI pictures (Brand kit › Picture designs):
+ *  - SERVER: the server's own image service (free Cloudflare FLUX, or Google Gemini), as before;
+ *  - OPENAI: OpenAI's GPT Image with the workspace's own OpenAI key (billed by OpenAI), which
+ *    can follow the picture designs.
+ */
+export const AI_PICTURE_MAKERS = Object.freeze({ SERVER: 'SERVER', OPENAI: 'OPENAI' });
+
+/** How carefully OpenAI draws a picture: higher quality costs more and takes longer. */
+export const AI_PICTURE_QUALITIES = Object.freeze(['low', 'medium', 'high']);
+
+export const AI_PICTURE_DESIGN_LIMITS = Object.freeze({
+  /** Pictures whose design new AI pictures follow (each one is sent, and billed, every time). */
+  DESIGNS_MAX: 4,
+  /** Largest design picture: OpenAI takes up to 50 MB, but every picture is sent each time. */
+  DESIGN_MAX_BYTES: 10 * 1024 * 1024,
+  /** "What to copy from these designs", in the person's words. */
+  NOTE_MAX: 300,
+});
+
+/** The picture types OpenAI accepts as reference pictures (of those SocialHub keeps). */
+export const AI_PICTURE_DESIGN_TYPES = Object.freeze(['image/jpeg', 'image/png']);
+
+/**
+ * PUT /ai/picture-designs: who makes the workspace's AI pictures, how carefully, and the
+ * pictures (media library files) whose design they follow.
+ */
+export const aiPictureDesignsSchema = z.strictObject({
+  maker: z.enum(Object.values(AI_PICTURE_MAKERS)),
+  quality: z.enum(AI_PICTURE_QUALITIES).default('medium'),
+  designs: z
+    .array(objectIdSchema)
+    .max(AI_PICTURE_DESIGN_LIMITS.DESIGNS_MAX, {
+      error: `Use at most ${AI_PICTURE_DESIGN_LIMITS.DESIGNS_MAX} design pictures`,
+    })
+    .refine((ids) => new Set(ids).size === ids.length, {
+      error: 'Each design picture can be added once',
+    })
+    .default([]),
+  note: z
+    .string()
+    .trim()
+    .max(AI_PICTURE_DESIGN_LIMITS.NOTE_MAX, {
+      error: `Use at most ${AI_PICTURE_DESIGN_LIMITS.NOTE_MAX} characters`,
+    })
+    .default(''),
 });
 
 /** Text drawn on an AI picture ("Put text on the picture"), as the AI writes it. */

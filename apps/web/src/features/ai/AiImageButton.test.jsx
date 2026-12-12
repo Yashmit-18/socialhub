@@ -170,6 +170,66 @@ describe('Create image with AI', () => {
     ).toBeInTheDocument();
   });
 
+  it('with ChatGPT pictures: every shape, follows the picture designs unless switched off', async () => {
+    const user = userEvent.setup();
+    const { mock } = renderButton({
+      images: {
+        available: true,
+        provider: 'OPENAI',
+        free: false,
+        aspectRatios: ['1:1', '4:5', '16:9', '9:16'],
+        designs: 2,
+        quality: 'medium',
+      },
+      answer: { provider: 'OPENAI', model: 'gpt-image-2.6-sunburst', designsUsed: 2 },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create image with AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create image with AI' });
+    expect(dialog).toHaveTextContent('ChatGPT (OpenAI) creates it');
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(4);
+    const follow = within(dialog).getByRole('checkbox', {
+      name: /Follow my picture designs \(2\)/,
+    });
+    expect(follow).toBeChecked();
+    expect(dialog).toHaveTextContent('your 2 picture designs');
+    expect(dialog).toHaveTextContent('OpenAI bills your account for each picture.');
+
+    await user.type(within(dialog).getByLabelText('Describe the picture'), 'A villa garden');
+    await user.click(within(dialog).getByRole('button', { name: /Create image/ }));
+    await within(dialog).findByRole('img', { name: /Created with AI/ });
+    expect(dialog).toHaveTextContent('Made with ChatGPT · Follows 2 designs');
+    const bodies = () =>
+      mock.calls
+        .filter((c) => c.key === `POST ${BASE}/ai/assist/image`)
+        .map((c) => JSON.parse(c.init.body));
+    expect(bodies()[0].followDesigns).toBe(true);
+
+    await user.click(follow);
+    expect(dialog).not.toHaveTextContent('your 2 picture designs');
+    await user.click(within(dialog).getByRole('button', { name: /Create another/ }));
+    await waitFor(() => expect(bodies()).toHaveLength(2));
+    expect(bodies()[1].followDesigns).toBe(false);
+  });
+
+  it('says what ChatGPT pictures need when the OpenAI key is off', async () => {
+    renderButton({
+      images: {
+        available: false,
+        provider: 'OPENAI',
+        free: false,
+        aspectRatios: ['1:1'],
+        designs: 0,
+      },
+      role: 'OWNER',
+    });
+    expect(await screen.findByRole('button', { name: 'Create image with AI' })).toBeDisabled();
+    expect(
+      screen.getByText(
+        'ChatGPT pictures need your OpenAI key switched on in Settings › AI providers.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('is disabled when the post already has the most files', async () => {
     renderButton({ media: Array.from({ length: 20 }, (_, i) => ({ id: `m${i}` })) });
     expect(await screen.findByRole('button', { name: 'Create image with AI' })).toBeDisabled();

@@ -33,6 +33,18 @@ function renderCard({ role = 'OWNER', brandKit, routes = {} } = {}) {
   const mock = mockFetch({
     'PATCH /workspaces/w1': (req) =>
       jsonResponse(200, { workspace: { ...ws, brandKit: JSON.parse(req.init.body).brandKit } }),
+    // The Picture designs card (PictureDesignsCard.test.jsx checks it).
+    'GET /workspaces/w1/ai/picture-designs': () =>
+      jsonResponse(200, {
+        pictureDesigns: {
+          maker: 'SERVER',
+          quality: 'medium',
+          note: '',
+          designs: [],
+          openaiReady: true,
+          serverService: 'CLOUDFLARE',
+        },
+      }),
     ...routes,
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -33,6 +33,8 @@ import { AI_PROVIDERS } from '@socialhub/shared';
  * their dates do not overlap.
  */
 const READ_ON = '2026-11-30';
+/** OpenAI's picture models were added later, from the same pricing page. */
+const IMAGES_READ_ON = '2026-12-12';
 const ANTHROPIC_PRICING = 'https://platform.claude.com/docs/en/about-claude/pricing';
 const OPENAI_PRICING = 'https://developers.openai.com/api/docs/pricing';
 const GEMINI_PRICING = 'https://aistudio.google.com/docs/pricing';
@@ -44,14 +46,14 @@ const rates = ([input, output, cached]) => ({
   ...(cached === undefined ? {} : { cachedInputUsdPerMTok: cached }),
 });
 
-function entry(provider, sourceUrl, model, prices, { above, long, ...dates } = {}) {
+function entry(provider, sourceUrl, model, prices, { above, long, asOf = READ_ON, ...dates } = {}) {
   return Object.freeze({
     provider,
     model,
     ...rates(prices),
     ...(long ? { longPrompt: Object.freeze({ aboveInputTokens: above, ...rates(long) }) } : {}),
     ...dates,
-    asOf: READ_ON,
+    asOf,
     sourceUrl,
   });
 }
@@ -97,6 +99,14 @@ export const AI_PRICES = Object.freeze([
   openai('gpt-5.2', [1.75, 14, 0.175]),
   // gpt-5.6-sol is left out on purpose: the page prices it only until 2026-11-30 (a promotion)
   // and does not say what it costs afterwards.
+  // Picture models (ChatGPT pictures), read on 2026-12-12: image output $30 / 1M tokens. Their
+  // input is text ($5 / 1M) and, with reference pictures, images ($8 / 1M), and the usage does
+  // not always say which, so all input is priced at $8: the estimate can be high, never low.
+  openai('gpt-image-2.6-sunburst', [8, 30], { asOf: IMAGES_READ_ON }),
+  openai('gpt-image-2.6-flare', [8, 30], { asOf: IMAGES_READ_ON }),
+  openai('gpt-image-2.5-sunburst', [8, 30], { asOf: IMAGES_READ_ON }),
+  openai('gpt-image-2.5-flare', [8, 30], { asOf: IMAGES_READ_ON }),
+  openai('gpt-image-2', [8, 30], { asOf: IMAGES_READ_ON }),
 
   gemini('gemini-4-neon', [3, 15, 0.15]),
   gemini('gemini-4-hydrogen', [1.5, 7.5, 0.075]),

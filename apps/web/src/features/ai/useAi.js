@@ -23,6 +23,7 @@ export const aiKeys = {
       ? ['workspace', id, 'ai', 'models', slug]
       : ['workspace', id, 'ai', 'models', slug, keyId],
   usage: (id) => ['workspace', id, 'ai', 'usage', 'current'],
+  pictureDesigns: (id) => ['workspace', id, 'ai', 'picture-designs'],
 };
 
 const base = (workspaceId) => `/workspaces/${workspaceId}/ai`;
@@ -64,6 +65,38 @@ export function useAiModels(workspaceId, slug, { enabled = true, keyId = null } 
     staleTime: MODELS_STALE_MS,
     refetchOnWindowFocus: false,
     enabled,
+  });
+}
+
+/**
+ * Brand kit › Picture designs: `{ maker, quality, note, designs, openaiReady, serverService }`,
+ * who makes the workspace's AI pictures and the pictures (library files) ChatGPT pictures follow.
+ */
+export function usePictureDesigns(workspaceId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: aiKeys.pictureDesigns(workspaceId),
+    queryFn: () =>
+      api.get(`${base(workspaceId)}/picture-designs`).then((data) => data.pictureDesigns),
+    enabled,
+  });
+}
+
+/**
+ * `mutateAsync({ maker, quality, designs: [mediaId], note })` saves them (owners and admins).
+ * The AI status is read again afterwards, so "Create image with AI" offers the new choice.
+ */
+export function useSavePictureDesigns(workspaceId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) =>
+      api.put(`${base(workspaceId)}/picture-designs`, body).then((data) => data.pictureDesigns),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(aiKeys.pictureDesigns(workspaceId), (current) => ({
+        ...current,
+        ...saved,
+      }));
+      return queryClient.invalidateQueries({ queryKey: aiKeys.status(workspaceId) });
+    },
   });
 }
 

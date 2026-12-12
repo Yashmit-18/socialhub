@@ -57,6 +57,25 @@
  *
  * The model list cannot tell text models from embedding, image or audio models, so it is
  * returned whole.
+ *
+ * Pictures ("ChatGPT pictures", read in OpenAI's image guide, images/generate and images/edit
+ * references, models, deprecations and pricing pages on 2026-12-12):
+ *
+ * | Item               | OpenAI Image API                                                       |
+ * |--------------------|------------------------------------------------------------------------|
+ * | Without references | POST /v1/images/generations (JSON)                                     |
+ * | With references    | POST /v1/images/edits (JSON), images: [{ image_url: <data URL> }],     |
+ * |                    | at most 16; "one or more images as a reference to generate a new image"|
+ * | Fields sent        | model, prompt, n: 1, size, quality (low | medium | high),              |
+ * |                    | output_format: jpeg, output_compression                                |
+ * | Not sent           | response_format (refused for GPT image models, which always answer     |
+ * |                    | base64), input_fidelity ("omit" for gpt-image-2 and later), style      |
+ * | Sizes              | WIDTHxHEIGHT, both divisible by 16 (gpt-image-2 and later); the        |
+ * |                    | standard 1024x1024, 1536x1024 and 1024x1536 when a model refuses one   |
+ * | Answer             | data[0].b64_json; usage.input_tokens / output_tokens                   |
+ * | Errors             | the same error body and codes as text; moderation_blocked and          |
+ * |                    | content_policy_violation are read as CONTENT_BLOCKED (codes of earlier |
+ * |                    | image models, not on today's error-code page; otherwise a 400)         |
  */
 import { AI_ERROR_KINDS, AI_FINISH_REASONS, AI_PROVIDERS } from '@socialhub/shared';
 import { AiProviderError } from './aiError.js';
@@ -78,6 +97,24 @@ const F = AI_FINISH_REASONS;
 
 const RESPONSES_PATH = '/v1/responses';
 const MODELS_PATH = '/v1/models';
+const IMAGE_GENERATIONS_PATH = '/v1/images/generations';
+const IMAGE_EDITS_PATH = '/v1/images/edits';
+/** The most reference pictures one edit request takes. */
+export const OPENAI_IMAGE_REFERENCES_MAX = 16;
+/**
+ * The size asked for each shape: first the exact shape (WIDTHxHEIGHT, both divisible by 16, as
+ * GPT Image 2 and later take), then a standard size every GPT Image model takes, asked for
+ * only when the model refuses the exact one.
+ */
+const IMAGE_SIZES = Object.freeze({
+  '1:1': ['1024x1024', '1024x1024'],
+  '4:5': ['1024x1280', '1024x1536'],
+  '16:9': ['1536x864', '1536x1024'],
+  '9:16': ['864x1536', '1024x1536'],
+});
+const IMAGE_QUALITIES = Object.freeze(['low', 'medium', 'high']);
+/** JPEG at this quality keeps a picture well under the answer size limit, and looks the same. */
+const IMAGE_JPEG_QUALITY = 90;
 /** The API refuses a smaller cap, so a caller that asks for less still sends a valid request. */
 const MIN_OUTPUT_TOKENS = 16;
 /** text.format requires a name; nothing reads it. */
@@ -88,6 +125,9 @@ const KIND_BY_CODE = Object.freeze({
   bio_policy: K.CONTENT_BLOCKED,
   misalignment_policy_violation: K.CONTENT_BLOCKED,
   invalid_prompt: K.CONTENT_BLOCKED,
+  // Pictures: the request or the picture was refused by OpenAI's safety system.
+  moderation_blocked: K.CONTENT_BLOCKED,
+  content_policy_violation: K.CONTENT_BLOCKED,
   // Billing: the account has to change, and a retry cannot help although the status is 429.
   credit_balance_exhausted: K.QUOTA_EXHAUSTED,
   organization_spend_limit_exceeded: K.QUOTA_EXHAUSTED,
@@ -210,6 +250,44 @@ function resultFrom(res, { apiKey, model, jsonSchema }) {
   });
 }
 
+/** A 400 about the size: the model does not take this WIDTHxHEIGHT. */
+function sizeRefused({ status, body }) {
+  if (status !== 400) return false;
+  const error = body?.error !== null && typeof body?.error === 'object' ? body.error : {};
+  return error.param === 'size' || /\bsize\b/i.test(String(error.message ?? ''));
+}
+
+/** A reference picture as the data URL the edit request takes. */
+const dataUrlOf = ({ bytes, mimeType }) => `data:${mimeType};base64,${bytes.toString('base64')}`;
+
+function imageFrom(res, { apiKey, model }) {
+  const { headers, body } = res;
+  const requestId = providerToken(headers.get('x-request-id'), [apiKey]);
+  const first = Array.isArray(body.data) ? body.data[0] : null;
+  const b64 = typeof first?.b64_json === 'string' ? first.b64_json : '';
+  const bytes = b64 ? Buffer.from(b64, 'base64') : Buffer.alloc(0);
+  if (bytes.length === 0) {
+    throw new AiProviderError({
+      kind: K.UNKNOWN,
+      provider: PROVIDER,
+      model,
+      httpStatus: res.status,
+      detail: 'the answer had no picture',
+      requestId,
+      secrets: [apiKey],
+    });
+  }
+  return {
+    bytes,
+    // The caller checks the bytes themselves; this is only what was asked for.
+    mimeType: body.output_format === 'png' ? 'image/png' : 'image/jpeg',
+    usage: usageFrom(body.usage),
+    finishReason: F.STOP,
+    model: providerToken(body.model, [apiKey]) ?? model,
+    requestId,
+  };
+}
+
 export const openaiAdapter = Object.freeze({
   provider: PROVIDER,
   name: 'openai',
@@ -250,6 +328,40 @@ export const openaiAdapter = Object.freeze({
     });
     if (!res.ok) throw failure(res, { apiKey, model, generating: true });
     return resultFrom(res, { apiKey, model, jsonSchema });
+  },
+
+  /**
+   * One picture for `prompt` in the given shape, as JPEG. With `references` (pictures as
+   * `{ bytes, mimeType }`) it is made through the edit endpoint, which uses them as a guide for
+   * a new picture. A model that refuses the exact size is asked once more at a standard size.
+   */
+  async generateImage({ apiKey, model, prompt, aspectRatio, references = [], quality, signal }) {
+    const [exact, standard] = IMAGE_SIZES[aspectRatio] ?? IMAGE_SIZES['1:1'];
+    const withReferences = references.length > 0;
+    const send = (size) =>
+      aiHttp({
+        provider: PROVIDER,
+        method: 'POST',
+        path: withReferences ? IMAGE_EDITS_PATH : IMAGE_GENERATIONS_PATH,
+        headers: aiAuthHeader(PROVIDER, apiKey),
+        json: {
+          model,
+          prompt,
+          n: 1,
+          size,
+          ...(IMAGE_QUALITIES.includes(quality) ? { quality } : {}),
+          output_format: 'jpeg',
+          output_compression: IMAGE_JPEG_QUALITY,
+          ...(withReferences
+            ? { images: references.map((r) => ({ image_url: dataUrlOf(r) })) }
+            : {}),
+        },
+        signal,
+      });
+    let res = await send(exact);
+    if (!res.ok && exact !== standard && sizeRefused(res)) res = await send(standard);
+    if (!res.ok) throw failure(res, { apiKey, model, generating: true });
+    return imageFrom(res, { apiKey, model });
   },
 
   /** Every model the key can see: text, embedding, image and audio models alike. */

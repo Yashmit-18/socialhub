@@ -228,6 +228,21 @@ const envSchema = z.object({
    * set up, otherwise Gemini).
    */
   AI_IMAGE_PROVIDER: z.enum(['auto', 'cloudflare', 'gemini']).default('auto'),
+  /**
+   * OpenAI model for ChatGPT pictures, used by workspaces that chose them on the Brand kit page
+   * (with their own OpenAI key, billed by OpenAI). `gpt-image-2.6-sunburst` is OpenAI's model
+   * for detailed work, `gpt-image-2.6-flare` its faster one (same token prices, 2026-12-12).
+   */
+  AI_OPENAI_IMAGE_MODEL: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
+    .default('gpt-image-2.6-sunburst'),
+  /**
+   * Longest one ChatGPT picture may take, retries included. Longer than AI_REQUEST_TIMEOUT_MS:
+   * a picture that follows reference designs often takes over a minute.
+   */
+  AI_IMAGE_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(300_000).default(180_000),
   /** Cloudflare account id (32 hex characters) for free image creation with Workers AI. */
   CLOUDFLARE_ACCOUNT_ID: z
     .string()
@@ -478,6 +493,8 @@ export function loadConfig(source = process.env) {
       imageModel: env.AI_IMAGE_MODEL,
       imagesPerDay: env.AI_IMAGES_PER_DAY,
       imageProvider: env.AI_IMAGE_PROVIDER,
+      openaiImageModel: env.AI_OPENAI_IMAGE_MODEL,
+      imageTimeoutMs: env.AI_IMAGE_TIMEOUT_MS,
     }),
     // The server operator's free Cloudflare Workers AI access (integrations/ai/cloudflare.js):
     // only when both values are set. Kept out of `ai`, which is compared and shown in tests.

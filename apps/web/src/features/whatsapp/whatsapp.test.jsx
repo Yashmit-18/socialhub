@@ -169,6 +169,18 @@ function renderBrandKit({ role = 'OWNER', whatsapp, propertyPoster } = {}) {
   const mock = mockFetch({
     'PATCH /workspaces/w1': (req) =>
       jsonResponse(200, { workspace: { ...ws, ...JSON.parse(req.init.body) } }),
+    // The Brand kit page's Picture designs card (PictureDesignsCard.test.jsx checks it).
+    'GET /workspaces/w1/ai/picture-designs': () =>
+      jsonResponse(200, {
+        pictureDesigns: {
+          maker: 'SERVER',
+          quality: 'medium',
+          note: '',
+          designs: [],
+          openaiReady: true,
+          serverService: 'CLOUDFLARE',
+        },
+      }),
   });
   render(
     <QueryClientProvider
@@ -202,7 +214,8 @@ describe('WhatsApp enquiries (Brand kit)', () => {
     );
     await user.click(save);
     await waitFor(() => expect(mock.count('PATCH /workspaces/w1')).toBe(1));
-    expect(JSON.parse(mock.calls[0].init.body)).toEqual({
+    const patch = mock.calls.find((c) => c.key === 'PATCH /workspaces/w1');
+    expect(JSON.parse(patch.init.body)).toEqual({
       whatsapp: {
         number: '+91 95000 00000',
         message: 'Hi, please share the details.',

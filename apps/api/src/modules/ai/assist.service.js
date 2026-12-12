@@ -43,6 +43,12 @@ import { createMediaFromBytes, mediaView } from '../media/media.service.js';
 import { TASK_POPULATE, assertTaskVisible, taskView } from '../groups/sharing.service.js';
 import { accessibleAccountFilter } from '../socialAccounts/socialAccount.service.js';
 import { assertAiOn, keyOf, providerFailure, recordExecution } from './ai.service.js';
+import {
+  choosesOpenAiPictures,
+  designReferences,
+  openaiPicturesReady,
+  pictureDesignsOf,
+} from './pictureDesigns.service.js';
 
 /**
  * AI writing help (docs/AI_PROVIDERS.md, "Writing help"): "Improve with AI" in the composer and
@@ -1321,6 +1327,22 @@ async function detailedDescription(
   }
 }
 
+/**
+ * ChatGPT pictures with the brand's design pictures attached (OpenAI's edit request): how to use
+ * them. They guide the look only; their words, numbers and logos are never copied.
+ */
+function designLines(count, note) {
+  return [
+    `${count === 1 ? 'The attached picture is' : `The ${count} attached pictures are`} the brand's own designs. Make a NEW picture in the same design style: the same kind of layout and composition, colour palette, lighting, mood, finish and level of detail, so it clearly belongs to the same brand.`,
+    'Use them only as a guide to the style: do not copy their exact scene, and do not copy any words, numbers, phone numbers, prices, addresses or logos from them.',
+    note ? `What to keep from the designs, in the brand owner's words: ${note}` : null,
+  ].filter(Boolean);
+}
+
+/** For the AI writer, when design pictures go along: the style is theirs, not the writer's. */
+const DESIGNS_FOR_WRITER =
+  "The picture also follows the brand's own design pictures, sent separately: describe the subject and the scene, and leave the overall design style to those pictures.";
+
 /** Which service creates images on this server: 'CLOUDFLARE' (free), 'GEMINI' or null. */
 export function imageService() {
   const choice = aiSettings().imageProvider ?? 'auto';
@@ -1337,6 +1359,18 @@ export function imageService() {
 export async function imageOptions(workspace) {
   const settings = aiSettings();
   if (settings.mode === AI_MODES.DISABLED || settings.imagesPerDay === 0) return null;
+  // ChatGPT pictures, chosen on the Brand kit page: every shape, billed by OpenAI.
+  if (choosesOpenAiPictures(workspace)) {
+    const designs = pictureDesignsOf(workspace);
+    return {
+      available: await openaiPicturesReady(workspace),
+      provider: AI_PROVIDERS.OPENAI,
+      free: false,
+      aspectRatios: [...AI_IMAGE_ASPECT_RATIOS],
+      designs: designs.designs.length,
+      quality: designs.quality,
+    };
+  }
   const service = imageService();
   if (service === 'CLOUDFLARE') {
     return { available: true, provider: 'CLOUDFLARE', free: true, aspectRatios: ['1:1'] };
@@ -1369,7 +1403,9 @@ function sniffImageType(bytes) {
 /**
  * POST /ai/assist/image: creates one image and saves it as one of the person's files (READY,
  * like a checked upload), for them to add to a post. Nothing is published.
- *  - Cloudflare Workers AI (free, the server's token) when it is set up, square only;
+ *  - OpenAI with the workspace's key (billed by OpenAI) when the workspace chose ChatGPT
+ *    pictures on the Brand kit page; the brand's design pictures go along (`followDesigns`);
+ *  - otherwise Cloudflare Workers AI (free, the server's token) when it is set up, square only;
  *  - otherwise Google Gemini with the workspace's key (billed by Google).
  * Limited to AI_IMAGES_PER_DAY images per workspace per UTC day, and refused before anything is
  * asked when no storage is configured (an image that cannot be kept must not be made).
@@ -1395,14 +1431,22 @@ export async function createImage(workspace, actor, input, context) {
   }
   requireStorage();
   const simulated = settings.mode === AI_MODES.SIMULATED;
-  const service = imageService();
+  const service = choosesOpenAiPictures(workspace) ? AI_PROVIDERS.OPENAI : imageService();
   const brand = input.useBrandStyle === false ? null : brandOf(workspace);
   let enhancedDescription = null;
   let poster = null;
+  let designsUsed = 0;
   // After every check that could refuse the image, so no AI call is spent on a refused one.
   const promptFor = async () => {
     if (input.enhance !== false) {
-      const detail = await detailedDescription(workspace, actor, input, brand, {
+      // With design pictures, the writer leaves the style to them.
+      const writerBrand = designsUsed
+        ? {
+            ...brand,
+            imageStyle: [brand?.imageStyle, DESIGNS_FOR_WRITER].filter(Boolean).join(' '),
+          }
+        : brand;
+      const detail = await detailedDescription(workspace, actor, input, writerBrand, {
         poster: input.poster === true,
         posterStyle: input.posterStyle,
       });
@@ -1441,23 +1485,33 @@ export async function createImage(workspace, actor, input, context) {
       image = await cloudflareImage({ prompt, seed, timeoutMs: settings.requestTimeoutMs });
       model = image.model;
     }
-  } else if (service === AI_PROVIDERS.GEMINI) {
-    provider = AI_PROVIDERS.GEMINI;
+  } else if (service === AI_PROVIDERS.GEMINI || service === AI_PROVIDERS.OPENAI) {
+    provider = service;
+    const openai = provider === AI_PROVIDERS.OPENAI;
     const config = await AIProviderConfig.findOne({
       workspace: workspace._id,
-      provider: AI_PROVIDERS.GEMINI,
+      provider,
     }).select('+apiKey');
     if (!config || config.enabled === false) {
       throw new AppError(
         409,
         'CONFLICT',
-        'Creating images needs a Google Gemini key that is switched on. An owner or admin adds it in Settings › AI providers.',
+        openai
+          ? 'ChatGPT pictures need an OpenAI key that is switched on. An owner or admin adds it in Settings › AI providers, or chooses free pictures on the Brand kit page.'
+          : 'Creating images needs a Google Gemini key that is switched on. An owner or admin adds it in Settings › AI providers.',
         { reason: AI_CONFLICT_REASONS.NO_IMAGE_PROVIDER },
       );
     }
     const apiKey = simulated ? undefined : keyOf(config);
-    model = settings.imageModel;
-    const prompt = await promptFor();
+    // ChatGPT pictures follow the brand's design pictures, unless switched off for this one.
+    const references =
+      openai && input.followDesigns !== false ? await designReferences(workspace) : [];
+    designsUsed = references.length;
+    model = openai ? settings.openaiImageModel : settings.imageModel;
+    const described = await promptFor();
+    const prompt = designsUsed
+      ? [...designLines(designsUsed, pictureDesignsOf(workspace).note), described].join('\n')
+      : described;
     const startedAt = new Date();
     let answer = null;
     let error = null;
@@ -1468,6 +1522,13 @@ export async function createImage(workspace, actor, input, context) {
         model,
         prompt,
         aspectRatio: input.aspectRatio,
+        ...(openai
+          ? {
+              references,
+              quality: pictureDesignsOf(workspace).quality,
+              timeoutMs: settings.imageTimeoutMs,
+            }
+          : {}),
       });
     } catch (err) {
       if (!(err instanceof AiProviderError)) throw err;
@@ -1521,5 +1582,7 @@ export async function createImage(workspace, actor, input, context) {
     enhancedDescription,
     /** With `poster`: the text the AI writer wrote for the picture, or null. */
     poster,
+    /** How many of the brand's design pictures the picture followed (ChatGPT pictures only). */
+    designsUsed,
   };
 }

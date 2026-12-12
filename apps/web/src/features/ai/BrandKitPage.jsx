@@ -30,6 +30,7 @@ import { CopyStyleCard, SearchCard } from './BrandStyleCards.jsx';
 import { parseColor } from './colorCode.js';
 import { LogoCropDialog } from './LogoCropDialog.jsx';
 import { PictureColors } from './PictureColors.jsx';
+import { PictureDesignsCard } from './PictureDesignsCard.jsx';
 import { WhatsAppCard } from '../whatsapp/WhatsAppCard.jsx';
 import { whatsappNumberOk, whatsappOf } from '../whatsapp/whatsapp.js';
 
@@ -605,6 +606,8 @@ export default function BrandKitPage() {
               />
             </CardBody>
           </Card>
+
+          <PictureDesignsCard />
 
           <CopyStyleCard kit={kit} set={set} editable={editable} />
 

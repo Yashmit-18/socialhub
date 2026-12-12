@@ -81,6 +81,8 @@ describe('AI is never on by default', () => {
       imageModel: 'gemini-3.1-flash-lite-image',
       imagesPerDay: 60,
       imageProvider: 'auto',
+      openaiImageModel: 'gpt-image-2.6-sunburst',
+      imageTimeoutMs: 180_000,
     });
     expect(JSON.stringify(withKeys)).not.toContain(KEY);
     expect(Object.isFrozen(withKeys.ai)).toBe(true);
@@ -152,6 +154,8 @@ describe('AI is never on by default', () => {
       imageModel: 'gemini-3.1-flash-lite-image',
       imagesPerDay: 60,
       imageProvider: 'auto',
+      openaiImageModel: 'gpt-image-2.6-sunburst',
+      imageTimeoutMs: 180_000,
     });
     expect(aiSettings()).toBe(config.ai);
     expect(isAiEnabled()).toBe(false);
@@ -169,6 +173,8 @@ describe('AI is never on by default', () => {
       imageModel: 'gemini-3.1-flash-lite-image',
       imagesPerDay: 60,
       imageProvider: 'auto',
+      openaiImageModel: 'gpt-image-2.6-sunburst',
+      imageTimeoutMs: 180_000,
     });
     expect(isAiEnabled()).toBe(true);
     expect(isAiSimulated()).toBe(false);

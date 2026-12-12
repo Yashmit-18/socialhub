@@ -20,11 +20,30 @@ const VIEWS = [
   { value: 'kept', label: 'Kept', filters: { saved: true } },
 ];
 
-/** Picks files from the media library for the post; files already in it cannot be picked. */
-function MediaPickerDialog({ workspaceId, attachedIds, room, onAdd, onClose }) {
-  const [view, setView] = useState('all');
+/** The views that show pictures only (for choosing picture designs on the Brand kit page). */
+const PICTURE_VIEWS = VIEWS.filter((v) => v.value !== 'all' && v.value !== 'videos');
+
+/**
+ * Picks files from the media library for the post; files already in it cannot be picked.
+ * `picturesOnly`, `title`, `description` and `addLabel(count)` let other pages use it (the
+ * Brand kit page picks its picture designs with it).
+ */
+export function MediaPickerDialog({
+  workspaceId,
+  attachedIds,
+  room,
+  onAdd,
+  onClose,
+  picturesOnly = false,
+  title = 'Choose from your library',
+  description,
+  addLabel = (count) => (count ? `Add ${count} to post` : 'Add to post'),
+  attachedLabel = 'Already in the post',
+}) {
+  const views = picturesOnly ? PICTURE_VIEWS : VIEWS;
+  const [view, setView] = useState(views[0].value);
   const [picked, setPicked] = useState([]); // library items, in the order picked
-  const library = useMediaLibrary(workspaceId, VIEWS.find((v) => v.value === view).filters);
+  const library = useMediaLibrary(workspaceId, views.find((v) => v.value === view).filters);
   const items = library.data?.pages.flatMap((page) => page.items) ?? [];
   const full = picked.length >= room;
   const toggle = (item) =>
@@ -39,15 +58,18 @@ function MediaPickerDialog({ workspaceId, attachedIds, room, onAdd, onClose }) {
       open
       onClose={onClose}
       size="lg"
-      title="Choose from your library"
-      description={`Pick pictures or videos you already have. ${room} more ${room === 1 ? 'file fits' : 'files fit'} in this post.`}
+      title={title}
+      description={
+        description ??
+        `Pick pictures or videos you already have. ${room} more ${room === 1 ? 'file fits' : 'files fit'} in this post.`
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
           <Button disabled={picked.length === 0} onClick={() => onAdd(picked)}>
-            {picked.length ? `Add ${picked.length} to post` : 'Add to post'}
+            {addLabel(picked.length)}
           </Button>
         </>
       }
@@ -57,7 +79,7 @@ function MediaPickerDialog({ workspaceId, attachedIds, room, onAdd, onClose }) {
           label="Show"
           model="tabs"
           size="sm"
-          options={VIEWS.map((v) => [v.value, v.label])}
+          options={views.map((v) => [v.value, v.label])}
           value={view}
           onChange={setView}
         />
@@ -87,7 +109,7 @@ function MediaPickerDialog({ workspaceId, attachedIds, room, onAdd, onClose }) {
                       onToggle={() => toggle(item)}
                     />
                     {attached ? (
-                      <p className="text-[11px] font-medium text-muted">Already in the post</p>
+                      <p className="text-[11px] font-medium text-muted">{attachedLabel}</p>
                     ) : (
                       <LibraryLabels item={item} />
                     )}

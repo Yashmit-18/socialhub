@@ -56,6 +56,24 @@ const workspaceSchema = new mongoose.Schema(
       ),
       default: undefined,
     },
+    /**
+     * Brand kit › Picture designs (modules/ai/pictureDesigns.service.js): who makes the
+     * workspace's AI pictures (AI_PICTURE_MAKERS), how carefully (OpenAI quality), and up to
+     * four media library pictures whose design ChatGPT pictures follow. Kept apart from
+     * `brandKit`, which is saved as a whole by the workspace form.
+     */
+    pictureDesigns: {
+      type: new mongoose.Schema(
+        {
+          maker: { type: String, default: 'SERVER' },
+          quality: { type: String, default: 'medium' },
+          designs: { type: [mongoose.Schema.Types.ObjectId], ref: 'MediaAsset', default: [] },
+          note: { type: String, default: '' },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     postingSlots: {
       type: [
         new mongoose.Schema(

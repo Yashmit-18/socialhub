@@ -16,7 +16,7 @@ import { logger } from '../../config/logger.js';
 import { randomToken } from '../../lib/crypto.js';
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js';
 
-import { ContentPackage, MediaAsset, PublishJob } from '../../models/index.js';
+import { ContentPackage, MediaAsset, PublishJob, Workspace } from '../../models/index.js';
 import { getStorage, requireStorage } from '../../storage/index.js';
 import { probeMedia } from '../../storage/mediaProbe.js';
 import { recordActivity } from '../activity/activity.service.js';
@@ -413,6 +413,9 @@ export async function getMedia(workspace, membership, actor, mediaId) {
   return { media: mediaView(asset) };
 }
 
+/** True when a workspace's AI pictures follow this picture (Brand kit › Picture designs). */
+const isPictureDesign = (mediaId) => Workspace.exists({ 'pictureDesigns.designs': mediaId });
+
 export async function deleteMedia(workspace, membership, actor, mediaId, context) {
   const asset = await findAsset(workspace, mediaId);
   const own = String(asset.uploadedBy) === String(actor._id);
@@ -429,6 +432,11 @@ export async function deleteMedia(workspace, membership, actor, mediaId, context
   }
   if (await neededByActiveJob(asset._id)) {
     throw conflict('This file belongs to a post that is still being published.');
+  }
+  if (await isPictureDesign(asset._id)) {
+    throw conflict(
+      'This picture is one of your picture designs. Remove it on the Brand kit page first.',
+    );
   }
   const storage = getStorage();
   if (storage && storage.name === asset.storageDriver) {
@@ -616,6 +624,8 @@ export async function cleanupMedia({ now = new Date(), limit = 500 } = {}) {
     if (!pending && (await ContentPackage.exists({ 'media.media': asset._id }))) continue;
     // A post that is scheduled or on its way still needs its files, draft or no draft.
     if (!pending && (await neededByActiveJob(asset._id))) continue;
+    // A picture design stays, even when someone stopped keeping it in the library.
+    if (!pending && (await isPictureDesign(asset._id))) continue;
     try {
       // A late upload to an expired slot may have left an object behind: remove it too.
       if (usable(asset)) {
