@@ -135,6 +135,18 @@ describe('useVideoPosts', () => {
     ]);
   });
 
+  it('each copy keeps "Post as a Reel", so every video becomes a Reel of its own', async () => {
+    const { result } = render(composer({ facebookReel: true, media: [file('a'), file('b')] }));
+    await act(async () => {
+      await result.current.prepare();
+    });
+    expect(createDraft).toHaveBeenCalledTimes(2);
+    for (const [, input] of vi.mocked(createDraft).mock.calls) {
+      expect(input).toMatchObject({ facebookReel: true });
+      expect(input.media).toHaveLength(1);
+    }
+  });
+
   it('with allFiles, makes one copy per uploaded file, photos included', async () => {
     const { result } = render(
       composer({

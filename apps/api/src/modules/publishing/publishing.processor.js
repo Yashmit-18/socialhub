@@ -582,7 +582,9 @@ async function prepare(destination, job) {
       );
     }
     // The files must still meet the platform's requirements (checked at creation too).
-    const fileIssues = mediaIssues(media, destination.platform);
+    const fileIssues = mediaIssues(media, destination.platform, {
+      facebookReel: content.facebookReel,
+    });
     if (fileIssues.length) throw fail(E.CONTENT_NOT_PUBLISHABLE, fileIssues.join(' '));
     // Meta downloads media itself, so files on this computer or behind http cannot be sent.
     if (media.length && (!storage.publicUrls || media.some((m) => !m.url.startsWith('https://')))) {
@@ -606,9 +608,15 @@ async function prepare(destination, job) {
     warnings.push(PUBLISH_WARNINGS.HASHTAGS_NOT_SENT);
   }
   const audience = audienceOf(content.audience);
-  // Only Facebook Pages take an audience location; Instagram has no such option.
+  // A Reel is a Facebook Page choice only; Instagram publishes single videos as reels anyway.
+  const facebookReel =
+    Boolean(content.facebookReel) && destination.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE;
+  // Only Facebook Pages take an audience location; Instagram has no such option. Meta does not
+  // document one for Reels, so a Reel is sent without it rather than with a guessed field.
   if (audience && destination.platform !== SOCIAL_PLATFORMS.FACEBOOK_PAGE) {
     warnings.push(PUBLISH_WARNINGS.AUDIENCE_NOT_SENT);
+  } else if (audience && facebookReel) {
+    warnings.push(PUBLISH_WARNINGS.REEL_AUDIENCE_NOT_SENT);
   }
   return {
     adapter,
@@ -621,7 +629,8 @@ async function prepare(destination, job) {
       attempt: destination.attemptCount,
       caption: composeCaption(content, destination.platform),
       media,
-      audience,
+      audience: facebookReel ? null : audience,
+      facebookReel,
       providerState: destination.providerState ?? null,
       saveProviderState: async (state) => {
         await PublishDestination.updateOne(

@@ -7,6 +7,7 @@ import {
 } from '@socialhub/shared';
 import {
   CircleX,
+  Clapperboard,
   Film,
   FlaskConical,
   Images,
@@ -178,6 +179,7 @@ export function ComposerPublishDialog({
   hasFirstComment = false,
   hashtagsInFirstComment = false,
   audience = null,
+  facebookReel = false,
   mediaCount = 0,
   media = [],
   captions = [],
@@ -261,6 +263,8 @@ export function ComposerPublishDialog({
     (account) => account.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE,
   );
   const audiencePlaces = audienceSummary(audience);
+  // "Post as a Reel": the Pages get the video as a Reel, which takes no audience location.
+  const reelPages = facebookReel ? facebookPages : [];
   // Repeated posts: the same (or almost the same) caption on these accounts in the last 30 days.
   const repeatCaption =
     captions.find((c) => c.platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE)?.text ??
@@ -654,7 +658,19 @@ export function ComposerPublishDialog({
           />
         )}
 
-        {audiencePlaces && facebookPages.length > 0 && (
+        {reelPages.length > 0 && (
+          <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 dark:bg-white/[0.04] dark:text-slate-200">
+            <Clapperboard className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
+            <span>
+              {mediaCount > 1
+                ? 'Each video goes out as a Reel on '
+                : 'The video goes out as a Reel on '}
+              <span className="font-medium">{reelPages.map((page) => page.name).join(', ')}</span>.
+            </span>
+          </p>
+        )}
+
+        {audiencePlaces && facebookPages.length > 0 && reelPages.length === 0 && (
           <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 dark:bg-white/[0.04] dark:text-slate-200">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
             <span>
@@ -680,6 +696,11 @@ export function ComposerPublishDialog({
             ...(audiencePlaces &&
             accounts.some((a) => a.platform === SOCIAL_PLATFORMS.INSTAGRAM_ACCOUNT)
               ? ['Instagram has no audience location: the post shows there as usual.']
+              : []),
+            ...(audiencePlaces && reelPages.length > 0
+              ? [
+                  'The audience location is not used for the Reel: Facebook does not take one for Reels.',
+                ]
               : []),
             ...(hasFirstComment
               ? ['The first comment is saved with the draft but is not sent with the post yet.']

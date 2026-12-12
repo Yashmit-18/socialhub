@@ -144,6 +144,11 @@ export const contentPackageInputSchema = z.strictObject({
   targetAccountIds: destinationIdsSchema(L.TARGET_ACCOUNTS_MAX).default([]),
   /** Facebook Pages only: the places the post is meant for. `null` = everyone. */
   audience: audienceSchema,
+  /**
+   * Facebook Pages only: publish the post's one video as a Reel instead of a video post.
+   * Instagram is unaffected (its single videos are always reels).
+   */
+  facebookReel: z.boolean({ error: 'facebookReel must be true or false' }).default(false),
 });
 
 /** PATCH body: a full save plus the version the editor last saw (optimistic concurrency). */

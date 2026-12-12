@@ -108,7 +108,11 @@ function JobRow({ job, onOpen, onReschedule, timeZone, selected, onToggle }) {
           {job.simulated && <SimulatedBadge />}
           <span className="inline-flex items-center gap-1">
             <MediaIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            {mediaCountText(job.content?.mediaCount, job.content?.hasVideo)}
+            {mediaCountText(
+              job.content?.mediaCount,
+              job.content?.hasVideo,
+              job.content?.facebookReel,
+            )}
           </span>
           {/* No separator on phones, where it would dangle at the end of a wrapped line. */}
           <span aria-hidden="true" className="hidden sm:inline">

@@ -185,6 +185,7 @@ describe('useLocalAutosave', () => {
       keywords: ['beach wear'],
       firstComment: 'Link in bio',
       audience: null,
+      facebookReel: false,
       selectedAccountIds: ['acc-fb-1'],
       missingMedia: [{ fileName: 'beach.jpg', kind: 'IMAGE', altText: 'People on a beach' }],
     });
@@ -560,6 +561,7 @@ describe('useServerDraft', () => {
         keywords: [],
         firstComment: '',
         audience: null,
+        facebookReel: false,
         media: [],
         targetAccountIds: [],
       });

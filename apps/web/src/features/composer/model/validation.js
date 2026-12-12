@@ -3,6 +3,7 @@ import { PLATFORM_RULES } from '../constants/platformRules.js';
 import { accountBlocker } from './accounts.js';
 import { INSPECTION_STATUS, MEDIA_KINDS, captionForPlatform } from './composerState.js';
 import { aspectRatio, formatBytes, formatDuration, formatLabel } from './media.js';
+import { reelChosen, videoReelIssues } from './reel.js';
 import {
   HASHTAG_PLACEMENTS,
   composeCaption,
@@ -330,11 +331,14 @@ function mediaIssues(state, platform, rules, push) {
       message: `${label} posts can include photos or a video, not both.`,
     });
   }
+  const reel = platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE && reelChosen(state);
   if (m.separateVideoPosts && m.maxVideos === 1 && videos.length > 1 && images.length === 0) {
     // Not a problem: SocialHub publishes each video as a post of its own.
     add('video-posts', {
       severity: SEVERITY.INFO,
-      message: `${label} takes one video per post, so each of the ${videos.length} videos is published as its own post, with the same text.`,
+      message: reel
+        ? `A Facebook Reel is one video, so each of the ${videos.length} videos is published as its own Reel, with the same text.`
+        : `${label} takes one video per post, so each of the ${videos.length} videos is published as its own post, with the same text.`,
     });
   } else if (m.maxVideos !== null && m.maxVideos !== undefined && videos.length > m.maxVideos) {
     add('video-count', {
@@ -345,6 +349,21 @@ function mediaIssues(state, platform, rules, push) {
 
   const inCarousel = media.length > 1;
   for (const item of media) mediaItemIssues(item, platform, rules, inCarousel, push);
+  if (reel) {
+    for (const item of videos) {
+      videoReelIssues(item).forEach((message, index) =>
+        push({
+          id: `${platform}:${item.id}:reel:${index}`,
+          severity: SEVERITY.ERROR,
+          scope: 'media',
+          field: 'media',
+          platform,
+          mediaId: item.id,
+          message: `${item.fileName} (Facebook Reel): ${message}`,
+        }),
+      );
+    }
+  }
 }
 
 /**

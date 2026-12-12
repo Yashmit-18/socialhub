@@ -5,6 +5,8 @@ import { config } from '../../config/env.js';
 export const META_HOSTS = Object.freeze({
   facebookDialog: 'https://www.facebook.com',
   facebookGraph: 'https://graph.facebook.com',
+  /** Where Reel videos are handed over (resumable upload), before the Graph API publishes them. */
+  facebookUpload: 'https://rupload.facebook.com',
   instagramAuthorize: 'https://www.instagram.com',
   instagramApi: 'https://api.instagram.com',
   instagramGraph: 'https://graph.instagram.com',
@@ -168,6 +170,7 @@ const RETRY_DELAY_MS = config.isTest ? 0 : 400;
 /**
  * Calls a Meta endpoint and returns parsed JSON, throwing MetaApiError on any failure.
  * `appSecret` adds `appsecret_proof` (required when "Require App Secret" is enabled).
+ * `headers` are sent as well (the Reel upload host takes its token and file address there).
  *
  * Temporary failures (network errors, 5xx, codes 1/2, unreadable bodies) of GET requests are
  * retried `retries` times (default once) with a short backoff. Writes (POST/DELETE) are never
@@ -187,7 +190,10 @@ export async function metaRequest(url, options = {}) {
   }
 }
 
-async function metaRequestOnce(url, { method = 'GET', query, form, accessToken, appSecret } = {}) {
+async function metaRequestOnce(
+  url,
+  { method = 'GET', query, form, accessToken, appSecret, headers } = {},
+) {
   const target = new URL(url);
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) target.searchParams.set(key, String(value));
@@ -200,7 +206,7 @@ async function metaRequestOnce(url, { method = 'GET', query, form, accessToken, 
 
   const init = {
     method,
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...headers },
     signal: AbortSignal.timeout(config.meta.requestTimeoutMs),
   };
   if (form) {

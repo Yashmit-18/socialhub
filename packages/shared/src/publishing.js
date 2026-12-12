@@ -200,6 +200,8 @@ export const PUBLISH_WARNINGS = Object.freeze({
   ALT_TEXT_NOT_SENT: 'ALT_TEXT_NOT_SENT',
   /** The post had an audience location, which only Facebook Pages take. */
   AUDIENCE_NOT_SENT: 'AUDIENCE_NOT_SENT',
+  /** The post went out as a Facebook Reel, which takes no audience location (not documented). */
+  REEL_AUDIENCE_NOT_SENT: 'REEL_AUDIENCE_NOT_SENT',
   /** Instagram published the post but reported that the caption could not be attached. */
   CAPTION_NOT_ATTACHED: 'CAPTION_NOT_ATTACHED',
   /** Instagram published the post but reported another part it could not apply. */
@@ -313,6 +315,21 @@ export const PLATFORM_MEDIA_RULES = Object.freeze({
     videoMinSec: 3,
     videoMaxSec: 15 * 60,
   }),
+});
+
+/**
+ * A Facebook Page Reel (the draft's `facebookReel`), from Meta's Reels Publishing API guide
+ * (2026-12): one MP4 video, 9:16, at least 540×960 (1080×1920 recommended), 3 to 90 seconds.
+ * Instagram is not affected: its single videos are always published as reels.
+ */
+export const FACEBOOK_REEL_RULES = Object.freeze({
+  aspectRatio: 9 / 16,
+  /** Leeway for sizes like 1080×1918 that encoders produce. */
+  aspectTolerance: 0.02,
+  minWidth: 540,
+  minHeight: 960,
+  minSec: 3,
+  maxSec: 90,
 });
 
 const L = PUBLISHING_LIMITS;
@@ -454,7 +471,8 @@ export function composeCaption(content, platform) {
 
 /**
  * Why a post cannot be published to a platform, as plain sentences (empty = it can).
- * `content.media` is a list of `{ kind: 'IMAGE' | 'VIDEO' }`.
+ * `content.media` is a list of `{ kind: 'IMAGE' | 'VIDEO' }`; `content.facebookReel` asks for
+ * a Facebook Page Reel, which needs exactly one video and nothing else.
  */
 export function publishIssues(content, platform) {
   const issues = [];
@@ -484,7 +502,37 @@ export function publishIssues(content, platform) {
     }
     if (videos > 1 || (videos === 1 && media.length > 1)) {
       issues.push('A Facebook post can have one video, or images, but not both.');
+    } else if (content.facebookReel && !(videos === 1 && media.length === 1)) {
+      issues.push('A Facebook Reel needs one video and nothing else.');
     }
+  }
+  return issues;
+}
+
+/**
+ * Why a video cannot be a Facebook Page Reel, as plain sentences (empty = it can). `file` is
+ * `{ width, height, durationSec }`; what is not known is not held against it (Facebook checks).
+ */
+export function reelIssues(file) {
+  const R = FACEBOOK_REEL_RULES;
+  const issues = [];
+  const { width, height, durationSec } = file ?? {};
+  if (width > 0 && height > 0) {
+    if (Math.abs(width / height - R.aspectRatio) > R.aspectTolerance) {
+      issues.push(
+        `The video is ${width}×${height}; a Facebook Reel must be tall, 9:16 (like 1080×1920). In "Video from photos", choose Tall 9:16.`,
+      );
+    } else if (width < R.minWidth || height < R.minHeight) {
+      issues.push(
+        `The video is ${width}×${height}; a Facebook Reel must be at least ${R.minWidth}×${R.minHeight}.`,
+      );
+    }
+  }
+  if (durationSec > 0 && durationSec < R.minSec) {
+    issues.push(`The video is shorter than ${R.minSec} seconds, the minimum for a Facebook Reel.`);
+  }
+  if (durationSec > R.maxSec) {
+    issues.push(`The video is longer than ${R.maxSec} seconds, the maximum for a Facebook Reel.`);
   }
   return issues;
 }
@@ -500,11 +548,17 @@ const megabytes = (bytes) => `${Math.round(bytes / MB)} MB`;
  * Why the files of a post cannot be sent to a platform for real, as plain sentences (empty =
  * they can). `media` entries are `{ kind, mimeType, sizeBytes, width, height, durationSec }`
  * (MediaAsset fields); a missing dimension or duration is not held against the file.
+ * `facebookReel` adds the Reel rules for a Facebook Page (reelIssues).
  * Checked when a LIVE job is created and again just before it is sent.
  */
-export function mediaIssues(media, platform) {
+export function mediaIssues(media, platform, { facebookReel = false } = {}) {
   const rules = PLATFORM_MEDIA_RULES[platform];
   if (!rules) return [];
+  if (facebookReel && platform === SOCIAL_PLATFORMS.FACEBOOK_PAGE) {
+    const video = (media ?? []).find((file) => file.kind === 'VIDEO');
+    const reel = video ? reelIssues(video) : [];
+    if (reel.length) return [...mediaIssues(media, platform), ...reel];
+  }
   const name = platform === SOCIAL_PLATFORMS.INSTAGRAM_ACCOUNT ? 'Instagram' : 'Facebook';
   const issues = [];
   (media ?? []).forEach((file, index) => {

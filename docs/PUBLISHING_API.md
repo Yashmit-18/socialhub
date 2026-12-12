@@ -635,15 +635,16 @@ reports them as a rejection with its own message.
 
 ### Graph API calls
 
-| Post                     | Calls                                                                                                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Facebook, text           | `POST /{page-id}/feed` (`message`) → `id`                                                                                             |
-| Facebook, one image      | `POST /{page-id}/photos` (`url`, `caption`, `alt_text_custom`) → `post_id`                                                            |
-| Facebook, several images | `POST /{page-id}/photos` (`url`, `published=false`) per image, then `POST /{page-id}/feed` (`attached_media[n]`) → `id`               |
-| Facebook, video          | `POST /{page-id}/videos` (`file_url`, `description`) → video `id`, then `GET /{video-id}?fields=status,permalink_url` until processed |
-| Instagram, image         | limit check, `POST /{ig-id}/media` (`image_url`, `caption`), wait for `status_code=FINISHED`, `POST /{ig-id}/media_publish` → `id`    |
-| Instagram, video         | as above with `video_url`, `media_type=REELS`, `share_to_feed=true` (a reel that also shows in the feed)                              |
-| Instagram, carousel      | one container per file (`is_carousel_item`, videos `media_type=VIDEO`), a `CAROUSEL` container with the caption, then `media_publish` |
+| Post                     | Calls                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Facebook, text           | `POST /{page-id}/feed` (`message`) → `id`                                                                                                                                                                                                                                                                                              |
+| Facebook, one image      | `POST /{page-id}/photos` (`url`, `caption`, `alt_text_custom`) → `post_id`                                                                                                                                                                                                                                                             |
+| Facebook, several images | `POST /{page-id}/photos` (`url`, `published=false`) per image, then `POST /{page-id}/feed` (`attached_media[n]`) → `id`                                                                                                                                                                                                                |
+| Facebook, video          | `POST /{page-id}/videos` (`file_url`, `description`) → video `id`, then `GET /{video-id}?fields=status,permalink_url` until processed                                                                                                                                                                                                  |
+| Facebook, Reel           | `POST /{page-id}/video_reels` (`upload_phase=start`) → `video_id`, `POST rupload.facebook.com/video-upload/{version}/{video-id}` (headers `Authorization: OAuth {token}`, `file_url`), `POST /{page-id}/video_reels` (`upload_phase=finish`, `video_id`, `video_state=PUBLISHED`, `description`), then the status check as for a video |
+| Instagram, image         | limit check, `POST /{ig-id}/media` (`image_url`, `caption`), wait for `status_code=FINISHED`, `POST /{ig-id}/media_publish` → `id`                                                                                                                                                                                                     |
+| Instagram, video         | as above with `video_url`, `media_type=REELS`, `share_to_feed=true` (a reel that also shows in the feed)                                                                                                                                                                                                                               |
+| Instagram, carousel      | one container per file (`is_carousel_item`, videos `media_type=VIDEO`), a `CAROUSEL` container with the caption, then `media_publish`                                                                                                                                                                                                  |
 
 Every call uses the account's own token (Page token for Pages and for Instagram accounts
 reached through a Page; the Instagram token for Instagram Login), read from the encrypted
@@ -720,6 +721,31 @@ get the warning `AUDIENCE_NOT_SENT`.
 **Not verified against the real Graph API yet:** tested with a simulated Meta only. Meta does
 not document which permission the location search needs; if it refuses a Page token, countries
 still work (they need no search).
+
+### Facebook Reels (added 2026-12-12)
+
+A draft may carry `facebookReel: true` ("Post as a Reel" in the composer). It is copied into the
+job (`content.facebookReel` in job answers) and changes only Facebook Page destinations:
+
+- **What can be a Reel.** Exactly one video and nothing else (`422` otherwise: "A Facebook Reel
+  needs one video and nothing else."). For real publishing the video must also be 9:16 (2 %
+  leeway), at least 540×960 and 3 to 90 seconds (`FACEBOOK_REEL_RULES` in
+  `packages/shared`, from Meta's Reels Publishing API guide). Checked when the job is created and
+  again before sending. The composer sends `true` only while every file is a video, and several
+  videos become one Reel each (one post per video).
+- **How it is sent.** Starting the upload and handing over the file publish nothing, so a
+  failure there is retried or fails safely; `finish` publishes, so from there the usual
+  "never sent twice automatically" rule applies. Once `finish` succeeds the video id is saved
+  (`providerState = { videoId, reel: true }`) and the Reel is reported published only when
+  Facebook says it is processed, exactly like a video.
+- **No audience location.** Meta does not document one for Reels, so none is sent and the
+  destination gets the warning `REEL_AUDIENCE_NOT_SENT`.
+- **Instagram** is unchanged: a single video is already published there as a reel.
+
+**Not verified against the real Graph API yet:** tested with a simulated Meta only
+(`apps/api/test/publishing.facebookReel.test.js`). Publishing one real Reel to a test Page, with
+the owner's approval, is still to do; Meta may also require extra permissions or App Review for
+Reels.
 
 ### Late posts (added 2026-12-10)
 

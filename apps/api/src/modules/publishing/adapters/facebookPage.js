@@ -25,6 +25,16 @@ import { PublishError, fromMetaError } from '../publishError.js';
  *                    POST /{page-id}/feed    message, attached_media[n]       → { id }
  *   one video        POST /{page-id}/videos  file_url, description           → { id } (video)
  *                    GET  /{video-id}?fields=status,permalink_url   until processed
+ *   one video as a   POST /{page-id}/video_reels  upload_phase=start         → { video_id }
+ *   Reel             POST rupload.facebook.com/video-upload/{version}/{video-id}
+ *                         headers Authorization: OAuth {token}, file_url     → { success: true }
+ *                    POST /{page-id}/video_reels  upload_phase=finish, video_id,
+ *                         video_state=PUBLISHED, description                 → { success: true }
+ *                    GET  /{video-id}?fields=status,permalink_url   until processed
+ *
+ * A Reel follows Meta's Reels Publishing API guide: starting the upload and handing over the
+ * file publish nothing (a failure there is safe to retry); "finish" publishes it. Meta does not
+ * document an audience location for Reels, so none is sent (the processor warns).
  *
  * An audience location adds one field to the request that creates the post (never to the
  * unpublished photo uploads): `feed_targeting` = {geo_locations} (people there are more likely
@@ -109,6 +119,7 @@ export const facebookPageAdapter = Object.freeze({
     caption,
     media,
     audience = null,
+    facebookReel = false,
     providerState,
     saveProviderState,
   }) {
@@ -130,7 +141,7 @@ export const facebookPageAdapter = Object.freeze({
     const withAlt = (item) => (item.altText ? { alt_text_custom: item.altText } : {});
     const located = audienceFields(audience);
 
-    // A video upload that an earlier attempt already handed to Facebook: only check it.
+    // A video or Reel that an earlier attempt already handed to Facebook: only check it.
     if (providerState?.videoId) {
       return confirmVideo({
         root,
@@ -138,6 +149,7 @@ export const facebookPageAdapter = Object.freeze({
         accessToken,
         appSecret,
         saveProviderState,
+        what: providerState.reel ? 'Reel' : 'video',
       });
     }
 
@@ -151,6 +163,18 @@ export const facebookPageAdapter = Object.freeze({
       return published(
         requireId((await post('/feed', { message: caption, ...located }, true))?.id, 'post'),
       );
+    }
+
+    if (media[0].kind === MEDIA_KINDS.VIDEO && facebookReel) {
+      return publishReel({
+        root,
+        video: media[0],
+        caption,
+        accessToken,
+        appSecret,
+        post,
+        saveProviderState,
+      });
     }
 
     if (media[0].kind === MEDIA_KINDS.VIDEO) {
@@ -222,11 +246,96 @@ async function postPermalink({ root, id, accessToken, appSecret }) {
 }
 
 /**
- * Waits (about a minute) for Facebook to finish processing an uploaded Page video. Reports it
- * as published only when Facebook says so. Still processing: a retry later checks again (the
- * id is saved). Processing failed: not published. Status unreadable: the outcome is unknown.
+ * Publishes one video as a Page Reel: an upload session, Facebook fetching the file from its
+ * public address, then "finish" with the text. The id is saved as soon as Facebook accepted the
+ * Reel, so a later attempt only checks it; it is reported published once Facebook confirms.
  */
-async function confirmVideo({ root, videoId, accessToken, appSecret, saveProviderState }) {
+async function publishReel({
+  root,
+  video,
+  caption,
+  accessToken,
+  appSecret,
+  post,
+  saveProviderState,
+}) {
+  // 1. A new upload session. Nothing exists on the Page yet.
+  const started = await post('/video_reels', { upload_phase: 'start' }, false);
+  const id = started?.video_id;
+  if (!(typeof id === 'string' || typeof id === 'number') || !String(id)) {
+    throw new PublishError(
+      E.PLATFORM_UNAVAILABLE,
+      'Facebook did not start the Reel upload. Nothing was published; SocialHub will try again shortly.',
+      { retryable: true },
+    );
+  }
+  const videoId = String(id);
+
+  // 2. Facebook fetches the file itself. Still nothing on the Page.
+  const version = root.slice(root.lastIndexOf('/') + 1);
+  let uploaded;
+  try {
+    uploaded = await metaRequest(
+      `${META_HOSTS.facebookUpload}/video-upload/${version}/${encodeURIComponent(videoId)}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `OAuth ${accessToken}`, file_url: video.url },
+      },
+    );
+  } catch (err) {
+    throw fromMetaError(err, { platformName: PLATFORM, committing: false });
+  }
+  if (uploaded?.success !== true) {
+    throw new PublishError(
+      E.PLATFORM_REJECTED,
+      'Facebook did not take the video for the Reel, so nothing was published. Check the file (a tall 9:16 MP4 of 3 to 90 seconds) and try again.',
+    );
+  }
+
+  // 3. Publish. From here the Reel may exist, so an unclear answer is never retried by itself.
+  const finished = await post(
+    '/video_reels',
+    {
+      upload_phase: 'finish',
+      video_id: videoId,
+      video_state: 'PUBLISHED',
+      ...(caption ? { description: caption } : {}),
+    },
+    true,
+  );
+  if (finished?.success !== true) {
+    throw new PublishError(
+      E.OUTCOME_UNKNOWN,
+      `Facebook answered without confirming that the Reel (id ${videoId}) was published. Check the Page before retrying.`,
+    );
+  }
+  try {
+    await saveProviderState({ videoId, reel: true });
+  } catch (cause) {
+    // Without the saved id a retry would publish the Reel again.
+    throw new PublishError(
+      E.OUTCOME_UNKNOWN,
+      `Facebook accepted the Reel (id ${videoId}), but SocialHub could not record it. Check the Page before retrying.`,
+      { cause },
+    );
+  }
+  return confirmVideo({ root, videoId, accessToken, appSecret, saveProviderState, what: 'Reel' });
+}
+
+/**
+ * Waits (about a minute) for Facebook to finish processing an uploaded Page video or Reel
+ * (`what` names it in messages). Reports it as published only when Facebook says so. Still
+ * processing: a retry later checks again (the id is saved). Processing failed: not published.
+ * Status unreadable: the outcome is unknown.
+ */
+async function confirmVideo({
+  root,
+  videoId,
+  accessToken,
+  appSecret,
+  saveProviderState,
+  what = 'video',
+}) {
   for (const pause of VIDEO_CHECKS_MS) {
     await sleep(pause);
     let body;
@@ -243,7 +352,7 @@ async function confirmVideo({ root, videoId, accessToken, appSecret, saveProvide
       if (temporary) continue;
       throw new PublishError(
         E.OUTCOME_UNKNOWN,
-        `Facebook accepted the video (id ${videoId}), but SocialHub could not check whether it finished processing. Check the Page before retrying.`,
+        `Facebook accepted the ${what} (id ${videoId}), but SocialHub could not check whether it finished processing. Check the Page before retrying.`,
         { cause: err },
       );
     }
@@ -251,7 +360,7 @@ async function confirmVideo({ root, videoId, accessToken, appSecret, saveProvide
     if (state === null) {
       throw new PublishError(
         E.OUTCOME_UNKNOWN,
-        `Facebook accepted the video (id ${videoId}) but did not report whether it finished processing. Check the Page before retrying.`,
+        `Facebook accepted the ${what} (id ${videoId}) but did not report whether it finished processing. Check the Page before retrying.`,
       );
     }
     if (state === 'ready') {
@@ -262,13 +371,13 @@ async function confirmVideo({ root, videoId, accessToken, appSecret, saveProvide
       await saveProviderState(null).catch(() => {});
       throw new PublishError(
         E.PLATFORM_REJECTED,
-        'Facebook could not process this video, so it was not published. Check the file (format, length, size) and try again.',
+        `Facebook could not process this ${what}, so it was not published. Check the file (format, length, size) and try again.`,
       );
     }
   }
   throw new PublishError(
     E.PLATFORM_UNAVAILABLE,
-    `Facebook is still processing the video (id ${videoId}). SocialHub will check again shortly; it is not shown as published until Facebook confirms it.`,
+    `Facebook is still processing the ${what} (id ${videoId}). SocialHub will check again shortly; it is not shown as published until Facebook confirms it.`,
     { retryable: true, retryAfterMs: VIDEO_RECHECK_MS },
   );
 }

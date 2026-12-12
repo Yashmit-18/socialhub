@@ -120,6 +120,8 @@ publishes.
   "keywords": ["summer campaign", "retail"], // INTERNAL SEO keywords: ≤ 25, each ≤ 60 chars;
   // never published to Meta
   "firstComment": "Shop now: https://example.com", // string, may be ""
+  "facebookReel": false, // boolean, default false: Facebook Pages get the one video as a Reel
+  // (see PUBLISHING_API.md, "Facebook Reels"); Instagram is not affected
   "media": [
     // ordered; first item is the cover
     { "mediaId": "665f…", "altText": "Two models on a beach" }, // altText ≤ 1000 chars
@@ -148,7 +150,7 @@ Validation rules for the server:
   "status": "DRAFT",
   "version": 3,                       // increments on every successful update (optimistic concurrency)
   "caption": "…", "platformCaptions": { … }, "hashtags": [ … ], "hashtagPlacement": "CAPTION",
-  "keywords": [ … ], "firstComment": "…", "targetAccountIds": [ … ],
+  "keywords": [ … ], "firstComment": "…", "facebookReel": false, "targetAccountIds": [ … ],
   "media": [
     { "mediaId": "665f…", "altText": "…", "media": { /* MediaAsset, §5.2 */ } }
   ],

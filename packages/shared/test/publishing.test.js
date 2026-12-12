@@ -226,6 +226,58 @@ describe('content rules', () => {
     );
     expect(publishIssues({ ...base, media: [video] }, 'FACEBOOK_PAGE')).toEqual([]);
   });
+
+  it('a Facebook Reel needs one video and nothing else; Instagram ignores the choice', () => {
+    const image = { kind: 'IMAGE' };
+    const video = { kind: 'VIDEO' };
+    const reel = { ...base, facebookReel: true };
+    expect(publishIssues({ ...reel, media: [video] }, 'FACEBOOK_PAGE')).toEqual([]);
+    for (const media of [[], [image], [image, image]]) {
+      expect(publishIssues({ ...reel, media }, 'FACEBOOK_PAGE')).toEqual([
+        'A Facebook Reel needs one video and nothing else.',
+      ]);
+    }
+    // Mixed files already have their own message; it is not said twice.
+    expect(publishIssues({ ...reel, media: [video, image] }, 'FACEBOOK_PAGE')).toHaveLength(1);
+    expect(publishIssues({ ...reel, media: [image] }, 'INSTAGRAM_ACCOUNT')).toEqual([]);
+  });
+});
+
+describe('Facebook Reel files', () => {
+  const tall = {
+    kind: 'VIDEO',
+    mimeType: 'video/mp4',
+    sizeBytes: 9_000_000,
+    width: 1080,
+    height: 1920,
+    durationSec: 12,
+  };
+
+  it('takes a tall 9:16 video of 3 to 90 seconds', async () => {
+    const { mediaIssues, reelIssues } = await import('../src/index.js');
+    expect(reelIssues(tall)).toEqual([]);
+    expect(reelIssues({ ...tall, width: 1080, height: 1918 })).toEqual([]);
+    expect(reelIssues({ ...tall, width: 720, height: 1280 })).toEqual([]);
+    expect(reelIssues({ ...tall, durationSec: 3 })).toEqual([]);
+    expect(reelIssues({ ...tall, durationSec: 90 })).toEqual([]);
+    expect(mediaIssues([tall], 'FACEBOOK_PAGE', { facebookReel: true })).toEqual([]);
+  });
+
+  it('says what is wrong with other videos, and holds nothing unknown against them', async () => {
+    const { mediaIssues, reelIssues } = await import('../src/index.js');
+    expect(reelIssues({ ...tall, width: 1080, height: 1350 })[0]).toMatch(
+      /1080×1350; a Facebook Reel must be tall, 9:16.*choose Tall 9:16/,
+    );
+    expect(reelIssues({ ...tall, width: 360, height: 640 })[0]).toMatch(/at least 540×960/);
+    expect(reelIssues({ ...tall, durationSec: 2.5 })[0]).toMatch(/shorter than 3 seconds/);
+    expect(reelIssues({ ...tall, durationSec: 91 })[0]).toMatch(/longer than 90 seconds/);
+    expect(reelIssues({ kind: 'VIDEO' })).toEqual([]);
+    // Only for a Reel to a Facebook Page; a normal video post may be any shape.
+    const square = { ...tall, width: 1080, height: 1080 };
+    expect(mediaIssues([square], 'FACEBOOK_PAGE')).toEqual([]);
+    expect(mediaIssues([square], 'FACEBOOK_PAGE', { facebookReel: true })).toHaveLength(1);
+    expect(mediaIssues([square], 'INSTAGRAM_ACCOUNT', { facebookReel: true })).toEqual([]);
+  });
 });
 
 describe('live publishing rules', () => {

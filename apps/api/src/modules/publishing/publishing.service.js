@@ -277,6 +277,7 @@ function jobView(job, destinations, visibility, membership, workspace) {
       captionPreview: [...(captions[0] ?? '').trim()].slice(0, CAPTION_PREVIEW).join(''),
       mediaCount: content.media.length,
       hasVideo: content.media.some((m) => m.kind === 'VIDEO'),
+      facebookReel: Boolean(content.facebookReel),
     },
     counts: { ...emptyDestinationCounts(), ...(job.counts ?? {}) },
     destinationCount: job.destinationCount,
@@ -523,6 +524,7 @@ export async function createJob(
     hashtagPlacement: pkg.hashtagPlacement,
     firstComment: pkg.firstComment,
     audience: audienceOf(pkg.audience),
+    facebookReel: Boolean(pkg.facebookReel),
     media,
   };
   if (media.some((m) => !m.kind)) {
@@ -538,7 +540,7 @@ export async function createJob(
   if (!fields.content && live && media.length) {
     const files = pkg.media.map((entry) => assetById.get(String(entry.media)));
     const issues = [...new Set(accounts.map((a) => a.platform))].flatMap((platform) =>
-      mediaIssues(files, platform),
+      mediaIssues(files, platform, { facebookReel: content.facebookReel }),
     );
     if (issues.length) fields.content = [...new Set(issues)].join(' ');
   }
@@ -846,6 +848,7 @@ export async function copyJobToDraft(workspace, membership, actor, jobId, contex
     keywords: original?.keywords ?? [],
     firstComment: content.firstComment ?? '',
     audience: audienceOf(content.audience),
+    facebookReel: Boolean(content.facebookReel),
     media,
     targetAccountIds,
   });

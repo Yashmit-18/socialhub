@@ -26,7 +26,13 @@ describe('contentPackageInputSchema', () => {
       media: [],
       targetAccountIds: [],
       audience: null,
+      facebookReel: false,
     });
+  });
+
+  it('takes a Facebook Reel choice, true or false only', () => {
+    expect(contentPackageInputSchema.parse({ facebookReel: true }).facebookReel).toBe(true);
+    expect(contentPackageInputSchema.safeParse({ facebookReel: 'yes' }).success).toBe(false);
   });
 
   it('accepts a full draft', () => {
@@ -40,6 +46,7 @@ describe('contentPackageInputSchema', () => {
       media: [{ mediaId: id('a'), altText: 'A beach' }],
       targetAccountIds: [id('b'), id('c')],
       audience: { mode: 'ONLY', countries: ['IN'], regions: [], cities: [] },
+      facebookReel: true,
     };
     expect(contentPackageInputSchema.parse(draft)).toEqual(draft);
   });

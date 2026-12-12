@@ -34,6 +34,8 @@ const contentSchema = new mongoose.Schema(
     hashtagPlacement: { type: String, enum: Object.values(HASHTAG_PLACEMENTS) },
     firstComment: { type: String, default: '' },
     audience: { type: audienceSubschema, default: null },
+    /** Facebook Pages: the one video goes out as a Reel (Instagram is unaffected). */
+    facebookReel: { type: Boolean, default: false },
     /** Ordered. `kind` is copied so platform rules can be checked without loading the files. */
     media: {
       type: [

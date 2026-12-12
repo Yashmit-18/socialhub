@@ -700,3 +700,37 @@ describe('ComposerPublishDialog: several images, one post each when chosen', () 
     expect(screen.queryByRole('radio', { name: /separate posts/ })).toBeNull();
   });
 });
+
+describe('ComposerPublishDialog: Post as a Reel', () => {
+  const instagram = {
+    id: 'ig1',
+    name: 'Shop Instagram',
+    platform: 'INSTAGRAM_ACCOUNT',
+    publishable: true,
+  };
+
+  it('names the Pages that get the video as a Reel', async () => {
+    renderDialog({ accounts: [account(1), instagram], facebookReel: true, mediaCount: 1 });
+    const line = await screen.findByText(/The video goes out as a Reel on/);
+    expect(line).toHaveTextContent('The video goes out as a Reel on Page 1.');
+  });
+
+  it('says the audience location is not used, instead of describing it', async () => {
+    renderDialog({
+      facebookReel: true,
+      mediaCount: 2,
+      audience: { mode: 'PREFER', countries: ['IN'], regions: [], cities: [] },
+    });
+    expect(await screen.findByText(/Each video goes out as a Reel on/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/audience location is not used for the Reel: Facebook does not take one/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Facebook will show this more to people in/)).toBeNull();
+  });
+
+  it('says nothing about Reels without the choice', async () => {
+    renderDialog({ mediaCount: 1 });
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    expect(screen.queryByText(/as a Reel on/)).toBeNull();
+  });
+});

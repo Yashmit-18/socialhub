@@ -525,7 +525,11 @@ export function JobDetailsModal({
                 <JobStatusBadge status={job.status} simulated={job.simulated} />
                 {job.simulated && <SimulatedBadge />}
                 <span className="text-xs text-muted">
-                  {mediaCountText(job.content?.mediaCount, job.content?.hasVideo)}
+                  {mediaCountText(
+                    job.content?.mediaCount,
+                    job.content?.hasVideo,
+                    job.content?.facebookReel,
+                  )}
                 </span>
               </div>
               <CaptionPreview text={job.content?.captionPreview} />

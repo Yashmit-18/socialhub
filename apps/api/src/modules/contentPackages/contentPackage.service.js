@@ -91,6 +91,7 @@ function view(pkg, visibleAccounts, assets) {
     keywords: [...pkg.keywords],
     firstComment: pkg.firstComment,
     audience: audienceOf(pkg.audience),
+    facebookReel: Boolean(pkg.facebookReel),
     media: pkg.media
       .filter((entry) => assets.has(String(entry.media)))
       .map((entry) => ({
@@ -175,6 +176,7 @@ async function resolveInput(workspace, membership, actor, input) {
     keywords: input.keywords,
     firstComment: input.firstComment,
     audience: input.audience ?? null,
+    facebookReel: input.facebookReel ?? false,
     media: input.media.map((m) => ({ media: m.mediaId, altText: m.altText })),
     targetAccounts: input.targetAccountIds,
   };

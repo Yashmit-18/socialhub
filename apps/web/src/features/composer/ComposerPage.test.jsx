@@ -258,6 +258,7 @@ describe('drafts', () => {
       keywords: [],
       firstComment: '',
       audience: null,
+      facebookReel: false,
       media: [],
       targetAccountIds: ['acc-fb-1'],
     });

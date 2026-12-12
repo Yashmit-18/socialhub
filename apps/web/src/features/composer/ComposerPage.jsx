@@ -49,6 +49,7 @@ import { FilesToReAdd } from './components/drafts/FilesToReAdd.jsx';
 import { UnsavedChangesDialog } from './components/drafts/UnsavedChangesDialog.jsx';
 import { MediaDropzone } from './components/media/MediaDropzone.jsx';
 import { MediaGrid } from './components/media/MediaGrid.jsx';
+import { ReelChoice } from './components/media/ReelChoice.jsx';
 import { MediaPreviewDialog } from './components/media/MediaPreviewDialog.jsx';
 import { PostScoreCard } from './components/preview/PostScoreCard.jsx';
 import { PublishingPreview } from './components/preview/PublishingPreview.jsx';
@@ -96,6 +97,7 @@ import {
   hasContent,
 } from './model/composerState.js';
 import { validateComposer } from './model/validation.js';
+import { reelChosen } from './model/reel.js';
 import { CAPABILITY_MESSAGES } from './services/capabilities.js';
 
 /**
@@ -799,6 +801,7 @@ function Composer() {
                 <p role="status" aria-live="polite" className="sr-only">
                   {mediaAnnouncement}
                 </p>
+                <ReelChoice state={state} dispatch={dispatch} accounts={validation.selected} />
                 <AiImageButton
                   state={state}
                   dispatch={dispatch}
@@ -1004,6 +1007,7 @@ function Composer() {
           blockers={publishBlockers}
           hasFirstComment={Boolean(state.firstComment.trim())}
           audience={state.audience}
+          facebookReel={reelChosen(state)}
           hashtagsInFirstComment={
             state.hashtagPlacement === HASHTAG_PLACEMENTS.FIRST_COMMENT && state.hashtags.length > 0
           }

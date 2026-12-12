@@ -162,6 +162,8 @@ const WARNING_TEXT = {
   [PUBLISH_WARNINGS.ALT_TEXT_NOT_SENT]: 'The image descriptions (alt text) were not sent.',
   [PUBLISH_WARNINGS.AUDIENCE_NOT_SENT]:
     'The audience location was not used: only Facebook Pages support it.',
+  [PUBLISH_WARNINGS.REEL_AUDIENCE_NOT_SENT]:
+    'The audience location was not used: Facebook does not take one for Reels.',
   [PUBLISH_WARNINGS.CAPTION_NOT_ATTACHED]:
     'Instagram published the post but reported that the caption could not be attached.',
   [PUBLISH_WARNINGS.PLATFORM_PARTIAL]:
@@ -179,9 +181,11 @@ export function attemptOutcomeLabel(outcome, simulated = false) {
   return 'In progress';
 }
 
-export function mediaCountText(count = 0, hasVideo = false) {
+/** "2 files, with video"; `facebookReel` (the post's "Post as a Reel" choice) names the Reel. */
+export function mediaCountText(count = 0, hasVideo = false, facebookReel = false) {
   if (!count) return 'No media';
   const files = count === 1 ? '1 file' : `${count} files`;
+  if (hasVideo && facebookReel) return `${files}, as a Facebook Reel`;
   return hasVideo ? `${files}, with video` : files;
 }
 

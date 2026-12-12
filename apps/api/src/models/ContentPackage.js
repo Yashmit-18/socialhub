@@ -48,6 +48,8 @@ const contentPackageSchema = new mongoose.Schema(
     firstComment: { type: String, default: '' },
     /** Facebook Pages only: the places the post is meant for. Absent/null = everyone. */
     audience: { type: audienceSubschema, default: null },
+    /** Facebook Pages only: publish the one video as a Reel instead of a video post. */
+    facebookReel: { type: Boolean, default: false },
     /** Ordered; the first item is the cover. */
     media: {
       type: [

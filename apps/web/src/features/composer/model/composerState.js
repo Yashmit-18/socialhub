@@ -97,6 +97,8 @@ export function createInitialComposerState() {
     firstComment: '',
     /** Facebook Pages only: where the post's audience is. No places = everyone. */
     audience: emptyAudience(),
+    /** Facebook Pages only: publish the post's one video as a Reel instead of a feed video. */
+    facebookReel: false,
     media: [],
     selectedAccountIds: [],
     /**
@@ -137,6 +139,7 @@ export const COMPOSER_ACTIONS = Object.freeze({
   REMOVE_KEYWORD: 'keywords/remove',
   SET_FIRST_COMMENT: 'firstComment/set',
   SET_AUDIENCE: 'audience/set',
+  SET_FACEBOOK_REEL: 'facebookReel/set',
   ADD_MEDIA: 'media/add',
   UPDATE_MEDIA: 'media/update',
   MEDIA_UPLOAD_PROGRESS: 'media/uploadProgress',
@@ -171,6 +174,8 @@ export const composerActions = Object.freeze({
   setFirstComment: (value) => ({ type: A.SET_FIRST_COMMENT, value }),
   /** Replace the audience location ({ mode, countries, regions, cities }). */
   setAudience: (audience) => ({ type: A.SET_AUDIENCE, audience }),
+  /** Post the video as a Facebook Reel (true) or as an ordinary Page video (false). */
+  setFacebookReel: (value) => ({ type: A.SET_FACEBOOK_REEL, value }),
   addMedia: (items) => ({ type: A.ADD_MEDIA, items }),
   /** Merge `patch` into a media item. `patch.upload` is merged into `item.upload`. */
   updateMedia: (id, patch) => ({ type: A.UPDATE_MEDIA, id, patch }),
@@ -221,6 +226,7 @@ function sanitizeLoaded(next) {
       TEXT_LIMITS.KEYWORDS_MAX,
     ),
     selectedAccountIds: uniqueIds(next.selectedAccountIds),
+    facebookReel: next.facebookReel === true,
     media,
   };
 }
@@ -301,6 +307,11 @@ export function composerReducer(state, action) {
     case A.SET_AUDIENCE: {
       const audience = { ...emptyAudience(), ...(action.audience ?? {}) };
       return sameAudience(audience, state.audience) ? state : bump(state, { audience });
+    }
+
+    case A.SET_FACEBOOK_REEL: {
+      const facebookReel = action.value === true;
+      return facebookReel === state.facebookReel ? state : bump(state, { facebookReel });
     }
 
     case A.ADD_MEDIA: {
