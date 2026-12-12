@@ -8,13 +8,24 @@ const and = (names) =>
 const missingFor = (block, fallback) => (block?.missing?.length ? block.missing : fallback);
 
 /**
+ * Whether the server's Facebook Login asks for `instagram_basic`, so it also finds the
+ * Instagram professional accounts linked to the person's Pages. Only an explicit scope list
+ * counts: with a login configuration the server cannot see the permissions.
+ */
+const facebookFindsInstagram = (facebook) =>
+  Boolean(facebook?.configured) &&
+  Array.isArray(facebook.scopes) &&
+  facebook.scopes.includes('instagram_basic');
+
+/**
  * "Setup required" state shown when the server cannot start Facebook Login and/or any
  * Instagram login. Nothing is simulated: until the settings exist, SocialHub cannot connect,
  * reconnect or synchronize those logins, and existing records keep the state they had at
  * their last real synchronization.
  *
  * Instagram counts as configured when Instagram Unified Login (Meta's recommended setup, which
- * runs under the Meta app with a configuration id) or the older Instagram Login is set up.
+ * runs under the Meta app with a configuration id) or the older Instagram Login is set up, or
+ * when Facebook Login asks for instagram_basic (Instagram accounts linked to Facebook Pages).
  * The missing variable names come from the server (`missing`); values are never shown.
  *
  * `integration` is the GET /integrations/meta response. Renders nothing when both are configured.
@@ -22,10 +33,12 @@ const missingFor = (block, fallback) => (block?.missing?.length ? block.missing 
 export function MetaSetupNotice({ integration, className, compact = false }) {
   if (!integration) return null;
   const facebook = Boolean(integration.facebook?.configured);
-  const instagram = Boolean(
-    integration.instagramUnified?.configured || integration.instagram?.configured,
-  );
+  const instagram =
+    Boolean(integration.instagramUnified?.configured || integration.instagram?.configured) ||
+    facebookFindsInstagram(integration.facebook);
   if (facebook && instagram) return null;
+  // Facebook Login works but leaves Instagram out: adding two scopes is the shortest way in.
+  const pageLinkedHint = facebook && Array.isArray(integration.facebook.scopes);
 
   // Servers that know Unified Login report it; older ones only know Instagram Login.
   const unified = integration.instagramUnified;
@@ -73,6 +86,13 @@ export function MetaSetupNotice({ integration, className, compact = false }) {
               configuration in the Meta App Dashboard. It is not an app ID.
             </p>
           )}
+        {pageLinkedHint && (
+          <p className="mt-1.5 text-xs text-amber-800/80 dark:text-amber-300/80">
+            For an Instagram Business or Creator account linked to a Facebook Page, it is enough to
+            add instagram_basic and instagram_content_publish to META_FACEBOOK_SCOPES (and to the
+            Meta app), then connect Facebook again.
+          </p>
+        )}
         {!compact && (
           <p className="mt-1.5 text-xs text-amber-800/80 dark:text-amber-300/80">
             Setup steps: docs/META_SETUP_GUIDE.md in the SocialHub repository.
